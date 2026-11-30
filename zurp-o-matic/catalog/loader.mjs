@@ -28,7 +28,10 @@
 //      fails the build;
 //   2b. compares them with the snapshot the previous deployment published (compare.mjs, through the
 //      same backend); in the strict mode of the configuration (`strict`), fails the build, listing
-//      the problems, when there is one — before anything is written: nothing to publish;
+//      them, when there is a problem of the read that fails it (STRICT_KINDS of problems.mjs) —
+//      before anything is written: nothing to publish. What the comparison finds never fails it,
+//      only goes to the snapshot and the report: a failed build would never replace the snapshot it
+//      is compared with;
 //   3. EMPTIES .zurp-catalog/ (git-ignored) and writes there:
 //        posters/<slug>.<ext>   each poster, named after the SLUG (Astro names the optimised
 //                               variants after the source file: _astro/<slug>.<hash>.webp, the
@@ -72,7 +75,7 @@ import { problemWarning } from './report.mjs';
 import { catalogSource, githubBackend, simulatorBackend, TOKEN_VAR } from './source.mjs';
 import { readRepoProducts } from './read.mjs';
 import { comparePublished, readPublished } from './compare.mjs';
-import { problemShapeError } from './problems.mjs';
+import { failsStrict, problemShapeError } from './problems.mjs';
 import { issueProblems, productSchema } from './schema.mjs';
 
 export const SNAPSHOT_DIR = '.zurp-catalog';
@@ -90,8 +93,9 @@ export const manualFile = (root, file) => join(root, SNAPSHOT_DIR, 'manual', fil
 
 /**
  * Reads the named source, compares it with the snapshot published (compare.mjs, through the same
- * backend) and writes .zurp-catalog/ under `root`. Returns the snapshot. Throws, listing the
- * problems, when the configuration is strict and there is one — then nothing is written.
+ * backend) and writes .zurp-catalog/ under `root`. Returns the snapshot, every problem in it.
+ * Throws, listing them, when the configuration is strict and there is a problem that fails it
+ * (STRICT_KINDS of problems.mjs: never the comparison's) — then nothing is written.
  * `config`: the engine's configuration (default: zurp-o-matic.yml under `root`, ../config.mjs) —
  * the organisation read, its folders and names in a member repository, its vocabulary, the
  * simulator's folder, the repository of its README, its strict mode.
@@ -110,10 +114,15 @@ export async function readAndSnapshot({ root, env = process.env, config, backend
   const { products, problems: read } = await readRepoProducts(be, { config: cfg });
   const { comparison, problems: compared } = comparePublished(await readPublished(be, cfg), { products, problems: read }, cfg, SNAPSHOT_CONTRACT);
   const problems = [...read, ...compared];
-  if (cfg.strict && problems.length) {
+  const failing = problems.filter(failsStrict);
+  if (cfg.strict && failing.length) {
     throw new Error(
-      `catalog: ${problems.length} problem(s), and ${cfg.file} is strict (\`strict: true\`): the build fails, nothing is published —\n` +
-        problems.map((p) => `  [${p.severity}] ${p.message}`).join('\n'),
+      `catalog: ${failing.length} problem(s), and ${cfg.file} is strict (\`strict: true\`): the build fails, nothing is published —\n` +
+        failing.map((p) => `  [${p.severity}] ${p.message}`).join('\n') +
+        (failing.length < problems.length
+          ? `\nand ${problems.length - failing.length} problem(s) only reported, which never fail it —\n` +
+            problems.filter((p) => !failsStrict(p)).map((p) => `  [${p.severity}] ${p.message}`).join('\n')
+          : ''),
     );
   }
   mkdirSync(join(outDir, 'posters'), { recursive: true });

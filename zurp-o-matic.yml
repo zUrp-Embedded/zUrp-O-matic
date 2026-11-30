@@ -19,10 +19,13 @@ reservedSlugs: [brand]
 # job `org-readme`); the next build compares itself with that snapshot.
 orgReadmeRepo: .github
 
-# The strict mode: true, and a build whose catalog has a problem (a product skipped, an ESP manifest
-# rejected by the site's interpretation, a product gone since the last deployment…
-# zurp-o-matic/catalog/problems.mjs) fails, listing them: nothing is published. false (also when the key is left out): the site publishes what
-# it discovers, and the catalog report says what was left out.
+# The strict mode: true, and a build whose read of the catalog leaves something out (a product
+# skipped, a release ignored, a part of a manual, an ESP manifest rejected by the site's
+# interpretation…) fails, listing them: nothing is published. What the comparison with the last
+# deployment finds (a product gone, a release receded, a published snapshot unreadable) and a notice
+# of the interpretation never fail it: they are only reported (the kinds of
+# zurp-o-matic/catalog/problems.mjs, `fails` or `reported`). false (also when the key is left out):
+# the site publishes what it discovers, and the catalog report says what was left out.
 strict: false
 
 # Where a member repository keeps what the engine reads: the folder of its assets, its sheet in

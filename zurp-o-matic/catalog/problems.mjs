@@ -3,8 +3,9 @@
 // a manual not published, what the organisation's interpretation does not publish
 // (interpretation.mjs), and what the comparison with the snapshot published the time before finds
 // (compare.mjs). The snapshot keeps them in ONE list
-// (`problems`, loader.mjs), the report renders that list (report.mjs), the strict mode of the
-// organisation (`strict` of zurp-o-matic.yml) fails the build on it.
+// (`problems`, loader.mjs), the report renders that list (report.mjs), whole; the strict mode of the
+// organisation (`strict` of zurp-o-matic.yml) fails the build on the kinds that say what THIS build
+// read (STRICT_KINDS below), never on those that compare it with the deployment before.
 //
 // A problem is
 //   { kind, severity, repo, release, file, field, message }
@@ -24,15 +25,26 @@
 //                its manual, a part the organisation's interpretation leaves out);
 //   notice       nothing is left out: published as written, or a comparison that says something.
 //
-// THE TABLE of what each kind means, and its severity:
-//   product-skipped        unpublished  its sheet or its poster is invalid (read.mjs)
-//   release-ignored        partial      a release whose published_at cannot be read (read.mjs)
-//   org-left-out           partial      the organisation's interpretation leaves a part of it out (interpretation.mjs)
-//   org-notice             notice       the organisation's interpretation says something, nothing left out (interpretation.mjs)
-//   manual-left-out        partial      a file or an image of its manual is not published (manual.mjs)
-//   product-gone           unpublished  in the published snapshot, not in this catalog (compare.mjs)
-//   release-receded        notice       its latest release is older than the published one, or gone (compare.mjs)
-//   comparison-impossible  notice       the published snapshot cannot be read (compare.mjs)
+// THE STRICT MODE fails the build on what this build read and leaves out of the publication: a
+// problem of the read that is not a notice. It only REPORTS the rest:
+//   - what the comparison with the snapshot published finds (compare.mjs): a failed build publishes
+//     nothing, so the snapshot it is compared with is never replaced, and the same gap would come
+//     back at every build — a product removed on purpose, a release deleted, a snapshot of another
+//     contract would lock the site for good. A gap with the deployment before is said (the build's
+//     log, the report), never a reason to fail;
+//   - a notice of the organisation's interpretation (org-notice): nothing is left out of the
+//     publication.
+//
+// THE TABLE of what each kind means, its severity, and whether it fails the strict mode (`fails`)
+// or is only reported (`reported`):
+//   product-skipped        unpublished  fails     its sheet or its poster is invalid (read.mjs)
+//   release-ignored        partial      fails     a release whose published_at cannot be read (read.mjs)
+//   org-left-out           partial      fails     the organisation's interpretation leaves a part of it out (interpretation.mjs)
+//   org-notice             notice       reported  the organisation's interpretation says something, nothing left out (interpretation.mjs)
+//   manual-left-out        partial      fails     a file or an image of its manual is not published (manual.mjs)
+//   product-gone           unpublished  reported  in the published snapshot, not in this catalog (compare.mjs)
+//   release-receded        notice       reported  its latest release is older than the published one, or gone (compare.mjs)
+//   comparison-impossible  notice       reported  the published snapshot cannot be read (compare.mjs)
 
 /** The severities, from the gravest. */
 export const SEVERITIES = /** @type {const} */ (['unpublished', 'partial', 'notice']);
@@ -48,6 +60,18 @@ export const KINDS = Object.freeze({
   'release-receded': 'notice',
   'comparison-impossible': 'notice',
 });
+
+/**
+ * The kinds of problem that fail the build in the strict mode (`fails` of the table above): those of
+ * the read that leave something out. The others are only reported.
+ */
+export const STRICT_KINDS = Object.freeze(['product-skipped', 'release-ignored', 'org-left-out', 'manual-left-out']);
+
+/**
+ * Whether problem `p` fails the build in the strict mode (STRICT_KINDS).
+ * @param {{ kind: string }} p
+ */
+export const failsStrict = (p) => STRICT_KINDS.includes(p.kind);
 
 /**
  * The kinds an organisation's interpretation reports (interpretation.mjs): never `unpublished` —

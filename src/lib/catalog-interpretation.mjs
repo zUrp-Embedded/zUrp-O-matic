@@ -11,7 +11,7 @@
 // written in (src/lib/manual.mjs, manualProblems): a file in a language the site does not show,
 // left out; an H1 of a file it shows, against the norm of § 7 of the guide.
 // The engine calls `interpret` during the read of the catalog, for its problems (they join the
-// catalog's list: the report, the strict mode) and for the artifacts it publishes; the site calls it
+// catalog's list: the report, the strict mode for what it leaves out) and for the artifacts it publishes; the site calls it
 // again on the snapshot's products when it renders (src/data/catalog.ts, scripts/check-dist.mjs:
 // `withInterpretation`), the bytes read beside the snapshot. One pure function: the two sides see the
 // same install.

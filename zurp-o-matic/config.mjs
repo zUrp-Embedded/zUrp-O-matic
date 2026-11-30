@@ -7,8 +7,9 @@
 // kinds that select a release: catalog/artifacts.mjs), the files at the root of a member repository
 // it reads (`repoFiles`), the slugs its site reserves, the files of the site the engine reads — the
 // module of its site that interprets what was read among them (`files.interpretation`,
-// catalog/interpretation.mjs) —, and whether a problem of the catalog fails the
-// build (`strict`, catalog/problems.mjs; false when not written). The engine writes none of these values
+// catalog/interpretation.mjs) —, and whether a problem of what the build read fails the build
+// (`strict`; false when not written): the comparison with the deployment before, and a notice of the
+// interpretation, are only reported (STRICT_KINDS of catalog/problems.mjs). The engine writes none of these values
 // itself: they come from here, and a function of the engine that needs one is given the
 // configuration. It writes no route of the site: the site renders what the engine delivers.
 //
@@ -46,9 +47,15 @@ const KEYS = {
 /**
  * The keys that may be left out, and their value then: not strict; no file attached to a release
  * read, no file of a member's root read; no interpretation of the organisation (its site renders
- * what the engine delivers, and reports nothing of its own).
+ * what the engine delivers, and reports nothing of its own); no grouping of the organisation README
+ * of its own (`readmeKit`, either of its keys); none of its files for the README kit (`readmeKit*`
+ * of `files`: the kit is the engine's own, readme-kit.mjs).
  */
-const DEFAULTS = { '': { strict: false, artifacts: { kinds: {}, select: [] }, repoFiles: [] }, files: { interpretation: null } };
+const DEFAULTS = {
+  '': { strict: false, artifacts: { kinds: {}, select: [] }, repoFiles: [], readmeKit: null },
+  readmeKit: { releasedStatus: null, futureSection: null },
+  files: { interpretation: null, readmeKitTemplates: null, readmeKitSiteTexts: null, readmeKitSections: null, readmeKitPitch: null },
+};
 /** How the engine gets the files of a kind of artifact: their bytes downloaded, or their URL only. */
 export const ARTIFACT_FETCH = /** @type {const} */ (['download', 'link']);
 
@@ -244,8 +251,10 @@ function repoFilesOf(raw, problems) {
  * The configuration of `raw` (zurp-o-matic.yml, parsed), checked and with its derived values:
  * `members.sheet` and `members.manual` as paths of a member repository, `orgReadmeRepo` as
  * owner/name, `strict` false when not written, `site` without a trailing slash, `sheetFields` with each declaration completed
- * (`optional` false when not written), `artifacts` and `repoFiles` (none when not written), every
- * path of `files` absolute (under `root`; `files.interpretation` null when not written).
+ * (`optional` false when not written), `artifacts` and `repoFiles` (none when not written),
+ * `readmeKit` null when not written (and each of its keys null when not written), every path of
+ * `files` absolute (under `root`; `files.interpretation` and the `files.readmeKit*` null when not
+ * written).
  * Throws with every problem named by its key.
  * @param {unknown} raw
  * @param {{ root: string, file?: string }} where `root`: the folder the paths of `files` are relative to
@@ -265,7 +274,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
   const top = mapping('', raw);
   const members = mapping('members', top.members);
   const vocabulary = mapping('vocabulary', top.vocabulary);
-  const readmeKit = mapping('readmeKit', top.readmeKit);
+  const readmeKit = 'readmeKit' in top ? mapping('readmeKit', top.readmeKit) : null;
   const files = mapping('files', top.files);
   const sheetFields = 'sheetFields' in top ? sheetFieldsOf(top.sheetFields, problems) : {};
   const artifacts = 'artifacts' in top ? artifactsOf(top.artifacts, problems) : structuredClone(DEFAULTS[''].artifacts);
@@ -286,7 +295,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
     problems.push('`orgReadmeRepo`: not the name of a repository of the organisation');
   }
   const strict = 'strict' in top ? top.strict : DEFAULTS[''].strict;
-  if (typeof strict !== 'boolean') problems.push('`strict`: must be true (a problem of the catalog fails the build) or false (the catalog publishes what it finds, and reports)');
+  if (typeof strict !== 'boolean') problems.push('`strict`: must be true (a problem of what the build read fails the build; the comparison with the last deployment is only reported) or false (the catalog publishes what it finds, and reports)');
   for (const k of KEYS.members) if (k in members && !isName(members[k])) problems.push(`${key('members', k)}: must be one name (no /, not . or ..)`);
   let reservedSlugs = [];
   if ('reservedSlugs' in top) {
@@ -322,8 +331,8 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
   const oneOf = (k, value, list, listKey) => {
     if (value !== undefined && !list.includes(value)) problems.push(`${k}: ${JSON.stringify(value)} is not one of ${listKey} (${list.join(', ')})`);
   };
-  oneOf('`readmeKit.releasedStatus`', readmeKit.releasedStatus, statuses, '`vocabulary.statuses`');
-  oneOf('`readmeKit.futureSection`', readmeKit.futureSection, sections, '`vocabulary.sections`');
+  oneOf('`readmeKit.releasedStatus`', readmeKit?.releasedStatus, statuses, '`vocabulary.statuses`');
+  oneOf('`readmeKit.futureSection`', readmeKit?.futureSection, sections, '`vocabulary.sections`');
   for (const k of KEYS.files) {
     if (k in files && !(isText(files[k]) && !isAbsolute(files[k]))) problems.push(`${key('files', k)}: must be a path relative to the folder of ${CONFIG_FILE}`);
   }
@@ -344,7 +353,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
       manual: `${members.assets}/${members.manual}`,
     },
     vocabulary: { sections: [...sections], statuses: [...statuses], manualTabs: [...manualTabs] },
-    readmeKit: { releasedStatus: readmeKit.releasedStatus, futureSection: readmeKit.futureSection },
+    readmeKit: readmeKit && Object.fromEntries(KEYS.readmeKit.map((k) => [k, k in readmeKit ? readmeKit[k] : DEFAULTS.readmeKit[k]])),
     sheetFields,
     artifacts,
     repoFiles,

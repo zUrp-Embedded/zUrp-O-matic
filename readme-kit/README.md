@@ -2,7 +2,7 @@
 
 **Date** : 2026-10-03
 **Dernière révision** : 2026-11-30
-**Statut** : actif — page fixe, sans donnée du catalogue
+**Statut** : actif — page fixe, sans donnée du catalogue ; dit aussi les gabarits du kit et comment une org les remplace
 **Référencé par** : `zurp-o-matic/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
 
 Le kit README (README de l'organisation, en-tête de README de chaque produit, pied de page commun
@@ -28,6 +28,35 @@ l'org »), et copié dans le dépôt [zUrp-Astronomics/.github](https://github.c
 `content/README.md` dit ce qui est où. Aucun code à toucher : les adresses du site que montrent les
 README s'écrivent dans ces gabarits, et le déploiement s'arrête si l'une d'elles n'est pas un fichier
 du site construit (`zurp-o-matic/kit-urls.mjs`).
+
+## Les gabarits : ceux du moteur, remplacés un par un
+
+Le moteur livre son propre kit, en anglais : `zurp-o-matic/readme-kit/`. Une organisation qui ne
+déclare aucune clé de kit dans son `zurp-o-matic.yml` (ni `readmeKit`, ni `files.readmeKit*`)
+obtient un kit complet depuis ces gabarits. Une organisation en remplace un en écrivant un fichier
+**de même nom** dans le dossier que nomme `files.readmeKitTemplates` : ce gabarit-là, et lui seul,
+est le sien ; les autres restent ceux du moteur. Astronomics les remplace tous (`content/readme-kit/`).
+Une clé de fichier absente veut dire « défaut du moteur » : le kit ne lit aucun fichier du site que
+la configuration ne nomme pas.
+
+| Gabarit | Ce qu'il écrit | Ce que reçoit sa vue |
+|---|---|---|
+| `org-readme.md` | le README de l'organisation (`profile/README.md`) | `org`, `orgUrl`, `siteUrl`, `siteHost` ; `sections` : chaque section qui porte un produit, dans l'ordre du catalogue (`id`, `title`, `titled`, `products`) ; avec `readmeKit` dans la configuration, `wipSections`, `future`, `releasedSections` (le regroupement d'Astronomics : en cours par section, la section « future », publiés par section) ; avec `files.readmeKitSiteTexts`, `name`, `tagline`, `signature` ; avec `files.readmeKitPitch`, `pitch`. Partiel : `{{> projects}}` |
+| `projects-table.md` | le tableau d'une liste de produits de ce README (`{{> projects}}`) | `products` : chaque produit avec tous ses champs, ceux du moteur (`name`, `slug`, `section`, `status`, `repo`, `release`, `posterPath`…) et ceux de l'org (`sheetFields`), `null` quand il ne l'a pas ; et la vue de `org-readme.md`, plus haut dans le contexte |
+| `product-header.md` | l'en-tête du README de chaque produit (`readme-kit/repos/<slug>.md`), collé une fois | `siteUrl`, `siteHost`, `org`, `orgUrl` ; `slug`, `repo`, `repoPath` (`owner/nom`), `posterPath` (l'affiche dans le dépôt, chemin relatif). Aucun texte de la fiche : le bloc n'est jamais recollé |
+| `product-footer.md` | le pied du README de tous les produits (`readme-kit/footer.md`), collé une fois | `siteUrl`, `siteHost`, `org`, `orgUrl`. Aucun produit : il est le même pour tous |
+| `guide.md` | le guide du membre (`readme-kit/README.md`) : le contrat d'un dépôt membre, tiré de la configuration | `org`, `orgUrl`, `siteUrl`, `siteHost`, `orgReadmeRepo`, `orgSettingsUrl`, `siteRepo` (le dépôt GitHub Pages de l'org, `null` si le site est servi ailleurs) ; `members` (`assets`, `sheet`, `manual`) ; `sheetFields` : chaque champ de la fiche, ceux du moteur puis ceux de l'org (`name`, `type`, `items`, `required`, `means`, `pattern`, `values.ids`, `poster`, `base`) ; `sections`, `statuses`, `posterFormats` ; `manualTabs` (`id`, `title`, `holds`, `titled`, `file`), `manualFile`, `manualLangTag` ; `artifacts.kinds` et `repoFiles.paths` (`null` quand l'org n'en déclare pas) ; `footerBlock` (le pied tel qu'écrit) ; `products` (`name`, `slug`, `repo`, `repoPath`) ; les valeurs de l'interprétation de l'org (`readmeKitValues`) ; avec un `kit.yml` à `header` et `footer`, `begin`, `end`, `footerBegin`, `footerEnd` |
+
+Les listes portent `last` sur leur dernier élément (`{{^last}}, {{/last}}`). Chaque vue reçoit
+aussi les deux aides `{{#badge}}libellé|message|couleur{{/badge}}` et `{{#urlencode}}…{{/urlencode}}`,
+et **chaque clé du `kit.yml`** que l'org pose à côté de ses gabarits (ses textes courts : une clé
+que le moteur donne déjà à la vue est refusée). Le détail de chaque vue est dans l'en-tête
+(`View:`) du gabarit du moteur de même nom.
+
+**Le kit dans une autre langue.** Il n'y a pas de réglage de langue : les gabarits du moteur sont
+en anglais, et une org qui veut son kit dans une autre langue remplace les gabarits dont le texte
+est à traduire — en pratique, en copiant celui du moteur dans son dossier de gabarits et en
+traduisant ses phrases, sans toucher aux marqueurs. Astronomics a ainsi son guide en français.
 
 **Un gabarit ne nomme que des valeurs de sa vue** (celles que dit le front matter `Marqueurs:` de
 chaque gabarit). Mustache affiche vide un nom absent : un `{{posterUrl}}` que la vue ne porte pas

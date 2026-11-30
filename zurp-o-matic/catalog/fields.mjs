@@ -31,7 +31,7 @@ export const DEDUCED = {
   posterPath: 'the poster is the file named by `poster`',
   posterFile: 'the poster is the file named by `poster`',
   version: 'the version is the tag of the latest GitHub release',
-  order: 'the order inside a section comes from the release dates, then the names',
+  order: "the order inside a section is the engine's default (the release dates, then the names) or the one the organisation's interpretation declares (`compareInSection`)",
 };
 
 /**

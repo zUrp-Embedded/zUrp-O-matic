@@ -2,7 +2,7 @@
 Date: 2026-10-06
 Dernière révision: 2026-11-29
 Statut: actif — gabarit du README de l'organisation (zUrp-Astronomics/.github → profile/README.md), régénéré à chaque déploiement
-Référencé par: scripts/readme-kit.mjs
+Référencé par: zurp-o-matic/readme-kit.mjs
 Marqueurs: voir content/README.md — siteUrl (le site, sans `/` final : les adresses du site s'écrivent ici, dans les gabarits) ; {{x}} échappé pour le HTML, {{{x}}} tel quel ; {{#badge}}libellé|message|couleur{{/badge}} = un badge shields.io ; {{> projects}} = le tableau de projects-table.md
 ---
 

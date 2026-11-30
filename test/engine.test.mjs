@@ -21,6 +21,7 @@ import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { SNAPSHOT_CONTRACT, SNAPSHOT_FILE, readAndSnapshot, readSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadInterpretation } from '../zurp-o-matic/catalog/interpretation.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { assembleCatalog } from '../zurp-o-matic/catalog/assemble.mjs';
 import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
 import { MANUAL_INSTALL_TAB, catalogContent, manualTabIds, siteContent } from '../src/lib/content.mjs';
 import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
@@ -438,10 +439,20 @@ test('2c. the organisation\'s interpretation (`files.interpretation`) is called 
   assert.match(report.lines.find((l) => l.startsWith('  widget ')), /artifacts v2\.0\.0: published widget-2\.0\.0-docs\.zip, widget-2\.0\.0\.tar\.gz; not published widget-2\.0\.0\.crate; a part LEFT OUT \(problems below\)$/);
   // The README kit's guide gets the organisation's values; the engine reads them from the module.
   assert.deepEqual((await loadInterpretation(readConfig(root))).readmeKitValues, { registry: 'crates.io' });
-  // Strict: the organisation's problems fail the build like the others, nothing written.
+  // Strict: what the organisation leaves out fails the build like the engine's problems, nothing
+  // written; its notice leaves nothing out, it is only reported.
   const strict = withReading();
   writeFileSync(join(strict, CONFIG_FILE), yaml.dump({ ...WITH_ARTIFACTS, strict: true, files: { ...OTHER.files, interpretation: 'lib/reading.mjs' } }));
-  await assert.rejects(readAndSnapshot({ root: strict, env: { ZURP_CATALOG: 'simulator' } }), /\[partial\] repository Widget: widget-2\.0\.0\.crate is no crate, not published\n.*\[notice\] repository Widget: no docs\/NOTICE\.txt/s);
+  await assert.rejects(
+    readAndSnapshot({ root: strict, env: { ZURP_CATALOG: 'simulator' } }),
+    (e) => {
+      const [failing, reported] = e.message.split(/\nand \d+ problem\(s\) only reported, which never fail it —\n/);
+      assert.ok(failing.includes('\n  [partial] repository Widget: widget-2.0.0.crate is no crate, not published'), 'org-left-out fails it');
+      assert.ok(!failing.includes('docs/NOTICE.txt'), 'org-notice does not');
+      assert.equal(reported, '  [notice] repository Widget: no docs/NOTICE.txt', 'it is only reported');
+      return true;
+    },
+  );
   assert.ok(!existsSync(join(strict, SNAPSHOT_FILE)), 'nothing written');
 
   // A module that does not hold to the interface: the organisation's error, the build fails naming it.
@@ -552,6 +563,18 @@ test('4. a malformed configuration is refused, every problem named by its key; a
   assert.deepEqual(declared.artifacts, { kinds: { crate: { match: '*.crate', fetch: 'download' }, archive: { match: 'src-*.tar.gz', fetch: 'link' } }, select: ['crate'] });
   assert.deepEqual(declared.repoFiles, ['CHANGELOG.md', 'docs/NOTICE']);
   assert.equal(declared.files.interpretation, join('/r', 'lib', 'reading.mjs'));
+  // The README kit's keys may be left out: the engine's own templates (zurp-o-matic/readme-kit/),
+  // no grouping of the organisation README of its own, no file of the site read for the kit.
+  const KIT_FILES = ['readmeKitTemplates', 'readmeKitSiteTexts', 'readmeKitSections', 'readmeKitPitch'];
+  const noKit = parse((c) => {
+    delete c.readmeKit;
+    for (const k of KIT_FILES) delete c.files[k];
+  });
+  assert.equal(noKit.readmeKit, null, 'no `readmeKit`: none');
+  assert.deepEqual(KIT_FILES.map((k) => noKit.files[k]), [null, null, null, null], 'no `files.readmeKit*`: the engine\'s default, no path guessed');
+  for (const k of KIT_FILES) assert.equal(parse((c) => delete c.files[k]).files[k], null, `\`files.${k}\` alone left out`);
+  assert.deepEqual(parse((c) => delete c.readmeKit.futureSection).readmeKit, { releasedStatus: 'done', futureSection: null }, 'either key of `readmeKit` may be left out');
+  assert.deepEqual(parse(() => {}).readmeKit, { releasedStatus: 'done', futureSection: 'tools' });
   const kinds = (k) => ({ crate: { match: '*.crate', fetch: 'download' }, ...k });
   for (const [edit, error] of [
     [(c) => (c.artifacts = []), /`artifacts`: must be a mapping of kinds, select/],
@@ -592,7 +615,8 @@ test('4. a malformed configuration is refused, every problem named by its key; a
     [(c) => (c.readmeKit.releasedStatus = 'released'), /`readmeKit\.releasedStatus`: "released" is not one of `vocabulary\.statuses`/],
     [(c) => (c.readmeKit.futureSection = 'future'), /`readmeKit\.futureSection`: "future" is not one of `vocabulary\.sections`/],
     [(c) => (c.files.simulator = '/abs'), /`files\.simulator`: must be a path relative/],
-    [(c) => delete c.files.readmeKitPitch, /`files\.readmeKitPitch`: missing/],
+    [(c) => (c.readmeKit = 'done'), /`readmeKit` must be a mapping of releasedStatus, futureSection/],
+    [(c) => (c.files.readmeKitPitch = '/abs/pitch.md'), /`files\.readmeKitPitch`: must be a path relative/],
     [(c) => delete c.sheetFields, /`sheetFields`: missing/],
     [(c) => (c.sheetFields = ['pages']), /`sheetFields`: must be a mapping of field names to their declaration/],
     [(c) => (c.sheetFields.Pages = { type: 'number' }), /`sheetFields\.Pages`: not a field name/],
@@ -610,7 +634,7 @@ test('4. a malformed configuration is refused, every problem named by its key; a
     [(c) => (c.reservedSlugs = ['Shop']), /`reservedSlugs\[0\]`: "Shop" is not a slug/],
     [(c) => (c.reservedSlugs = ['shop', 'shop']), /`reservedSlugs\[1\]`: "shop" is listed twice/],
     [(c) => delete c.files.dist, /`files\.dist`: missing/],
-    [(c) => (c.strict = 'yes'), /`strict`: must be true \(a problem of the catalog fails the build\) or false/],
+    [(c) => (c.strict = 'yes'), /`strict`: must be true \(a problem of what the build read fails the build; the comparison with the last deployment is only reported\) or false/],
   ]) {
     assert.throws(() => parse(edit), error, edit.toString());
   }
@@ -1068,4 +1092,99 @@ test('8. the snapshot carries its contract version and is checked when read back
   // The schema is the organisation's: the site's refuses this organisation's product.
   assert.throws(() => readSnapshot(file, readConfig(ROOT)), /: product widget does not satisfy the schema of a product \(.*field `pages`: unknown field.*\) — rebuild/);
   rmSync(root, { recursive: true, force: true });
+});
+
+// 9 -------------------------------------------------------------------------------------------------
+/** A product as the catalog assembles it: its name, its section, its release published at `at` (or none). */
+const placed = (name, section, at = null) => ({ slug: name.toLowerCase(), name, section, release: at ? { tag: 'v1', publishedAt: at } : null });
+/** Products of two sections, in no order: releases of three dates, names that differ in case. */
+const UNORDERED = [
+  placed('Echo', 'tools'),
+  placed('Delta', 'parts'),
+  placed('Charlie', 'tools', '2026-09-01T00:00:00.000Z'),
+  placed('bravo', 'tools'),
+  placed('Foxtrot', 'parts', '2026-08-01T00:00:00.000Z'),
+  placed('Alpha', 'tools', '2026-10-01T00:00:00.000Z'),
+  placed('Zulu', 'tools', '2026-01-01T00:00:00.000Z'),
+];
+const TWO_SECTIONS = [{ id: 'tools' }, { id: 'parts' }];
+/** An organisation's order inside a section: the name, backwards. */
+const BACKWARDS = (a, b) => b.name.localeCompare(a.name, 'en');
+const slugsOf = (products) => products.map((p) => p.slug);
+
+test('9. the order inside a section: the engine\'s default — the products with a release first, the latest on top, then those without, by name —, unless the organisation\'s interpretation declares its own (`compareInSection`); the sections keep the configuration\'s order', () => {
+  // The default: release dates first (Zulu, the oldest, still before every product without a
+  // release), then the names whatever their case (bravo before Echo); the sections in their order,
+  // not the products'.
+  const byDefault = ['alpha', 'charlie', 'zulu', 'bravo', 'echo', 'foxtrot', 'delta'];
+  assert.deepEqual(slugsOf(assembleCatalog({ products: UNORDERED, sections: TWO_SECTIONS })), byDefault, 'the default');
+  assert.deepEqual(slugsOf(assembleCatalog({ products: UNORDERED, sections: TWO_SECTIONS, order: null })), byDefault, 'no order of the organisation: the default');
+  // The organisation's order replaces the default inside a section, and only there.
+  assert.deepEqual(slugsOf(assembleCatalog({ products: UNORDERED, sections: TWO_SECTIONS, order: BACKWARDS })), ['zulu', 'echo', 'charlie', 'bravo', 'alpha', 'foxtrot', 'delta'], 'the name backwards, inside each section');
+  assert.deepEqual(slugsOf(assembleCatalog({ products: UNORDERED, sections: [...TWO_SECTIONS].reverse(), order: BACKWARDS })), ['foxtrot', 'delta', 'zulu', 'echo', 'charlie', 'bravo', 'alpha'], 'the sections, in the order given: never the organisation\'s order');
+  assert.throws(() => assembleCatalog({ products: UNORDERED, sections: TWO_SECTIONS, order: 'name' }), /catalog: the order inside a section is not a function/);
+  assert.deepEqual(slugsOf(UNORDERED), ['echo', 'delta', 'charlie', 'bravo', 'foxtrot', 'alpha', 'zulu'], 'the products given are left as they were');
+});
+
+/** A root of the other organisation with two sections, five products, three releases; `reading`: its module of interpretation, or none. */
+function orderedRoot(reading = null) {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-order-'));
+  const files = reading === null ? OTHER.files : { ...OTHER.files, interpretation: 'lib/reading.mjs' };
+  writeFileSync(join(root, CONFIG_FILE), yaml.dump({ ...OTHER, vocabulary: { ...OTHER.vocabulary, sections: ['tools', 'parts'] }, files }));
+  if (reading !== null) {
+    mkdirSync(join(root, 'lib'));
+    writeFileSync(join(root, 'lib', 'reading.mjs'), reading);
+  }
+  for (const [name, section, at] of [['Alpha', 'tools', '2026-10-01T00:00:00Z'], ['Bravo', 'tools'], ['Charlie', 'tools', '2026-09-01T00:00:00Z'], ['Delta', 'parts'], ['Foxtrot', 'parts', '2026-08-01T00:00:00Z']]) {
+    mkdirSync(join(root, 'sim', 'repos', name, 'Assets'), { recursive: true });
+    writeFileSync(join(root, 'sim', 'repos', name, 'Assets', 'card.yml'), sheetOf({ name, section }));
+    writeFileSync(join(root, 'sim', 'repos', name, 'Assets', 'pic.png'), PNG);
+    if (at) {
+      mkdirSync(join(root, 'sim', 'releases'), { recursive: true });
+      writeFileSync(join(root, 'sim', 'releases', `${name}.json`), JSON.stringify([{ tag_name: 'v1.0.0', published_at: at, draft: false, prerelease: false }]));
+    }
+  }
+  return root;
+}
+const ORDERING = `export function interpret() {
+  return { problems: [] };
+}
+export const compareInSection = (a, b) => b.name.localeCompare(a.name, 'en');
+`;
+
+test('9b. one order everywhere: the organisation\'s `compareInSection` orders the catalog the scripts after the build read (built.mjs: the README kit, the checks) and the one the site assembles (src/data/catalog.ts), through the same function; without it, the default; one that is not a function fails the build, naming the module and the export', async () => {
+  // Without an interpretation: the default, the sections of the configuration.
+  const plain = orderedRoot();
+  await readAndSnapshot({ root: plain, env: { ZURP_CATALOG: 'simulator' } });
+  const byDefault = await loadBuiltCatalog({ root: plain });
+  assert.deepEqual(byDefault.sections.map((s) => s.id), ['tools', 'parts']);
+  assert.deepEqual(slugsOf(byDefault.products), ['alpha', 'charlie', 'bravo', 'foxtrot', 'delta'], 'the default');
+  // With the organisation's order: the built catalog in its order, inside each section only.
+  const root = orderedRoot(ORDERING);
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const config = readConfig(root);
+  const built = await loadBuiltCatalog({ root });
+  assert.deepEqual(built.sections.map((s) => s.id), ['tools', 'parts'], 'the sections of the configuration');
+  assert.deepEqual(slugsOf(built.products), ['charlie', 'bravo', 'alpha', 'foxtrot', 'delta'], 'the name backwards, inside each section');
+  // The site's side, as src/data/catalog.ts does it: the products read back from the snapshot, the
+  // order of the same loadInterpretation, assembled before the site's interpretation reads them.
+  const interpretation = await loadInterpretation(config);
+  assert.equal(typeof interpretation.compareInSection, 'function');
+  const site = assembleCatalog({ products: readSnapshot(join(root, SNAPSHOT_FILE), config).products, sections: config.vocabulary.sections.map((id) => ({ id })), order: interpretation.compareInSection });
+  assert.deepEqual(slugsOf(site), slugsOf(built.products), 'the same order on both sides');
+  // Both sides pass that order to assembleCatalog; the site, before its interpretation reads the products.
+  const code = (path) => withoutComments(readFileSync(join(ROOT, path), 'utf8'));
+  const site_ = code('src/data/catalog.ts');
+  assert.match(site_, /const interpretation = await loadInterpretation\(readConfig\(process\.cwd\(\)\)\);/, 'the site loads the interpretation the configuration names');
+  assert.match(site_, /assembleCatalog\(\{ products, sections, order: interpretation\?\.compareInSection \}\)\.map\(\(product\) => withInterpretation\(/, 'the site assembles with that order, then interprets');
+  assert.equal(site_.match(/assembleCatalog\(/g).length, 1, 'one assembly on the site');
+  const scripts = code('zurp-o-matic/catalog/built.mjs');
+  assert.match(scripts, /const interpretation = await loadInterpretation\(config\);/);
+  assert.match(scripts, /assembleCatalog\(\{ products: snapshot\.products, sections, order: interpretation\?\.compareInSection \}\)/, 'the scripts assemble with that order');
+  assert.equal(scripts.match(/assembleCatalog\(/g).length, 1, 'one assembly for the scripts');
+  // An order that is not a function: the organisation's error, the build fails naming the module and the export.
+  const wrong = orderedRoot(ORDERING.replace(/export const compareInSection = .*/, "export const compareInSection = 'name';"));
+  await assert.rejects(readAndSnapshot({ root: wrong, env: { ZURP_CATALOG: 'simulator' } }), /zurp-o-matic: `files\.interpretation`: lib\/reading\.mjs exports a `compareInSection` that is not a function/);
+  assert.ok(!existsSync(join(wrong, SNAPSHOT_FILE)), 'nothing written');
+  for (const r of [plain, root, wrong]) rmSync(r, { recursive: true, force: true });
 });

@@ -2,6 +2,9 @@
 // the site a file of the kit cites is a file of the built site — read in the kit's output, never
 // in a list; a URL added to a template is checked, a file gone from dist/ is caught. And the guard of
 // zurp-o-matic/readme-kit.mjs: a name a template shows that its view does not hold fails the kit.
+// And the engine's own templates (zurp-o-matic/readme-kit/): the kit of an organisation that gives
+// none, each replaced by the organisation's file of the same name; its guide, the contract of a
+// member drawn from the configuration; neutral, no text of an organisation in them.
 //
 // Run with `npm test` (needs `npm ci`). The kit is generated in a temporary site root (a copy of
 // zurp-o-matic.yml, content/ and the simulator); its dist/ is written by the test.
@@ -9,13 +12,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import sharp from 'sharp';
+import yaml from 'js-yaml';
+
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { POSTER_EXT } from '../zurp-o-matic/catalog/schema.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../zurp-o-matic/kit-urls.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -230,4 +238,218 @@ test('3. a template naming a value its view does not have fails the kit, nothing
   );
   backValues();
   rmSync(root, { recursive: true, force: true });
+});
+
+// 4 -------------------------------------------------------------------------------------------------
+// An organisation without a kit of its own: no `readmeKit`, no `files.readmeKit*` — nothing of
+// zUrp Astronomics. Its members keep a card in Assets/, its manual in Assets/docs/.
+const GIZMO = {
+  org: 'Gizmo-Works',
+  site: 'https://gizmo-works.example.org',
+  reservedSlugs: [],
+  orgReadmeRepo: '.github',
+  members: { assets: 'Assets', sheet: 'card.yml', manual: 'docs' },
+  vocabulary: { sections: ['tools', 'toys'], statuses: ['draft', 'done'], manualTabs: ['intro', 'howto'] },
+  sheetFields: {
+    pages: { type: 'number' },
+    tags: { type: 'list', items: { type: 'text' }, optional: true },
+    code: { type: 'text', pattern: '^GW-[0-9]{4}$', means: 'a part number GW-nnnn' },
+  },
+  files: { simulator: 'sim', dist: 'public_html' },
+};
+const PNG = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#345678' } }).png().toBuffer();
+
+/** A site root of Gizmo Works, its configuration edited by `edit`, and its catalog read (the snapshot written). */
+async function gizmoRoot(edit = () => {}) {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-gizmo-'));
+  const config = structuredClone(GIZMO);
+  edit(config);
+  writeFileSync(join(root, 'zurp-o-matic.yml'), yaml.dump(config));
+  const write = (path, content) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  };
+  for (const [name, section, status] of [['Widget', 'tools', 'draft'], ['Sprocket', 'toys', 'done'], ['Anvil', 'tools', 'done']]) {
+    write(`sim/repos/${name}/Assets/card.yml`, yaml.dump({ name, section, status, poster: 'pic.png', pages: 12, code: 'GW-0042' }));
+    write(`sim/repos/${name}/Assets/pic.png`, PNG);
+  }
+  // Where zUrp Astronomics keeps its templates: never read without a key that names it.
+  write('content/readme-kit/product-header.md', '---\nx: 1\n---\nGUESSED {{{slug}}}\n');
+  write('content/readme-kit/guide.md', '---\nx: 1\n---\nGUESSED\n');
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  return root;
+}
+const kitOf = (root) => spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+
+test('4. an organisation without a kit of its own (no `readmeKit`, no `files.readmeKit*`): the kit is written from the engine\'s templates, in English — the organisation README by section in the catalog\'s order, the guide, a header per product, the footer —, every URL of the site it cites a file of any built site; no path of the site guessed', async () => {
+  const root = await gizmoRoot();
+  const config = readConfig(root);
+  assert.equal(config.readmeKit, null);
+  const run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const kit = readKit(join(root, KIT_DIR));
+  const { products } = await loadBuiltCatalog({ root, config });
+  assert.deepEqual(products.map((p) => p.slug), ['anvil', 'widget', 'sprocket'], 'the catalog: by section, then by name');
+  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md', 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md']);
+
+  // The organisation README: its name, then each section and its products, in the catalog's order.
+  const org = kit.get('profile/README.md');
+  assert.ok(org.startsWith('<!-- Generated by zurp-o-matic at each deployment of the site'), org);
+  assert.ok(org.includes('# Gizmo-Works\n'));
+  const at = (text) => {
+    const i = org.indexOf(text);
+    assert.ok(i > -1, text);
+    return i;
+  };
+  const order = ['## tools\n', '>Anvil</a></b>', '>Widget</a></b>', '## toys\n', '>Sprocket</a></b>'].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'by section, in the catalog\'s order');
+  for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="${p.repo}/raw/HEAD/Assets/pic.png" alt="${p.name}" width="100"></a>`), p.slug);
+
+  // A header per product: the poster by its path in the repository, a release badge; no text of the sheet.
+  for (const p of products) {
+    const header = kit.get(`readme-kit/repos/${p.slug}.md`);
+    assert.ok(header.startsWith('<!-- readme-kit:header:begin — paste this block once'), header);
+    assert.ok(header.trimEnd().endsWith('<!-- readme-kit:header:end -->'));
+    assert.ok(header.includes('<img src="Assets/pic.png" alt="Poster" width="420">'));
+    assert.ok(header.includes(`[![Latest release](https://img.shields.io/github/v/release/Gizmo-Works/${p.name}?include_prereleases&sort=date)](${p.repo}/releases)`), header);
+    assert.equal(p.repo, `https://github.com/Gizmo-Works/${p.name}`);
+    // The repository's name is in its URLs only: no text of the sheet.
+    const text = header.replace(/https:\/\/[^\s")]+/g, '');
+    assert.ok(!text.includes(p.name) && !text.includes('GW-0042') && !text.includes('12'), `${p.slug}: no text of the sheet\n${text}`);
+  }
+  // The footer: the same for every product, the site and the organisation.
+  assert.equal(
+    kit.get('readme-kit/footer.md'),
+    '<!-- readme-kit:footer:begin — paste this block once, at the end of the README, and never again. Do not edit it. -->\n' +
+      '<p align="center"><a href="https://gizmo-works.example.org/">gizmo-works.example.org</a> · <a href="https://github.com/Gizmo-Works">Gizmo-Works on GitHub</a></p>\n' +
+      '<!-- readme-kit:footer:end -->\n',
+  );
+  // The guide, in English.
+  const guide = kit.get('readme-kit/README.md');
+  assert.ok(guide.includes('# The guide of a member of Gizmo-Works\n') && guide.includes('## 2. The sheet\n'));
+  // Nothing of the files where zUrp Astronomics keeps its templates: no key names them.
+  for (const [name, text] of kit) assert.ok(!text.includes('GUESSED'), `${name}: a template the configuration does not name`);
+
+  // The URLs of the site the engine's templates cite: its root only, a file of any built site.
+  const cited = new Set([...kit.values()].flatMap((t) => siteUrlsIn(t, config.site).filter((u) => !u.example).map((u) => u.path)));
+  assert.deepEqual([...cited], ['index.html']);
+  makeDist(join(root, 'public_html'), ['index.html']);
+  const check = spawnSync(process.execPath, [join(ENGINE, 'kit-urls.mjs'), '--root', root], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. an organisation replaces one template, the product header, by a file of that name in its folder of templates: its header, the engine\'s other templates; its kit.yml reaches every template; a folder named and absent fails', async () => {
+  const root = await gizmoRoot((c) => (c.files.readmeKitTemplates = 'kit'));
+  // Nothing in the folder yet but kit.yml: the engine's templates, every one.
+  mkdirSync(join(root, 'kit'));
+  let run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const engines = readKit(join(root, KIT_DIR));
+  assert.ok(engines.get('readme-kit/repos/anvil.md').startsWith('<!-- readme-kit:header:begin'));
+
+  writeFileSync(join(root, 'kit', 'kit.yml'), 'header:\n  label: Le produit\n');
+  writeFileSync(join(root, 'kit', 'product-header.md'), '---\nTemplate: our header\n---\n\n<!-- our header -->\n[{{{header.label}}}]({{{repo}}}) {{{slug}}}\n');
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const kit = readKit(join(root, KIT_DIR));
+  assert.deepEqual([...kit.keys()], [...engines.keys()]);
+  for (const name of ['Anvil', 'Sprocket', 'Widget']) {
+    const slug = name.toLowerCase();
+    assert.equal(kit.get(`readme-kit/repos/${slug}.md`), `<!-- our header -->\n[Le produit](https://github.com/Gizmo-Works/${name}) ${slug}\n`, slug);
+  }
+  for (const name of ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md']) assert.equal(kit.get(name), engines.get(name), `${name}: the engine's`);
+
+  // A key of kit.yml the engine gives a view itself: refused, naming it.
+  writeFileSync(join(root, 'kit', 'kit.yml'), 'slug: nope\n');
+  run = kitOf(root);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: kit\/kit\.yml: `slug` is a value the engine gives the template product-header/);
+  rmSync(join(root, 'kit'), { recursive: true });
+  run = kitOf(root);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: missing folder kit \(named by zurp-o-matic\.yml, `files\.readmeKitTemplates`\)/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 6 -------------------------------------------------------------------------------------------------
+test('6. the engine\'s guide is the contract of a member, from the configuration: where its sheet is, each field — the engine\'s and the organisation\'s — with its type, whether it is required, its meaning and pattern; the sections and statuses; the poster\'s formats; the manual\'s tabs and files; the header and the footer to paste — a field added to `sheetFields` is in it', async () => {
+  const root = await gizmoRoot();
+  assert.equal(kitOf(root).status, 0);
+  const guide = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
+  const has = (text) => assert.ok(guide.includes(text), `${text}\n---\n${guide}`);
+  // Where the sheet is (`members`).
+  has('holds its sheet, `Assets/card.yml`. What the site reads of it is in `Assets/`');
+  // Every field, the engine's base then the organisation's, in order.
+  const fields = [
+    '- **`name`** — required; text.',
+    '- **`section`** — required; text: one of `tools`, `toys`.',
+    '- **`status`** — required; text: one of `draft`, `done`.',
+    '- **`poster`** — required; text: the path of the poster in `Assets/` (§ 3).',
+    '- **`pages`** — required; number.',
+    '- **`tags`** — optional; list of text.',
+    '- **`code`** — required; text: a part number GW-nnnn — it matches the regular expression `^GW-[0-9]{4}$`.',
+  ];
+  has(`${fields.join('\n')}\n\n`);
+  has('```yaml\nname: …\nsection: …\nstatus: …\nposter: …\npages: …\ntags: …  # optional\ncode: …\n```');
+  // The sections, in their order, and the statuses.
+  has('- `tools`\n- `toys`\n');
+  has('`status:` is one of `draft`, `done`.');
+  // The poster's formats: those the engine accepts (catalog/schema.mjs).
+  const formats = guide.match(/of one of these formats: ([^\n]+)\./)[1].split(', ').map((f) => f.replace(/^`\.|`$/g, ''));
+  assert.deepEqual(formats, ['png', 'jpg', 'jpeg', 'webp', 'avif']);
+  for (const f of formats) assert.ok(POSTER_EXT.test(`poster.${f}`), f);
+  // The manual: its tabs in order, the name of a file.
+  has('named `Assets/docs/<tab>.<lang>.md`:\n\n- `Assets/docs/intro.<lang>.md`\n- `Assets/docs/howto.<lang>.md`\n');
+  // The header and the footer, how to paste them: each product's header file, the footer block as written.
+  has('[Anvil](repos/anvil.md) · [Widget](repos/widget.md) · [Sprocket](repos/sprocket.md).');
+  has(`\`\`\`\`markdown\n${readFileSync(join(root, KIT_DIR, 'readme-kit', 'footer.md'), 'utf8').trim()}\n\`\`\`\`\n`);
+  assert.doesNotMatch(guide, /release a file of a kind|LICENSE-HARDWARE/, 'no artifacts nor root files declared: none said');
+
+  // A field added to the configuration (optional: the products read stay valid) is in the guide.
+  assert.ok(!guide.includes('`weight`'));
+  const file = join(root, 'zurp-o-matic.yml');
+  const config = yaml.load(readFileSync(file, 'utf8'));
+  config.sheetFields.weight = { type: 'number', optional: true };
+  config.artifacts = { kinds: { crate: { match: '*.crate', fetch: 'download' }, notes: { match: 'NOTES.txt', fetch: 'link' } }, select: ['crate'] };
+  config.repoFiles = ['CHANGELOG.md'];
+  writeFileSync(file, yaml.dump(config));
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const after = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
+  assert.ok(after.includes(`${fields.join('\n')}\n- **\`weight\`** — optional; number.\n\n`), after);
+  assert.ok(after.includes('- `*.crate` — read by the site; selects the release\n- `NOTES.txt` — linked where GitHub serves it\n'), after);
+  assert.ok(after.includes('when they are there:\n`CHANGELOG.md`.'), after);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 7 -------------------------------------------------------------------------------------------------
+test('7. the engine\'s templates are neutral: no text of an organisation — no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of the simulator nor of the test organisation', () => {
+  const dir = join(ENGINE, 'readme-kit');
+  const templates = readdirSync(dir).sort();
+  assert.deepEqual(templates, ['guide.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md']);
+  const products = readdirSync(join(ROOT, 'catalog-simulator', 'repos'));
+  assert.ok(products.length >= 8);
+  const names = [...products, 'Widget', 'Sprocket', 'Anvil', 'Gizmo'];
+  const found = [];
+  for (const f of templates) {
+    const text = readFileSync(join(dir, f), 'utf8');
+    if (/astronomics/i.test(text)) found.push(`${f}: Astronomics`);
+    if (/zurp(?!-o-matic)/i.test(text)) found.push(`${f}: zUrp`);
+    if (/zurp-embedded|\bEmbedded\b/.test(text)) found.push(`${f}: Embedded`);
+    for (const n of names) if (new RegExp(`\\b${n}\\b`, 'i').test(text)) found.push(`${f}: ${n}`);
+  }
+  assert.deepEqual(found, []);
+});
+
+// 8 -------------------------------------------------------------------------------------------------
+test('8. Mustache is pinned to the exact version of the lockfile: the guard of the kit leans on its internals (Context.lookup, Writer.renderPartial)', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'));
+  const locked = lock.packages['node_modules/mustache'].version;
+  assert.match(locked, /^\d+\.\d+\.\d+$/);
+  assert.equal(pkg.dependencies.mustache, locked, 'package.json: an exact version, the lockfile’s — no range');
+  assert.equal(lock.packages[''].dependencies.mustache, locked, 'package-lock.json: the root’s declaration, the same');
 });

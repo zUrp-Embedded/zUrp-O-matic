@@ -839,6 +839,21 @@ test('11. a malformed vocabulary is the site’s fault: it fails the build, nami
   assert.throws(() => manualContentOf(site([ok('setup')], '')), /`product\.manual\.label` missing/);
   assert.equal(manualContentOf(site([ok('setup')])).aboutTab, null, 'no tab replaces « About »: it stays');
   assert.equal(manualContentOf(site([ok('setup'), { ...ok('usage'), replacesAbout: true }])).aboutTab, 'usage');
+  // Through the files of a site: a malformed content/site.yml written in a root is refused by every
+  // read of it by file — the vocabulary (manualContent, manualTabIds) and the texts of the product
+  // page and of scripts/check-dist.mjs (manualTexts(siteContent(root))) —, the file and the key named.
+  for (const [edit, error] of [
+    [(s) => delete s.product.manual.tabs[1].title, /content\/site\.yml: `product\.manual\.tabs\[1\]\.title` missing/],
+    [(s) => (s.product.manual.tabs = s.product.manual.tabs.filter((t) => t.id !== 'setup')), /content\/site\.yml: `product\.manual\.tabs` has no `setup` tab/],
+    [(s) => delete s.product.manual.label, /content\/site\.yml: `product\.manual\.label` missing/],
+  ]) {
+    const root = rootWithSite(edit);
+    assert.throws(() => manualContent(root), error, String(edit));
+    assert.throws(() => manualTabIds(root), error, String(edit));
+    assert.throws(() => manualTexts(siteContent(root)), error, String(edit));
+    rmSync(root, { recursive: true, force: true });
+  }
+  assert.doesNotThrow(() => manualTexts(siteContent(ROOT)), 'the repository’s own content/site.yml is well formed');
   // Through the chain of the build: the read of the catalog fails on the engine's vocabulary
   // (zurp-o-matic.yml), its key named — an Install tab, which is the site's rule and no key of the
   // engine any more, a tab listed twice.

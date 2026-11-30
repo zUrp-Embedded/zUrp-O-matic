@@ -26,7 +26,9 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
   (`zurp-o-matic/config.mjs` la lit et refuse une clé mal formée) : l'org, l'URL du site (lue aussi
   par `astro.config.mjs`), le dépôt du README d'org (lu par `deploy.yml`), les dossiers et noms d'un
   dépôt membre (`9_Assets`, `zurp.yml`, `manual`), les identifiants du catalogue (sections, statuts,
-  onglets du manuel), les champs de fiche propres à l'org (`sheetFields`),
+  onglets du manuel), les champs de fiche propres à l'org (`sheetFields`, chacun d'un des quatre
+  types de `zurp-o-matic/catalog/fields.mjs` : `text`, `number`, `list`, et `opaque`, toute valeur
+  passée telle qu'écrite et vérifiée par l'interprétation du site, jamais par le moteur),
   ses sortes d'artefacts de release (`artifacts` : un motif de nom, téléchargé ou lien seulement, et
   les sortes qui retiennent une release), les fichiers de la racine d'un dépôt membre qu'elle lit
   (`repoFiles` : `LICENSE-HARDWARE`) et les fichiers du site que le moteur lit, dont le module qui
@@ -39,8 +41,8 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
   (`zurp-o-matic/catalog/artifacts.mjs`) : le moteur en télécharge les sortes « téléchargées »
   (`manifest.json`, `*.bin`, `*_bench.html`, dans `.zurp-catalog/artifacts/<sha256>`) et donne le
   lien des autres (`*.hex`, `*.img.xz`). Le site les interprète, pendant la lecture (ses problèmes
-  vont au rapport et au mode strict) et au rendu, par la même fonction
-  (`src/lib/catalog-interpretation.mjs`, `src/lib/install.mjs`) : le `manifest.json` d'ESP Web
+  vont au rapport, et au mode strict ceux qui retirent quelque chose) et au rendu, par la même
+  fonction (`src/lib/catalog-interpretation.mjs`, `src/lib/install.mjs`) : le `manifest.json` d'ESP Web
   Tools et les fichiers qu'il nomme sont servis par Pages (`<slug>/firmware/<id>/`, pour le bouton
   d'ESP Web Tools, épinglé à 10.4.0 dans `package.json`) ; son banc web (`*_bench.html`, un seul, et
   seulement à côté d'une installation publiée) est servi tel quel par Pages (`<slug>/bench/<id>/`,
@@ -61,9 +63,13 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
   `scripts/check-dist.mjs`.
 - La source du catalogue est toujours nommée par `ZURP_CATALOG` : `github` (déploiement) ou
   `simulator` (`catalog-simulator/`, hors ligne — voir son `README.md`).
-- Le kit README de l'organisation est généré au déploiement depuis ce même catalogue, par les
-  gabarits de `content/readme-kit/` (`zurp-o-matic/readme-kit.mjs`) ; `readme-kit/README.md` dit où il
-  est publié.
+- Le kit README de l'organisation est généré au déploiement depuis ce même catalogue
+  (`zurp-o-matic/readme-kit.mjs`), par des gabarits Mustache : ceux du moteur, en anglais
+  (`zurp-o-matic/readme-kit/`, dont le guide du membre généré depuis la configuration), chacun
+  remplacé par le fichier de même nom du dossier que nomme `files.readmeKitTemplates` (pour
+  Astronomics, `content/readme-kit/`, qui les remplace tous). `readme-kit/README.md` dit quels
+  gabarits existent, ce que reçoit chacun, comment les remplacer (une autre langue comprise) et où
+  le kit est publié.
 
 ## Commands
 
@@ -73,7 +79,7 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
 - `node scripts/check-dist.mjs` — après un build : contrôle le rendu dans `dist/` (poids des images,
   bloc Install, onglets du manuel, lien GitHub, styles).
 - `npm run readme-kit` — après un build : écrit le kit README dans `.zurp-catalog/readme-kit/`
-  depuis le catalogue construit et les gabarits de `content/readme-kit/` ; échoue sans rien écrire
+  depuis le catalogue construit et ses gabarits (ceux de l'org, sinon ceux du moteur) ; échoue sans rien écrire
   si un gabarit nomme une valeur absente de sa vue (le fichier et chaque nom nommés).
 - `node zurp-o-matic/kit-urls.mjs` — après le kit : chaque URL du site que cite le kit est un
   fichier de `dist/`, sinon échec (l'URL et le fichier du kit nommés).
@@ -106,9 +112,14 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
   écrit et `dist/` : lance le kit avant.
 - Une fiche invalide dans un dépôt produit ne fait pas échouer le build : le produit est sauté, et
   seul le rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
-  `zurp-o-matic.yml`, désactivé chez Astronomics), où tout problème du catalogue fait échouer le
-  build. Les écarts sont une seule liste de problèmes, chacun avec sa gravité
-  (`zurp-o-matic/catalog/problems.mjs`, la table des sortes d'écart) ; le build se compare au
+  `zurp-o-matic.yml`, désactivé chez Astronomics), où tout problème de la lecture qui retire
+  quelque chose de la publication (produit sauté, release ignorée, part du manuel ou de
+  l'interprétation de l'org laissée de côté) fait échouer le build ; ce que la comparaison avec le
+  déploiement précédent trouve (produit disparu, release reculée, snapshot publié illisible) et une
+  simple remarque de l'interprétation (`org-notice`) sont seulement rapportés, jamais un échec : un
+  build en échec ne remplacerait jamais le snapshot comparé. Les écarts sont une seule liste de
+  problèmes, chacun avec sa gravité et son effet sur le strict (`zurp-o-matic/catalog/problems.mjs`,
+  la table des sortes d'écart, `STRICT_KINDS`) ; le build se compare au
   snapshot publié par le déploiement précédent dans le dépôt du README d'org
   (`zurp-o-matic/catalog/compare.mjs`, lu par le backend : sans lui, rien n'est comparé).
 - Une section, un statut ou un onglet ajouté se déclare deux fois : son identifiant dans

@@ -20,7 +20,7 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { SNAPSHOT_CONTRACT, SNAPSHOT_FILE, readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { KINDS, ORGANISATION_KINDS, SEVERITIES, problem } from '../zurp-o-matic/catalog/problems.mjs';
+import { KINDS, ORGANISATION_KINDS, SEVERITIES, STRICT_KINDS, failsStrict, problem } from '../zurp-o-matic/catalog/problems.mjs';
 import { PUBLISHED_REPORT, PUBLISHED_SNAPSHOT, readPublished } from '../zurp-o-matic/catalog/compare.mjs';
 import { REPORT_FILE, catalogReport, publishCatalogReport } from '../zurp-o-matic/catalog/report.mjs';
 
@@ -260,7 +260,7 @@ test('5. no snapshot published: nothing compared, one line of the report, no pro
 });
 
 // 6 -------------------------------------------------------------------------------------------------
-test('6. the strict mode: the same catalog in fault is published and reported when off (the default), fails the build listing every problem when on — nothing written', async () => {
+test('6. the strict mode: the same catalog in fault is published and reported when off (the default), fails the build on what the read leaves out when on, listing it and what is only reported — nothing written', async () => {
   const sim = makeSim({
     alpha: gizmo(),
     bravo: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: beta') }),
@@ -274,8 +274,15 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
   const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
   const strict = { ...config, strict: true };
   await assert.rejects(readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config: strict, backend: simulatorBackend(sim, { org }) }), (e) => {
-    assert.match(e.message, /^catalog: 2 problem\(s\), and .*zurp-o-matic\.yml is strict \(`strict: true`\): the build fails, nothing is published —\n/);
-    for (const p of off.snapshot.problems) assert.ok(e.message.includes(`\n  [${p.severity}] ${p.message}`), p.message);
+    const [skipped, notice] = off.snapshot.problems;
+    assert.equal(
+      e.message,
+      `catalog: 1 problem(s), and ${strict.file} is strict (\`strict: true\`): the build fails, nothing is published —\n` +
+        `  [unpublished] ${skipped.message}\n` +
+        'and 1 problem(s) only reported, which never fail it —\n' +
+        `  [notice] ${notice.message}`,
+      'the problem that fails it, then the one only reported: every problem listed',
+    );
     return true;
   });
   assert.ok(!existsSync(join(root, SNAPSHOT_FILE)), 'no snapshot: nothing to publish');
@@ -285,6 +292,96 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
   const clean = makeSim({ alpha: gizmo() });
   const { snapshot } = await build(clean, strict);
   assert.deepEqual(snapshot.products.map((p) => p.slug), ['alpha']);
+
+  // Strict and an org-notice only (an H1 in a manual, the site's interpretation): nothing is left
+  // out, the build goes on, the notice in the snapshot.
+  const noticed = await build(makeSim({ charlie: gizmo({ '9_Assets/manual/overview.en.md': '# Title\n' }) }), strict);
+  assert.deepEqual(noticed.snapshot.products.map((p) => p.slug), ['charlie']);
+  assert.deepEqual(noticed.snapshot.problems.map(place), [['org-notice', 'notice', 'charlie', null, '9_Assets/manual/overview.en.md', null]]);
+  assert.ok(existsSync(join(noticed.root, SNAPSHOT_FILE)), 'written');
+});
+
+// 6b ------------------------------------------------------------------------------------------------
+test('6b. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, release-ignored, org-left-out, manual-left-out (STRICT_KINDS) — the others are only reported', async () => {
+  assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'product-skipped', 'release-ignored']);
+  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s and the notice of the organisation: reported only');
+  for (const k of Object.keys(KINDS)) assert.equal(failsStrict({ kind: k }), STRICT_KINDS.includes(k), k);
+
+  const strict = { ...config, strict: true };
+  for (const [kind, sim] of [
+    ['product-skipped', makeSim({ alpha: gizmo(), bravo: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: beta') }) })],
+    ['release-ignored', makeSim({ alpha: gizmo() }, { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z'), rel('v0', 'yesterday')] } })],
+    [
+      'org-left-out',
+      makeSim({ alpha: gizmo() }, { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z')] }, assets: { 'alpha/v1': { 'manifest.json': JSON.stringify({ name: 'Gizmo', version: '1.0.0' }) } } }),
+    ],
+    ['manual-left-out', makeSim({ alpha: gizmo({ '9_Assets/manual/notes.en.md': '## Notes' }) })],
+  ]) {
+    const off = await build(sim);
+    assert.deepEqual([...new Set(off.snapshot.problems.map((p) => p.kind))], [kind], `${kind} alone`);
+    const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+    await assert.rejects(
+      readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config: strict, backend: simulatorBackend(sim, { org }) }),
+      (e) => {
+        assert.match(e.message, new RegExp(`^catalog: ${off.snapshot.problems.length} problem\\(s\\), and .*is strict \\(\`strict: true\\\`\\): the build fails, nothing is published —\\n`), kind);
+        for (const p of off.snapshot.problems) assert.ok(e.message.includes(`\n  [${p.severity}] ${p.message}`), p.message);
+        return true;
+      },
+      kind,
+    );
+    assert.ok(!existsSync(join(root, '.zurp-catalog')), `${kind}: nothing written`);
+  }
+});
+
+// 6c ------------------------------------------------------------------------------------------------
+test('6c. the strict mode never fails on the comparison: a product removed on purpose, a release deleted, a snapshot published of another contract are published and reported, and the next build, compared with that publication, no longer says them', async () => {
+  const strict = { ...config, strict: true };
+  const sim = makeSim({ alpha: gizmo(), bravo: gizmo() }, { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z'), rel('v2', '2026-10-01T00:00:00Z')] } });
+  const first = await build(sim, strict);
+  assert.deepEqual(first.snapshot.problems, []);
+  publish(sim, readFileSync(join(first.root, SNAPSHOT_FILE)));
+
+  // bravo removed on purpose, alpha's v2 deleted: the build goes on, both reported.
+  rmSync(join(sim, 'repos', 'bravo'), { recursive: true, force: true });
+  writeFileSync(join(sim, 'releases', 'alpha.json'), JSON.stringify([rel('v1', '2026-09-01T00:00:00Z')]));
+  const gone = await build(sim, strict);
+  assert.deepEqual(gone.snapshot.products.map((p) => p.slug), ['alpha'], 'published');
+  assert.deepEqual(gone.snapshot.problems.map(place), [
+    ['release-receded', 'notice', 'alpha', 'v1', null, null],
+    ['product-gone', 'unpublished', 'bravo', null, null, null],
+  ]);
+  assert.equal(gone.snapshot.comparison.state, 'compared');
+  assert.ok(existsSync(join(gone.root, SNAPSHOT_FILE)), 'the snapshot is written: the deployment publishes it');
+  const report = catalogReport(await loadBuiltCatalog({ root: gone.root, config: strict, snapshotFile: join(gone.root, SNAPSHOT_FILE) }));
+  assert.ok(report.warnings.includes(`product gone since the last deployment — ${gone.snapshot.problems[1].message}`), 'the report says it');
+  assert.ok(report.warnings.includes(`release receded since the last deployment — ${gone.snapshot.problems[0].message}`));
+
+  // The deployment published that snapshot: the next build, compared with it, says nothing more.
+  publish(sim, readFileSync(join(gone.root, SNAPSHOT_FILE)));
+  const after = await build(sim, strict);
+  assert.deepEqual(after.snapshot.problems, [], 'unlocked: bravo and v2 are no longer said');
+  assert.equal(after.snapshot.comparison.state, 'compared');
+
+  // A snapshot published unreadable or of another contract (the contract goes up): the build goes on.
+  const valid = JSON.parse(readFileSync(join(after.root, SNAPSHOT_FILE), 'utf8'));
+  for (const content of ['{ "contract": ', JSON.stringify({ ...valid, contract: SNAPSHOT_CONTRACT - 1 })]) {
+    publish(sim, content);
+    const { snapshot, root } = await build(sim, strict);
+    assert.equal(snapshot.comparison.state, 'impossible', content.slice(0, 30));
+    assert.deepEqual(snapshot.problems.map((p) => p.kind), ['comparison-impossible']);
+    assert.deepEqual(snapshot.products.map((p) => p.slug), ['alpha']);
+    assert.ok(existsSync(join(root, SNAPSHOT_FILE)), 'written');
+  }
+
+  // A problem of the read still fails it, the comparison's listed as only reported.
+  publish(sim, readFileSync(join(first.root, SNAPSHOT_FILE)));
+  writeFileSync(join(sim, 'repos', 'alpha', '9_Assets', 'zurp.yml'), SHEET.replace('status: wip', 'status: beta'));
+  const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+  await assert.rejects(readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config: strict, backend: simulatorBackend(sim, { org }) }), (e) => {
+    assert.match(e.message, /^catalog: 1 problem\(s\), and .*\n  \[unpublished\] repository alpha .*\nand 2 problem\(s\) only reported, which never fail it —\n  \[unpublished\] product alpha: .*\n  \[unpublished\] product bravo: /s);
+    return true;
+  });
+  assert.ok(!existsSync(join(root, '.zurp-catalog')), 'nothing written');
 });
 
 // 7 -------------------------------------------------------------------------------------------------

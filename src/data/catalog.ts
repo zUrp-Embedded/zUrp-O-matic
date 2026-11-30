@@ -17,13 +17,18 @@
 // src/pages/[slug]/index.astro, src/pages/brand/posters/[slug].webp.ts,
 // src/pages/brand/social/[slug].jpg.ts. The scripts that run after the build assemble the same
 // catalog from the same snapshot (zurp-o-matic/catalog/built.mjs), with the same function
-// (zurp-o-matic/catalog/assemble.mjs): sections in their fixed order, inside a section the latest release
-// first, then by name. The catalog report (what was found, skipped, ignored) is written once, at the
-// end of the build (astro.config.mjs, zurp-o-matic/catalog/report.mjs).
+// (zurp-o-matic/catalog/assemble.mjs) and the same order inside a section: the one the organisation's
+// interpretation declares (`compareInSection`, zurp-o-matic/catalog/interpretation.mjs, loaded as the
+// scripts load it), else the engine's default (the latest release first, then by name); the sections
+// in their fixed order. The products are ordered before the site's interpretation reads them: the
+// order compares what the scripts compare. The catalog report (what was found, skipped, ignored) is
+// written once, at the end of the build (astro.config.mjs, zurp-o-matic/catalog/report.mjs).
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { readFileSync } from 'node:fs';
 import { assembleCatalog } from '../../zurp-o-matic/catalog/assemble.mjs';
+import { loadInterpretation } from '../../zurp-o-matic/catalog/interpretation.mjs';
 import { artifactFile } from '../../zurp-o-matic/catalog/loader.mjs';
+import { readConfig } from '../../zurp-o-matic/config.mjs';
 import { catalogContent } from '../lib/content.mjs';
 import { withInterpretation, type interpret } from '../lib/catalog-interpretation.mjs';
 
@@ -41,8 +46,10 @@ let catalog: Promise<CatalogProduct[]> | undefined;
 export function getCatalog(): Promise<CatalogProduct[]> {
   catalog ??= (async () => {
     const { sections } = catalogContent();
-    const products = (await getCollection('repoProducts')).map((entry) => withInterpretation(entry.data, artifactBytes));
-    return assembleCatalog({ products, sections });
+    // The configuration of the site's root: the working directory, as in src/content.config.ts.
+    const interpretation = await loadInterpretation(readConfig(process.cwd()));
+    const products = (await getCollection('repoProducts')).map((entry) => entry.data);
+    return assembleCatalog({ products, sections, order: interpretation?.compareInSection }).map((product) => withInterpretation(product, artifactBytes));
   })();
   return catalog;
 }

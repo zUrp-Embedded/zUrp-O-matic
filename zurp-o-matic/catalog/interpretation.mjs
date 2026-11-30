@@ -8,7 +8,8 @@
 // THE MODULE exports
 //   interpret(product, { bytes })  called by the engine for every product it read (read.mjs), during
 //       the read of the catalog, before anything is written — so that its problems are in the
-//       catalog's one list (problems.mjs) when the strict mode and the comparison read it. `product`
+//       catalog's one list (problems.mjs) when the strict mode (its org-left-out; an org-notice is
+//       only reported) and the comparison read it. `product`
 //       is the product as the snapshot keeps it (its sheet's fields and what the engine deduced:
 //       `artifacts`, `repoFiles`…); `bytes(sha256)` gives the bytes of a downloaded artifact. It
 //       returns an object holding
@@ -24,7 +25,18 @@
 //       same function on the same product when it renders (from the snapshot, `bytes` from the
 //       files beside it): the function is pure, the two sides see the same thing;
 //   readmeKitValues  optional, an object of values the README kit's guide shows (readme-kit.mjs),
-//       beside the engine's own: values of the organisation's domain the engine does not know.
+//       beside the engine's own: values of the organisation's domain the engine does not know;
+//   compareInSection(a, b)  optional, the organisation's order of the products inside a section, a
+//       comparator as Array.prototype.sort takes it (negative: `a` first). Left out, the engine's
+//       default stands (assemble.mjs: the latest release first, then those without a release, by
+//       name). It replaces the order inside a section only: the sections keep the configuration's
+//       order (`vocabulary.sections`). `a` and `b` are two products of the same section as the
+//       snapshot keeps them — the engine's base (name, slug, section, status, release { tag,
+//       publishedAt }, licence, artifacts, repoFiles, manual…) and the organisation's own fields
+//       (`sheetFields`) —, never with what `interpret` adds; it must not read `poster` (on the site,
+//       an image import: reading it would copy the original into dist/). Both sides call it on the
+//       same products — the scripts after the build (built.mjs, the README kit) and the site
+//       (src/data/catalog.ts) — through assembleCatalog: they see the same order.
 // A module that does not hold to this is the organisation's error: the build fails, naming it.
 
 import { existsSync } from 'node:fs';
@@ -38,7 +50,7 @@ const textOrNull = (v) => v === undefined || v === null || (typeof v === 'string
 /**
  * The organisation's interpretation (`files.interpretation`), imported; null without one.
  * @param {{ root: string, files: { interpretation: string | null } }} config
- * @returns {Promise<null | { file: string, interpret: (product: any, io: { bytes: (sha256: string) => Buffer }) => any, readmeKitValues: Record<string, unknown> }>}
+ * @returns {Promise<null | { file: string, interpret: (product: any, io: { bytes: (sha256: string) => Buffer }) => any, readmeKitValues: Record<string, unknown>, compareInSection: ((a: any, b: any) => number) | null }>}
  */
 export async function loadInterpretation(config) {
   if (!config.files.interpretation) return null;
@@ -48,7 +60,9 @@ export async function loadInterpretation(config) {
   if (typeof mod.interpret !== 'function') throw new Error(`zurp-o-matic: \`files.interpretation\`: ${file} exports no function \`interpret\``);
   const values = mod.readmeKitValues ?? {};
   if (!isMapping(values)) throw new Error(`zurp-o-matic: \`files.interpretation\`: ${file} exports a \`readmeKitValues\` that is not an object`);
-  return { file, interpret: mod.interpret, readmeKitValues: values };
+  const order = mod.compareInSection ?? null;
+  if (order !== null && typeof order !== 'function') throw new Error(`zurp-o-matic: \`files.interpretation\`: ${file} exports a \`compareInSection\` that is not a function`);
+  return { file, interpret: mod.interpret, readmeKitValues: values, compareInSection: order };
 }
 
 /**

@@ -123,3 +123,41 @@ test('3. deploy.yml runs the gate in `build` before the Pages artifact and the R
   assert.equal(workflow.jobs.deploy.needs, 'build');
   assert.ok([workflow.jobs['org-readme'].needs].flat().includes('build'));
 });
+
+// 4 -------------------------------------------------------------------------------------------------
+test('4. every job of deploy.yml is inert outside the organisation: each carries, at the job level, the condition on github.repository_owner, the organisation of zurp-o-matic.yml', () => {
+  const workflow = yaml.load(readFileSync(join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8'));
+  const { org } = readConfig(ROOT);
+  const guard = `github.repository_owner == '${org}'`;
+  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['build', 'deploy', 'org-readme'], 'the jobs this test guards are all the jobs of the workflow');
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    assert.equal(job.if, guard, `${name}: no job relies on a skipped \`needs\` to stay inert`);
+  }
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. the gate without an argument reads the snapshot of the site holding the engine (.zurp-catalog/remote.json): none or the simulator refused, exit 1; GitHub passed, exit 0', async () => {
+  // A copy of the engine in a temporary site root, its dependencies the repository's: the gate's
+  // default root is the folder holding the engine, so this run reads the temporary root and never the
+  // repository's .zurp-catalog/ (which a build may have left in any state).
+  const root = tempRoot();
+  cpSync(join(ROOT, 'zurp-o-matic'), join(root, 'zurp-o-matic'), { recursive: true });
+  symlinkSync(join(ROOT, 'node_modules'), join(root, 'node_modules'));
+  const config = readConfig(root);
+  const bare = () => spawnSync(process.execPath, [join(root, 'zurp-o-matic', 'publish-gate.mjs')], { encoding: 'utf8', cwd: tmpdir() });
+
+  const none = bare();
+  assert.equal(none.status, 1, none.stdout + none.stderr);
+  assert.match(none.stderr, new RegExp(`^publish gate: REFUSED — no catalog snapshot at ${join(root, SNAPSHOT_FILE).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const simulator = bare();
+  assert.equal(simulator.status, 1, simulator.stdout + simulator.stderr);
+  assert.match(simulator.stderr, /^publish gate: REFUSED — .*remote\.json: a catalog read from "simulator"/);
+
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'github' }, backend: simulatorBackend(config.files.simulator, { org: config.org }) });
+  const passed = bare();
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, new RegExp(`^publish gate: OK — the catalog of ${config.org} read from `));
+  rmSync(root, { recursive: true, force: true });
+});
