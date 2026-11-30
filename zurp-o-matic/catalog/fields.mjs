@@ -50,16 +50,16 @@ export const FIELD_TYPES = {
   // A non-empty text, trimmed; `pattern` (a regular expression the text as written matches) and
   // `means` (what it is, for the message: « a #rrggbb colour ») are optional.
   text: ['pattern', 'means'],
-  // A finite number.
+  // A finite number. An unquoted `.inf` or `.nan` is a text (read.mjs): refused, as any text.
   number: [],
   // A non-empty list, each item of the type `items` declares (text, number or list; no `optional`).
   list: ['items'],
   // Any value, passed on as the sheet writes it: a mapping, a list, a text, a number, a boolean, at
   // any depth. The engine checks nothing of it, not even its first level: what it must be is the
   // organisation's to check, in its interpretation (`files.interpretation` of zurp-o-matic.yml).
-  // `null` is absent. Sheets are read without YAML's conversion of dates (read.mjs): an unquoted
-  // date is its text, the same in the catalog and in its snapshot. The one thing refused is what
-  // the snapshot, JSON, cannot carry: a number that is not finite (.inf, .nan). Never the `items`
-  // of a list: the list itself is declared opaque.
+  // `null` is absent. Sheets are read without YAML's conversion of dates and of the numbers that
+  // are not finite (read.mjs): an unquoted date, `.inf` or `.nan` is its text, the same in the
+  // catalog and in its snapshot (JSON), and its product is published — what the text is worth is
+  // the interpretation's to judge. Never the `items` of a list: the list itself is declared opaque.
   opaque: [],
 };

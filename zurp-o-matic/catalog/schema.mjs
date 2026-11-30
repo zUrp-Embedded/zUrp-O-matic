@@ -25,26 +25,12 @@ const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const missingOr = (what) => (iss) => (iss.input === undefined ? 'missing' : typeof what === 'function' ? what(iss.input) : what);
 
 /**
- * The first place in `value` of a number JSON cannot carry (Infinity, NaN), its path in the value
- * (`a.b[2]`, empty at its top) and the number; null when there is none.
- * @param {unknown} value
- * @returns {{ path: string, value: number } | null}
- */
-function unrepresentable(value, path = '') {
-  if (typeof value === 'number') return Number.isFinite(value) ? null : { path, value };
-  if (value === null || typeof value !== 'object') return null;
-  for (const [k, v] of Object.entries(value)) {
-    const at = unrepresentable(v, Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k);
-    if (at) return at;
-  }
-  return null;
-}
-
-/**
  * The zod schema of a field of the organisation, of its declaration (../config.mjs: type text,
  * number, list or opaque; `optional`; a text's `pattern` and `means`, a list's `items`). An opaque
- * value is any value of the sheet, passed on as written: the engine checks nothing of it (but a
- * number JSON cannot carry), the organisation's interpretation does (fields.mjs).
+ * value is any value of the sheet, passed on as written: the engine checks nothing of it, the
+ * organisation's interpretation does (fields.mjs). Nothing of it the snapshot (JSON) cannot carry
+ * reaches it: the sheet is read without YAML's dates and its numbers that are not finite
+ * (read.mjs), an unquoted date or `.inf` its text.
  * @param {{ type: string, optional?: boolean, pattern?: string, means?: string, items?: any }} spec
  * @returns {import('astro/zod').ZodType}
  */
@@ -62,16 +48,11 @@ export function fieldSchema(spec) {
   } else if (spec.type === 'list') {
     schema = z.array(fieldSchema(spec.items), { error: missingOr('must be a list') }).min(1, { error: 'must hold at least one item' });
   } else if (spec.type === 'opaque') {
-    // Any value, nothing of it checked: its interpretation, the organisation's, does. `null` is
-    // absent (readSheet leaves an optional one out of the product). A number JSON cannot carry
-    // would not be the same in the snapshot: the one thing refused, by its place in the value.
+    // Any value, nothing of it checked: its interpretation, the organisation's, does — an unquoted
+    // `.inf` or `.nan` included, its text as written (read.mjs). `null` is absent (readSheet leaves
+    // an optional one out of the product).
     schema = z.unknown().superRefine((v, ctx) => {
-      if (v === undefined || v === null) {
-        if (!spec.optional) ctx.addIssue({ code: 'custom', message: v === null ? 'is empty (null)' : 'missing' });
-        return;
-      }
-      const at = unrepresentable(v);
-      if (at !== null) ctx.addIssue({ code: 'custom', message: `${at.path ? `\`${at.path}\` ` : ''}is ${at.value}, a number the catalog snapshot (JSON) cannot carry` });
+      if ((v === undefined || v === null) && !spec.optional) ctx.addIssue({ code: 'custom', message: v === null ? 'is empty (null)' : 'missing' });
     });
   } else {
     throw new Error(`zurp-o-matic: no field type ${JSON.stringify(spec.type)}`);

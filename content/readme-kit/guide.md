@@ -3,13 +3,13 @@ Date: 2026-10-06
 Dernière révision: 2026-11-30
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
-Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules). Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie), members.assets (le dossier des ressources d'un dépôt produit), repoFiles (paths : path, les fichiers de la racine d'un dépôt produit que lit le moteur ; null sans eux) — le § 8 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-10-21
+**Dernière révision** : 2026-11-30
 **Statut** : généré par `zurp-o-matic/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
 **Référencé par** : `.github/workflows/deploy.yml` du site (job « README de l'org »), `readme-kit/README.md` du site
 
@@ -25,8 +25,8 @@ change la fiche du produit (`9_Assets/zurp.yml` de son dépôt).
 Le travail est fait par le workflow GitHub Actions `.github/workflows/deploy.yml` du dépôt du
 site : construction, déploiement, puis copie du kit ici (job « README de l'org »). Il tourne à chaque
 push sur `main` du site, à chaque signal `zurp-catalog` envoyé par un dépôt produit (release
-publiée, `9_Assets/` modifié), ou à la main (onglet **Actions** du site → « Deploy to GitHub
-Pages » → **Run workflow**).
+publiée, `9_Assets/` modifié… : son workflow de signal, § 8), ou à la main (onglet **Actions** du
+site → « Deploy to GitHub Pages » → **Run workflow**).
 
 ## 1. README de l'organisation
 
@@ -49,8 +49,9 @@ Pour chaque produit, copie le bloc de `repos/<produit>.md` (ce dossier) **en tê
 de son dépôt, **une seule fois**. Le bloc va du commentaire `<!-- {{{begin}}} … -->` au commentaire
 `<!-- {{{end}}} -->`, tous deux inclus. Il ne contient que des adresses, dont le contenu est servi
 ailleurs : **il se met à jour seul** quand le site se reconstruit (release publiée dans un dépôt,
-`9_Assets/` modifié). Ne le recolle pas, ne le modifie pas. Le texte du README (titre, présentation,
-documentation) s'écrit à la main sous le bloc, comme dans tout dépôt.
+`9_Assets/` modifié). Ne le recolle pas, ne le modifie pas : le build vérifie qu'il est collé tel
+quel (§ 8). Le texte du README (titre, présentation, documentation) s'écrit à la main sous le
+bloc, comme dans tout dépôt.
 
 Dans l'ordre :
 
@@ -312,9 +313,9 @@ Pi. Ce qui suit est le contrat entre le site et les produits ; le site le vérif
    `cyclops_1.2.0_rpi4.img.xz`. **Seule exception : le manifeste ESP**, reconnu par son nom exact
    `{{{espManifest}}}`.
 4. **Le workflow envoie ensuite le signal `zurp-catalog`** au site, avec `ZURP_SITE_DISPATCH`, le
-   secret de l'org qu'utilisent déjà les signaux de `zurp-site.yml`. Tant que ce signal n'est pas
-   parti, la release n'apparaît pas : le build que lance la publication de la release peut partir
-   avant que les fichiers soient attachés.
+   secret de l'org qu'utilise déjà le workflow de signal du dépôt (`zurp-site.yml`, § 8). Tant que
+   ce signal n'est pas parti, la release n'apparaît pas : le build que lance la publication de la
+   release peut partir avant que les fichiers soient attachés.
 
 {{=<% %>=}}
 ```yaml
@@ -533,3 +534,50 @@ nommant le dépôt et le fichier :
 
 Aucun de ces problèmes ne retire le produit du site ni n'interrompt le build : le site publie, le
 rapport signale, et la correction se fait dans le dépôt du produit.
+
+## 8. Le workflow de signal, et ce que le build compare
+
+{{#signal}}
+Le site relit ses dépôts produit à chacun de ses déploiements ; un dépôt produit lui dit qu'il a
+changé en lui envoyant un signal. Ce signal part d'un workflow que le kit écrit dans ce dossier :
+[`{{{file}}}`]({{{file}}}) ([`zUrp-Astronomics/.github` → `readme-kit/{{{file}}}`]({{{orgUrl}}}/.github/blob/main/readme-kit/{{{file}}})).
+
+**Copie-le tel quel** dans le dépôt du produit, vers `{{{workflow}}}`, **une seule fois**, et ne le
+retouche pas : ni traduction, ni commentaire, ni mise en forme. Il est en anglais : zUrp Astronomics
+garde le workflow du moteur du site, sans le remplacer. Le kit le tient à jour ici ; s'il change, le
+build le dit (ci-dessous), et tu le recopies, tel quel, une fois de plus.
+
+Il envoie l'évènement `{{{event}}}` au dépôt du site, [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}),
+avec le secret de l'organisation `{{{secret}}}` (un jeton qui a le droit d'envoyer un évènement à ce
+dépôt), dans trois cas :
+
+- une release du dépôt **publiée, dépubliée ou supprimée** ;
+- un push sur `main` qui touche `{{{members.assets}}}/`{{#repoFiles}}{{#paths}}, `{{{path}}}`{{/paths}}{{/repoFiles}} ou `{{{workflow}}}`
+  lui-même ;
+- à la main : onglet **Actions** du dépôt du produit, le workflow, **Run workflow**.
+
+Tant qu'un dépôt ne l'a pas copié, chaque build le signale par un avis (ci-dessous) : c'est le
+rappel de le copier, pas un défaut du dépôt.
+{{/signal}}
+{{^signal}}
+Le kit n'écrit pas de workflow de signal : le dépôt du site, <{{{siteUrl}}}/>, ne lui est pas connu.
+{{/signal}}
+
+**Ce que le build compare.** À chaque build, le site lit, dans chaque dépôt produit publié, son
+`README.md`{{#signal}} et son `{{{workflow}}}`{{/signal}}, et les compare à ce kit. Il signale :
+
+- un `README.md` absent ;
+- un bloc d'en-tête (`repos/<produit>.md`, § 2) absent du `README.md`, ou retouché ;
+- un bloc de pied de page (`footer.md`, § 2) absent du `README.md`, ou retouché ;
+{{#signal}}
+- un `{{{workflow}}}` absent, ou différent de [`{{{file}}}`]({{{file}}}).
+{{/signal}}
+
+**C'est un avis, jamais un échec** : le produit est publié quand même, et le build ne s'arrête pas,
+même en mode strict. Les avis sont dans le résumé du job `build` du déploiement du site (onglet
+**Actions**, « Members against the README kit »), chacun nommant le dépôt et le fichier ou le bloc.
+
+**La comparaison est faite à l'identique** : un écart est un écart, même dans un commentaire, même
+dans une fin de ligne. Un bloc est « retouché » quand le `README.md` en porte la première ou la
+dernière ligne, mais pas le bloc entier ; « absent » sinon. Pour effacer l'avis, recolle le bloc, ou
+recopie le workflow, tel quel.

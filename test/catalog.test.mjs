@@ -33,10 +33,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import yaml from 'js-yaml';
+import Mustache from 'mustache';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { catalogSource, githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
@@ -47,6 +48,7 @@ import { LICENSE_KINDS, licenseContent, manualContent, siteContent } from '../sr
 import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
+import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
 import { ESP_CHIP_FAMILIES, ESP_WEB_TOOLS_VERSION } from '../src/lib/install.mjs';
 import { licenseBadgePath } from '../src/lib/license-badge.mjs';
 import { shieldsEndpoint, statusBadgePath } from '../src/lib/status-badge.mjs';
@@ -505,4 +507,94 @@ test('11. a field absent from a product is empty in the README kit: never the va
   assert.ok(!row(kraken).includes(siteTagline), 'not the site’s');
   const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${html(p.tagline)} <a href=`), `${p.slug}: its own tagline`);
+});
+
+// 12 ------------------------------------------------------------------------------------------------
+test('12. the guide of the kit says to copy the signal workflow as is, once, what sends it, to which repository and with which secret — each value from the view of its template —, and what the build compares in each member: a notice, never a failure, as is', async () => {
+  const root = tempRoot();
+  const { snapshotFile } = await built(root);
+  const out = join(root, 'kit');
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
+  const guide = readFileSync(join(out, 'readme-kit', 'README.md'), 'utf8');
+  /** The guide's § 8, to its end: the passage on the signal workflow and the comparison. */
+  const TITLE = '## 8. Le workflow de signal, et ce que le build compare\n';
+  const passage = (text) => {
+    assert.equal(text.split(TITLE).length, 2, 'one § 8');
+    return text.slice(text.indexOf(TITLE));
+  };
+  const s8 = passage(guide);
+  const has = (text, part, what) => assert.ok(text.includes(part), `${what}: ${part}\n---\n${text}`);
+
+  // The values of the engine and of the configuration, as the kit writes the workflow.
+  const file = basename(SIGNAL_WORKFLOW);
+  assert.equal(config.siteRepo, 'zUrp-Astronomics/zurp-astronomics.github.io', 'deduced from the site: the kit writes the workflow');
+  const workflow = readFileSync(join(out, 'readme-kit', file), 'utf8');
+  const { on } = yaml.load(workflow);
+
+  // Criterion 1: copy it as is, once, where; what sends it; its target; its secret.
+  has(s8, `[\`${file}\`](${file})`, 'the file of the kit, linked');
+  has(s8, `**Copie-le tel quel** dans le dépôt du produit, vers \`${SIGNAL_WORKFLOW}\`, **une seule fois**, et ne le\nretouche pas`, 'copied as is, once, where');
+  has(s8, `Il envoie l'évènement \`${SIGNAL_EVENT}\` au dépôt du site, [${config.siteRepo}](https://github.com/${config.siteRepo}),\n`, 'its target');
+  has(s8, `avec le secret de l'organisation \`${SIGNAL_SECRET}\``, 'its secret');
+  // What sends it: what the workflow written listens to, every case of it.
+  assert.deepEqual(on.release.types, ['published', 'unpublished', 'deleted']);
+  has(s8, '- une release du dépôt **publiée, dépubliée ou supprimée** ;\n', 'a release');
+  const pushed = on.push.paths.map((p) => `\`${p.replace(/\*\*$/, '')}\``);
+  assert.deepEqual(pushed, ['`9_Assets/`', '`LICENSE-HARDWARE`', `\`${SIGNAL_WORKFLOW}\``]);
+  has(s8, `- un push sur \`main\` qui touche ${pushed.slice(0, -1).join(', ')} ou ${pushed.at(-1)}\n  lui-même ;\n`, 'a push to main, every path it watches');
+  assert.ok('workflow_dispatch' in on);
+  has(s8, '- à la main : onglet **Actions** du dépôt du produit, le workflow, **Run workflow**.\n', 'by hand');
+
+  // Criterion 2: what the build compares, a notice and never a failure, as is.
+  has(s8, `- un \`README.md\` absent ;\n`, 'no README');
+  has(s8, '- un bloc d\'en-tête (`repos/<produit>.md`, § 2) absent du `README.md`, ou retouché ;\n', 'the header block');
+  has(s8, '- un bloc de pied de page (`footer.md`, § 2) absent du `README.md`, ou retouché ;\n', 'the footer block');
+  has(s8, `- un \`${SIGNAL_WORKFLOW}\` absent, ou différent de [\`${file}\`](${file}).\n`, 'the workflow');
+  has(s8, "**C'est un avis, jamais un échec** : le produit est publié quand même, et le build ne s'arrête pas,\nmême en mode strict.", 'a notice');
+  has(s8, "**La comparaison est faite à l'identique** : un écart est un écart, même dans un commentaire, même\ndans une fin de ligne.", 'as is');
+  // The earlier passages on the signal point to § 8.
+  has(guide, '`9_Assets/` modifié… : son workflow de signal, § 8)', 'the introduction');
+  has(guide, "le workflow de signal du dépôt (`zurp-site.yml`, § 8)", '§ 6');
+
+  // Each value comes from the view, none is written in the template: the template rendered with the
+  // view of the kit gives the § 8 the kit wrote; a value of `signal` changed, the passage changes,
+  // the new value where the kit put the old one; all four changed, none of them is left in it.
+  const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+  const template = readFileSync(join(ROOT, 'content', 'readme-kit', 'guide.md'), 'utf8').replace(FRONT_MATTER, '').replace(/^(?:[ \t]*\r?\n)+/, '');
+  const signal = { workflow: SIGNAL_WORKFLOW, file, siteRepo: config.siteRepo, event: SIGNAL_EVENT, secret: SIGNAL_SECRET };
+  const view = (changed = {}) => ({
+    siteUrl: config.site,
+    orgUrl: `https://github.com/${config.org}`,
+    members: { ...config.members },
+    repoFiles: { paths: config.repoFiles.map((path, i, all) => ({ path, last: i === all.length - 1 })) },
+    signal: { ...signal, ...changed },
+  });
+  const render = (changed) => passage(Mustache.render(template, view(changed)));
+  assert.equal(render(), s8, 'the view of the test is the kit\'s, for § 8');
+  const CHANGED = { file: 'signal-of-test.yaml', workflow: '.forge/ci/signal-of-test.yaml', siteRepo: 'Other-Org/other-site', secret: 'OTHER_DISPATCH_SECRET' };
+  const where = {
+    file: (v) => `[\`${v}\`](${v})`,
+    workflow: (v) => `vers \`${v}\`, **une seule fois**`,
+    siteRepo: (v) => `au dépôt du site, [${v}](https://github.com/${v}),`,
+    secret: (v) => `avec le secret de l'organisation \`${v}\``,
+  };
+  for (const [key, value] of Object.entries(CHANGED)) {
+    const changed = render({ [key]: value });
+    assert.notEqual(changed, s8, `${key}: the passage changes`);
+    has(s8, where[key](signal[key]), `${key}: the kit's value, where it is said`);
+    has(changed, where[key](value), `${key}: the changed value, at the same place`);
+    assert.ok(!changed.includes(where[key](signal[key])), `${key}: the kit's value is no longer said there`);
+  }
+  const allChanged = render(CHANGED);
+  for (const key of Object.keys(CHANGED)) assert.ok(!allChanged.includes(signal[key]), `${key}: ${signal[key]} written in the template`);
+
+  // `siteRepo` from the configuration too: declared, the guide names it.
+  const declared = tempRoot();
+  const configFile = join(declared, 'zurp-o-matic.yml');
+  writeFileSync(configFile, `${readFileSync(configFile, 'utf8')}\nsiteRepo: zUrp-Astronomics/www\n`);
+  await built(declared);
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--root', declared], { stdio: 'pipe' });
+  const declaredGuide = readFileSync(join(declared, '.zurp-catalog', 'readme-kit', 'readme-kit', 'README.md'), 'utf8');
+  has(passage(declaredGuide), 'au dépôt du site, [zUrp-Astronomics/www](https://github.com/zUrp-Astronomics/www),', 'the declared siteRepo');
+  assert.ok(!passage(declaredGuide).includes(config.siteRepo), 'the deduced one no longer');
 });

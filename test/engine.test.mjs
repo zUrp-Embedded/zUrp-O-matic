@@ -877,13 +877,15 @@ test('7. an organisation’s field that redeclares one of the engine’s — of 
 
 // 7b ------------------------------------------------------------------------------------------------
 /**
- * The other organisation with two opaque fields — `spec`, required, and `extra`, optional — and,
- * in its simulator, one repository per sheet of `sheets` (its YAML as written), nothing else.
+ * The other organisation with two opaque fields — `spec`, required, and `extra`, optional —, and
+ * `fields` (more of its own, declared after them) and, in its simulator, one repository per sheet
+ * of `sheets` (its YAML as written), nothing else.
  */
-function opaqueRoot(sheets) {
+function opaqueRoot(sheets, fields = {}) {
   const raw = structuredClone(OTHER);
   raw.sheetFields.spec = { type: 'opaque' };
   raw.sheetFields.extra = { type: 'opaque', optional: true };
+  Object.assign(raw.sheetFields, fields);
   const root = otherRoot();
   writeFileSync(join(root, CONFIG_FILE), yaml.dump(raw));
   rmSync(join(root, 'sim', 'repos'), { recursive: true, force: true });
@@ -928,13 +930,13 @@ test('7b. an opaque field (`type: opaque`) is declared like the others; its valu
     Unset: opaqueSheet('Unset', 'spec: { a: 1 }\nextra: null'),
     Missing: opaqueSheet('Missing', 'extra: { a: 1 }'),
     Empty: opaqueSheet('Empty', 'spec: ~'),
-    // The one thing refused: a number the snapshot (JSON) cannot carry.
+    // An unquoted .inf: its text, as written, never a number the snapshot (JSON) cannot carry (7d).
     Infinite: opaqueSheet('Infinite', 'spec: { a: [1, .inf] }'),
   });
   const config = readConfig(root);
   const { products, problems } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['absent', 'boolean', 'nested', 'number', 'text', 'unset', 'wrong']);
+  assert.deepEqual(Object.keys(by).sort(), ['absent', 'boolean', 'infinite', 'nested', 'number', 'text', 'unset', 'wrong']);
   assert.deepEqual(
     [by.nested.spec, by.nested.extra],
     [
@@ -945,18 +947,18 @@ test('7b. an opaque field (`type: opaque`) is declared like the others; its valu
   );
   assert.deepEqual([by.text.spec, by.number.spec, by.number.extra, by.boolean.spec], ['  pip install widget  ', 42, 0, false], 'a text untrimmed, a number, zero, false');
   assert.deepEqual([by.wrong.spec, by.wrong.extra], [42, 'done']);
+  assert.deepEqual(by.infinite.spec, { a: [1, '.inf'] }, 'an unquoted .inf: the text written, its product published');
   assert.ok(!('extra' in by.absent) && !('extra' in by.unset), 'an optional opaque field absent or null is left out of the product');
   assert.deepEqual(
     Object.fromEntries(kindByRepo(problems, 'product-skipped').map((s) => [s.repo, s.problems])),
     {
       Empty: ['repository Empty (Assets/card.yml): field `spec`: is empty (null)'],
-      Infinite: ['repository Infinite (Assets/card.yml): field `spec`: `a[1]` is Infinity, a number the catalog snapshot (JSON) cannot carry'],
       Missing: ['repository Missing (Assets/card.yml): field `spec`: missing'],
     },
     'a required opaque field absent or null skips its product, naming the field',
   );
   assert.deepEqual(
-    problems.filter((p) => !['Empty', 'Infinite', 'Missing'].includes(p.repo)),
+    problems.filter((p) => !['Empty', 'Missing'].includes(p.repo)),
     [],
     'no problem of the engine for the values it passes on, the « wrong » ones included',
   );
@@ -985,6 +987,78 @@ test('7c. a sheet is read as written, without YAML\'s timestamps: an unquoted da
   assert.deepEqual(built.products.map((p) => p.spec), [expected], 'the snapshot read back (remote.json): the same');
   assert.deepEqual(built.products.map((p) => p.spec), snapshot.products.map((p) => p.spec), 'the snapshot of the build and the one read back: the same');
   assert.equal(built.products[0].spec.conditions.date, '2026-11-20');
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 7d ------------------------------------------------------------------------------------------------
+/** Each place in `value` of a number that is not finite (`a.b[2]: Infinity`), none when there is none. */
+function nonFinite(value, path = '') {
+  if (typeof value === 'number') return Number.isFinite(value) ? [] : [`${path}: ${value}`];
+  if (value === null || typeof value !== 'object' || Buffer.isBuffer(value)) return [];
+  return Object.entries(value).flatMap(([k, v]) => nonFinite(v, Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k));
+}
+
+test('7d. a sheet is read without YAML\'s numbers that are not finite: an unquoted .inf, -.inf or .nan, in any case, is its text — in an opaque field at any depth, passed on and its product published, the same in the snapshot read back; in a text field, that text; in a number field, a text where a number is due, its product skipped naming the field —, and no number that is not finite reaches the catalog or its snapshot; the other numbers and the dates are read as before', async () => {
+  const intact = 'spec:\n  numbers: [1e3, 0x1F, -0, 3.3, -0.0, 1.5e-3, 0o17, +12, .5]\n  date: 2026-11-20';
+  const root = opaqueRoot(
+    {
+      Opaque: opaqueSheet(
+        'Opaque',
+        'spec:\n  value: .inf\n  low: -.inf\n  high: +.inf\n  reference: { value: .nan }\n  cases: [.Inf, .INF, .NaN, .NAN, -.INF, { deep: [[-.Inf, 1]] }]\n  quoted: ".inf"\nextra:\n  <<: { merged: .nan }\n  own: 2',
+      ),
+      Intact: opaqueSheet('Intact', intact),
+      Labelled: opaqueSheet('Labelled', 'spec: 1\nlabel: .inf'),
+      Pages: 'name: Pages\nsection: tools\nstatus: draft\nposter: pic.png\npages: .inf\ncaseNumber: ZE-0042\nspec: 1\n',
+      Readings: opaqueSheet('Readings', 'spec: 1\nreadings: [1, .nan]'),
+    },
+    { label: { type: 'text', optional: true }, readings: { type: 'list', items: { type: 'number' }, optional: true } },
+  );
+  const config = readConfig(root);
+  const { products, problems } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
+  const by = Object.fromEntries(products.map((p) => [p.slug, p]));
+  assert.deepEqual(Object.keys(by).sort(), ['intact', 'labelled', 'opaque']);
+
+  // Opaque: each the text written at its place, its case kept; a quoted one the same text.
+  assert.deepEqual(
+    [by.opaque.spec, by.opaque.extra],
+    [
+      { value: '.inf', low: '-.inf', high: '+.inf', reference: { value: '.nan' }, cases: ['.Inf', '.INF', '.NaN', '.NAN', '-.INF', { deep: [['-.Inf', 1]] }], quoted: '.inf' },
+      { merged: '.nan', own: 2 },
+    ],
+    'an opaque value: the texts as written, at any depth, a merge key\'s included',
+  );
+  // Text: the text written.
+  assert.equal(by.labelled.label, '.inf', 'a text field written .inf: that text');
+  // Number: a text, refused as any text, the field named.
+  assert.deepEqual(
+    Object.fromEntries(kindByRepo(problems, 'product-skipped').map((s) => [s.repo, s.problems])),
+    {
+      Pages: ['repository Pages (Assets/card.yml): field `pages`: ".inf" is not a number'],
+      Readings: ['repository Readings (Assets/card.yml): field `readings[1]`: ".nan" is not a number'],
+    },
+    'a number field written .inf or .nan skips its product, naming the field',
+  );
+  assert.deepEqual(problems.filter((p) => !['Pages', 'Readings'].includes(p.repo)), [], 'no problem for the texts an opaque or a text field passes on');
+  assert.deepEqual([problems.find((p) => p.repo === 'Pages').field, problems.find((p) => p.repo === 'Readings').field], ['pages', 'readings[1]']);
+
+  // The rest as before: the numbers as YAML's core schema reads them (-0 an integer zero, -0.0 a
+  // negative zero), the date its text (7c).
+  assert.deepStrictEqual(by.intact.spec, { numbers: [1000, 31, 0, 3.3, -0, 0.0015, 15, 12, 0.5], date: '2026-11-20' });
+  assert.deepStrictEqual(by.intact.spec.numbers, yaml.load(intact, { schema: yaml.CORE_SCHEMA }).spec.numbers, 'the numbers: as the core schema of YAML reads them');
+
+  // Nothing that is not finite in the catalog read, in the snapshot of the build, in the one read back.
+  const { snapshot } = await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const built = await loadBuiltCatalog({ root });
+  assert.deepEqual(nonFinite(products), [], 'the catalog read');
+  assert.deepEqual(nonFinite(snapshot.products), [], 'the snapshot of the build');
+  assert.deepEqual(nonFinite(built.products), [], 'the snapshot read back (remote.json)');
+  assert.deepEqual(built.products.map((p) => p.slug).sort(), ['intact', 'labelled', 'opaque'], 'every product read is in the snapshot');
+  // The same values read and in the snapshot read back: JSON's (a negative zero is 0 there, as before).
+  for (const product of products) {
+    const { posterBytes, artifactFiles, manualFiles, ...read } = product;
+    assert.deepEqual(built.products.find((p) => p.slug === product.slug), JSON.parse(JSON.stringify(read)), `${product.slug}: the same product read and in the snapshot`);
+  }
+  assert.deepEqual(built.products.find((p) => p.slug === 'opaque').spec, by.opaque.spec, 'the texts, the same in the snapshot');
   rmSync(root, { recursive: true, force: true });
 });
 

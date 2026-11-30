@@ -114,13 +114,33 @@ import { POSTER_EXT, readSheet } from './schema.mjs';
 import { SLUG } from '../config.mjs';
 
 /**
- * The YAML of a sheet: the core schema of YAML (mappings, lists, texts, numbers, booleans, null) and
- * its merge keys (`<<`), without its other types. A sheet is read as written: an unquoted date or
- * timestamp is its text, never a Date — a Date would be another value in the catalog snapshot
- * (JSON), and an opaque field (fields.mjs) is passed on to the organisation's interpretation as
- * the snapshot keeps it. No binary, set or ordered map either: their values are not JSON's.
+ * YAML's floats but those that are not finite: `.inf`, `-.inf`, `+.inf`, `.nan`, in every case YAML
+ * writes them (`.Inf`, `.NAN`...), are not resolved as numbers, so an unquoted one is the text
+ * written. Every other float is read as YAML's own type reads it. Written with the explicit tag
+ * (`!!float .inf`), one is a YAML error: no number can be built of it.
  */
-const SHEET_SCHEMA = yaml.CORE_SCHEMA.extend({ implicit: [yaml.types.merge] });
+const FINITE_FLOAT = new yaml.Type(yaml.types.float.tag, {
+  kind: yaml.types.float.kind,
+  resolve: (data) => yaml.types.float.resolve(data) && Number.isFinite(yaml.types.float.construct(data)),
+  construct: yaml.types.float.construct,
+  predicate: yaml.types.float.predicate,
+  represent: yaml.types.float.represent,
+  defaultStyle: yaml.types.float.defaultStyle,
+});
+
+/**
+ * The YAML of a sheet: the core schema of YAML (mappings, lists, texts, numbers, booleans, null) and
+ * its merge keys (`<<`), without its other types. A sheet is read as written, so that a value is
+ * the same in the catalog and in its snapshot (JSON), and an opaque field (fields.mjs) is passed on
+ * to the organisation's interpretation as the snapshot keeps it:
+ *   - an unquoted date or timestamp is its text, never a Date;
+ *   - an unquoted `.inf` or `.nan` (FINITE_FLOAT) is its text, never Infinity or NaN, which JSON
+ *     cannot carry: no number that is not finite reaches a product, whatever its field (a field
+ *     of type number written `.inf` is a text where a number is due: its product is skipped);
+ *   - no binary, set or ordered map either: their values are not JSON's.
+ * The integers and the finite floats are YAML's (`1e3`, `0x1F`, `-0`, `3.3`).
+ */
+const SHEET_SCHEMA = yaml.CORE_SCHEMA.extend({ implicit: [FINITE_FLOAT, yaml.types.merge] });
 
 /** What sharp reports for the formats of POSTER_EXT (AVIF is a HEIF container). */
 const POSTER_FORMATS = new Set(['png', 'jpeg', 'webp', 'heif']);
