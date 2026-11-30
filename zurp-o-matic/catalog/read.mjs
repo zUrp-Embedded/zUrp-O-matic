@@ -32,7 +32,9 @@
 //   - the site reads ONLY 9_Assets/ of a product repository, plus its GitHub releases, plus the files
 //     at its root the organisation declares (`repoFiles` of zurp-o-matic.yml: for zUrp Astronomics
 //     its hardware licence, ticket #75 — an exception arbitrated by the human), each delivered as its
-//     text, null when absent. Never the README, never the docs, no other file, no other directory.
+//     text, null when absent. Never the README, never the docs, no other file, no other directory
+//     for the catalog: the README.md and the signal workflow of a published member are read by the
+//     loader for the README kit only, never given to the catalog (member-kit.mjs).
 //     9_Assets/manual/ is in 9_Assets/: the manual's files, by their names, and the images they show
 //     (ticket #111, manual.mjs);
 //   - of the files attached to the releases, it reads ONLY those of ONE release — the latest

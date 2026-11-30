@@ -1,0 +1,126 @@
+# The texts of the provisional posters, the « failed engineering drawings » served at
+# /brand/placeholders/<id>.webp (src/lib/placeholder-posters.mjs draws them,
+# src/pages/brand/placeholders/[name].webp.ts publishes them). A product repository without its own
+# poster yet copies one into its 9_Assets/ (content/readme-kit/guide.md, § 2).
+#
+# The drawings are code; every word written on them is here. `posters` holds one entry per drawing,
+# by `id` — the name of its file, a stable URL: never rename one. A drawing places the texts of its
+# `dims` by key (its dimensions and callouts): an entry must give every key its drawing places, and
+# the build fails on a missing one. Texts are English (the site is English first); the drawn texts
+# are set in capitals as written.
+
+# The slogan, on the orange band of every poster.
+slogan: Trust me, I'm an engineer
+# The strip at the top of the sheet: the office, left; the banner, right.
+office: ZURP EMBEDDED · DRAWING OFFICE
+banner: PROVISIONAL POSTER · NOT FOR CONSTRUCTION
+# The stamp, tilted, over the drawing.
+stamp:
+  word: APPROVED
+  line: SIGNED WITHOUT LOOKING
+# The labels of the title block (the cartouche) and of the notes.
+labels:
+  title: TITLE
+  drawnBy: DRAWN BY
+  checkedBy: CHECKED BY
+  scale: SCALE
+  date: DATE
+  drawing: DWG No.
+  sheet: SHEET
+  notes: NOTES
+
+posters:
+  - id: square-wheel-bicycle
+    title: Bicycle, square-wheeled
+    drawnBy: J. DOE, INTERN
+    checkedBy: J. DOE, INTERN
+    scale: "1:1 (ROUGHLY)"
+    date: "MONDAY, PROBABLY"
+    drawing: "ZE-404-B"
+    sheet: "1 OF 0"
+    notes:
+      - "SQUARE WHEELS FOR STABILITY WHEN PARKED."
+      - "RIDE ON STAIRS ONLY. STAIRS NOT SUPPLIED."
+      - "SUSPENSION: THE RIDER."
+    dims:
+      wheel: □ 700 × 700
+      height: "700"
+      wheelbase: WHEELBASE 1050 ±300
+      corner: CORNERS R0 (SHARP)
+      flaw: "1"
+
+  - id: half-bridge
+    title: Bridge, phase 1 of 1
+    drawnBy: THE CONSULTANT
+    checkedBy: THE BUDGET
+    scale: "HALF SIZE"
+    date: "Q4, SOME YEAR"
+    drawing: "ZE-050-%"
+    sheet: "1 OF 2 (OF 1)"
+    notes:
+      - "SPAN BUILT ON TIME AND ON BUDGET."
+      - "PHASE 2 NOT FUNDED. CROSS IN TWO TRIPS."
+      - "LOAD LIMIT: OPTIMISM."
+    dims:
+      required: SPAN REQUIRED 120 m
+      built: SPAN BUILT 60 m
+      phase2: PHASE 2 (NOT FUNDED)
+      sign: END OF BRIDGE
+      flaw: "1"
+
+  - id: locked-gear-train
+    title: Gear train, infinite torque
+    drawnBy: THE NIGHT SHIFT
+    checkedBy: NOBODY (ON LEAVE)
+    scale: "3:3"
+    date: "FRIDAY, 17:58"
+    drawing: "ZE-000-0"
+    sheet: "∞ OF ∞"
+    notes:
+      - "THREE GEARS IN MESH, IN A TRIANGLE."
+      - "OUTPUT SPEED 0 rpm, TORQUE UNLIMITED (CLAIMED)."
+      - "DO NOT OIL: IT WILL NOT HELP."
+    dims:
+      centres: C–C 280 (×3)
+      teeth: Z = 16 (EACH)
+      output: "OUTPUT: 0 rpm"
+      unknown: "?"
+      flaw: "1"
+
+  - id: upside-down-rocket
+    title: Launch vehicle, inverted
+    drawnBy: THE ANTIPODES OFFICE
+    checkedBy: GRAVITY
+    scale: "1:−1"
+    date: "T MINUS ALWAYS"
+    drawing: "ZE-321-R"
+    sheet: "1 OF 1 (UPSIDE DOWN)"
+    notes:
+      - "FLIGHT DIRECTION: SEE ARROW."
+      - "THE ARROW IS CORRECT. THE ROCKET IS NOT."
+      - "APOGEE −12 m (DIGGING)."
+    dims:
+      height: HEIGHT 42 m
+      direction: FLIGHT DIRECTION
+      nose: NOSE CONE, GROUND SIDE
+      flaw: "1"
+
+  - id: self-fed-pipe
+    title: Coolant loop, fully closed
+    drawnBy: THE PLUMBER'S NEPHEW
+    checkedBy: THE PLUMBER'S NEPHEW
+    scale: "1 LOOP : 1 LOOP"
+    date: "SINCE FOREVER"
+    drawing: "ZE-∞-∞"
+    sheet: "SEE SHEET 1"
+    notes:
+      - "OUTLET CONNECTED TO INLET. NO LEAKS POSSIBLE."
+      - "SUPPLY: NONE REQUIRED. DRAIN: NONE PROVIDED."
+      - "FLOW RATE: CONSERVED."
+    dims:
+      inlet: INLET
+      outlet: OUTLET
+      pressure: "PRESSURE: ADEQUATE"
+      length: LOOP LENGTH 1 (ONE) LOOP
+      pump: PERPETUAL PUMP
+      flaw: "1"

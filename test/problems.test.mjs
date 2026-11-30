@@ -142,6 +142,7 @@ test('2. the severity is the kind\'s, from the one table: a product not publishe
     'product-gone': 'unpublished',
     'release-receded': 'notice',
     'comparison-impossible': 'notice',
+    'member-kit': 'notice',
   });
   // The table of the documentation of the model says the same, kind by kind.
   const doc = readFileSync(join(ROOT, 'zurp-o-matic', 'catalog', 'problems.mjs'), 'utf8');
@@ -304,7 +305,7 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
 // 6b ------------------------------------------------------------------------------------------------
 test('6b. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, release-ignored, org-left-out, manual-left-out (STRICT_KINDS) — the others are only reported', async () => {
   assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'product-skipped', 'release-ignored']);
-  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s and the notice of the organisation: reported only');
+  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'member-kit', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s, the notice of the organisation and the members against the README kit: reported only');
   for (const k of Object.keys(KINDS)) assert.equal(failsStrict({ kind: k }), STRICT_KINDS.includes(k), k);
 
   const strict = { ...config, strict: true };

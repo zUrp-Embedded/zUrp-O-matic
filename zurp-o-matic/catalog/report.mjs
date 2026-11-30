@@ -35,6 +35,11 @@
 // assemble.mjs) — the catalog that was built, read once more from what
 // the build left, never from the source again.
 //
+// The members against the README kit (member-kit.mjs) are checked after the kit, not at the build:
+// readme-kit.mjs renders their notices with memberKitReport, and writes them like this report — to
+// the log, as `::warning::` annotations, and to the job summary of the same build job — never to
+// REPORT_FILE, which is the build's.
+//
 // These are build messages, for the maintainer: not a text of the site (content/ holds those).
 //
 // Per product, what the engine READ of its manual, never what a page of the site shows of it: each
@@ -108,6 +113,7 @@ const LABELS = [
   { kinds: ['product-gone'], warning: 'product gone since the last deployment', section: 'Products gone since the last deployment (not published)' },
   { kinds: ['release-receded'], warning: 'release receded since the last deployment', section: 'Releases receded since the last deployment' },
   { kinds: ['comparison-impossible'], warning: 'comparison impossible', section: 'Comparison with the last deployment impossible' },
+  { kinds: ['member-kit'], warning: 'member out of step with the README kit (product published)', section: 'Members out of step with the README kit (the product is published)' },
 ];
 const labelOf = (kind) => LABELS.find((l) => l.kinds.includes(kind));
 
@@ -191,6 +197,28 @@ export function catalogReport({ read, products, problems = [], comparison = null
   const section = (title, items) => (items.length ? [`### ${title}`, '', ...items.map((i) => `- ${cell(i)}`), ''] : []);
   for (const l of LABELS) md.push(...section(l.section, of(...l.kinds).map((p) => p.message)));
   return { lines, warnings, markdown: md.join('\n') + '\n' };
+}
+
+/**
+ * The report of the members against the README kit (member-kit.mjs), rendered after the kit: the
+ * members checked, what was compared, and one warning per `member-kit` notice — in the same form as
+ * the catalog's (a line per warning, a section of the Markdown), for the same log and job summary.
+ * @param {{ members: number, workflow: string | null, problems: Array<{ kind: string, message: string }> }} checked
+ *   `workflow`: the kit's file of the signal workflow compared, or null when none (the site's
+ *   repository unknown)
+ * @returns {{ lines: string[], warnings: string[], markdown: string }}
+ */
+export function memberKitReport({ members, workflow, problems }) {
+  const label = labelOf('member-kit');
+  const warnings = problems.filter((p) => p.kind === 'member-kit').map(problemWarning);
+  const compared = workflow
+    ? `the header and the footer blocks of their README.md, and their signal workflow against ${workflow}`
+    : "the header and the footer blocks of their README.md; no signal workflow (the site's repository is unknown)";
+  const summary = `${members} member(s) checked against the README kit — ${compared}: ${warnings.length} notice(s), nothing left out of the publication`;
+  const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const md = ['## Members against the README kit', '', `${summary[0].toUpperCase()}${cell(summary.slice(1))}.`, ''];
+  if (warnings.length) md.push(`### ${label.section}`, '', ...problems.filter((p) => p.kind === 'member-kit').map((p) => `- ${cell(p.message)}`), '');
+  return { lines: [summary, ...warnings.map((w) => `  ${w}`)], warnings, markdown: md.join('\n') + '\n' };
 }
 
 /**

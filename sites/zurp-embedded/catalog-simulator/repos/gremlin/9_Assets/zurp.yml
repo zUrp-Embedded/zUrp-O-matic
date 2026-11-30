@@ -1,0 +1,81 @@
+# Fiche de démonstration du simulateur : Gremlin, une lib, la seule fiche du simulateur qui porte les
+# trois données facultatives de la fiche — ses mesures, l'état de son dossier, sa commande
+# d'installation (src/lib/catalog/sheet-data.mjs ; norme : § 5 de content/readme-kit/guide.md).
+# Ce n'est pas un vrai produit, et ses chiffres ne sont pas des mesures.
+#
+# Elle exerce : une mesure où le produit gagne (plus bas est mieux, puis plus haut est mieux), une où
+# la référence gagne, une sans comparaison, et une sans protocole, que le build écarte et que le
+# rapport du catalogue nomme ; les quatre états du dossier ; une commande d'installation.
+
+name: Gremlin
+tagline: A streaming JSON parser for microcontrollers, in a few kilobytes of RAM.
+slogan: Small, fast and mean
+category: Library
+section: libraries          # libraries | tools | future
+status: wip               # wip | future | released — décidé par l'humain, jamais déduit d'une release
+
+description:
+  - >-
+    Gremlin parses JSON as it streams in over a serial line, one byte at a time, without ever
+    holding the whole document in RAM.
+  - >-
+    A new library: it starts from no upstream project, and only some of its measurements compare
+    it to an existing one.
+
+poster: gremlin.png       # à côté de cette fiche
+posterAlt: >-
+  Gremlin poster on a cream plate: orange rays around a full moon ruled like graph paper, above a
+  bar chart of six black bars.
+accent: '#d96c1a'         # couleur des rayons de l'affiche
+
+measurements:
+  conditions:
+    machine: ESP32-S3 at 240 MHz, ESP-IDF 5.3
+    runs: 50
+    statistic: median
+    date: 2026-11-20
+    commit: '3f9c2e1'
+  results:
+    - quantity: Decode time, 1 KB document
+      value: 412
+      unit: µs
+      protocol: BENCHMARKS.md#decode
+      reference:
+        name: ArduinoJson 7
+        value: 1030
+        better: lower       # le produit gagne : facteur 2,5
+    - quantity: Throughput, streamed document
+      value: 3.2
+      unit: MB/s
+      protocol: BENCHMARKS.md#throughput
+      reference:
+        name: ArduinoJson 7
+        value: 1.6
+        better: higher      # le produit gagne : facteur 2
+    - quantity: Flash footprint
+      value: 14.2
+      unit: KB
+      protocol: 7_Docs/footprint.md
+      reference:
+        name: jsmn
+        value: 9.8
+        better: lower       # la référence gagne
+    - quantity: Peak RAM, 1 KB document
+      value: 312
+      unit: bytes
+      protocol: https://github.com/zUrp-Embedded/gremlin/blob/main/BENCHMARKS.md#ram
+    - quantity: Encode time, 1 KB document   # sans protocole : écartée, nommée au rapport
+      value: 290
+      unit: µs
+
+fileStatus:
+  - state: done
+    text: Streaming parser, objects and arrays nested 32 deep.
+  - state: in-progress
+    text: Number parsing without a float library.
+  - state: not-started
+    text: JSON Pointer queries.
+  - state: out-of-scope
+    text: A DOM — the document is never held whole in RAM.
+
+installCommand: pio pkg install --library "zurp-embedded/gremlin"

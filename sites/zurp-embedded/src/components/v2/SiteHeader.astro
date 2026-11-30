@@ -1,0 +1,473 @@
+---
+// The header of every page, drawn by src/layouts/V2Layout.astro before the page: the shell of the
+// « Bureau chaleureux » mock-up (v11, validated by the human on 2026-11-30) — the matter and the layout
+// of the charte rév. C's board, the site's own texts — with the zUrp Embedded plate as its signature.
+// The plate is src/assets/brand/zurp-embedded-plaque.png, the plate the charter validated, byte for
+// byte: re-encoded and scaled at build time, never retouched, cropped nor rebuilt; WebP keeps its
+// transparency, so its shape sits on the brown.
+//
+// THE MATTER (src/lib/shell-textures.mjs, served at /texture/<id>.webp): the brown surfaces
+// (`.shell-ground`) are the rusty tile on the `--brown` token, opaque; the full header and the footer
+// (`.shell-framed`) have rounded corners and the worn frame, a 9-part `border-image` on their ::after,
+// under their content; the full header's title is cream ink worn by the pits' texture.
+//
+// TWO FORMS, the behaviour of zurp-astro:
+//   - THE FULL HEADER, home page only: set in the page with a 12 px cream margin, on the brown,
+//     three columns — the plate on the left (the page's one <h1>, a link to `/`), the title
+//     `shell.header.title` in the middle, the motto on the right on three lines behind a cream rule —,
+//     stacked and centred under 860 px; under it, a cream rule then the orange, mustard and light
+//     brown bands, 10 px each, parted by 2 px cream rules. It scrolls away with the page;
+//   - THE COMPACT BAR: on the brown, square, full width: the plate 168 px wide (120 px under 640 px),
+//     a link to `/`, the title in the middle, larger than the motto, the motto on one row on the right
+//     (hidden under 640 px); then a 4 px cream band and the three bands, 5 px each, touching. On a
+//     product page it is the page's header, sticky at the top of the screen. On the home page it is a
+//     second, fixed bar after the full header, invisible and inert at the top of the page; it fades
+//     in over 100 px of scroll and the fade ends when its bottom edge meets the full header's
+//     (src/lib/shell-fade.mjs), then it stays on top.
+// While it fades, the full header's plate, title and motto fade out — ONLY them: the elements carrying
+// the full header's brown ground (`.shell-full`, `.shell-ground`) never have their opacity nor a
+// filter changed, so the cream of the page never shows through the brown (scripts/lib/check-shell.mjs
+// fails the build otherwise). Under prefers-reduced-motion the bar switches at the same point, with no
+// fade and no slide.
+//
+// The texts are content/site.yml's: the plate's alt text the site's `name`, the title
+// `shell.header.title`, the motto's lines `shell.header.motto`, the compact bar's link named
+// `header.homeLabel`.
+//
+// Landmarks: one <header> (banner) per page — the full header on the home page, the bar elsewhere.
+// The home page's fixed bar is a <div>.
+//
+// scripts/check-dist.mjs checks this shell on every page (scripts/lib/check-shell.mjs) and the home
+// page's title (scripts/lib/check-home.mjs): they find it by its `data-shell` attributes and the
+// `data-home-plate` of the title's image.
+import { Image } from 'astro:assets';
+import plate from '../../assets/brand/zurp-embedded-plaque.png';
+import { siteContent } from '../../lib/content.mjs';
+
+interface Props {
+  /** The home page: the full header, with the plate as the page's <h1>, and the fading bar. */
+  home?: boolean;
+}
+
+const { home = false } = Astro.props;
+const { name, header, shell } = siteContent();
+const { title, motto } = shell.header;
+
+// The plate's files: the full header shows it up to 540 px wide (at most 420 px once stacked, under
+// 860 px), the compact bar 168 px (120 px under 640 px); every width at double density as well.
+const full = { widths: [540, 1080, 1620], width: 1080, sizes: '(max-width: 860px) min(calc(100vw - 64px), 420px), 540px' };
+const compact = { widths: [168, 336, 504], width: 336, sizes: '(max-width: 640px) 120px, 168px' };
+// The compact bar: the page's <header> on a product page, a fixed <div> after the full header on the home page.
+const Bar = home ? 'div' : 'header';
+---
+
+{
+  home && (
+    <header class="shell-full" data-shell="header">
+      <div class="shell-ground shell-framed">
+        <div class="shell-full-inner">
+          <h1 class="shell-full-title">
+            <a class="shell-home" href="/" aria-current="page" data-shell="home">
+              <Image src={plate} alt={name} {...full} format="webp" quality={80} loading="eager" fetchpriority="high" class="shell-plate" data-home-plate />
+            </a>
+          </h1>
+          <p class="shell-title" data-shell="title">{title}</p>
+          <p class="shell-motto" data-shell="motto">
+            {motto.map((line: string, i: number) => <Fragment>{i > 0 ? ' ' : ''}<span class="shell-motto-line" data-shell="motto-line">{line}</span></Fragment>)}
+          </p>
+        </div>
+      </div>
+      <div class="shell-bands" aria-hidden="true" data-shell="bands">
+        <div class="shell-band-cream shell-band-h10"></div>
+        <div class="shell-band-orange shell-band-h10"></div>
+        <div class="shell-band-cream shell-band-h2"></div>
+        <div class="shell-band-mustard shell-band-h10"></div>
+        <div class="shell-band-cream shell-band-h2"></div>
+        <div class="shell-band-brown-light shell-band-h10"></div>
+      </div>
+    </header>
+  )
+}
+<Bar class:list={['shell-compact', home ? 'shell-fade' : 'shell-stick']} data-shell={home ? 'bar' : 'header'} inert={home ? true : undefined}>
+  <div class="shell-ground">
+    <div class="shell-compact-inner">
+      <a class="shell-home" href="/" aria-label={header.homeLabel} data-shell="home">
+        <Image src={plate} alt={name} {...compact} format="webp" quality={80} loading="eager" class="shell-plate" />
+      </a>
+      <p class="shell-title" data-shell="title">{title}</p>
+      <p class="shell-motto" data-shell="motto">
+        {motto.map((line: string, i: number) => <Fragment>{i > 0 ? ' ' : ''}<span class="shell-motto-line" data-shell="motto-line">{line}</span></Fragment>)}
+      </p>
+    </div>
+  </div>
+  <div class="shell-bands" aria-hidden="true" data-shell="bands">
+    <div class="shell-band-cream shell-band-h4"></div>
+    <div class="shell-band-orange shell-band-h5"></div>
+    <div class="shell-band-mustard shell-band-h5"></div>
+    <div class="shell-band-brown-light shell-band-h5"></div>
+  </div>
+</Bar>
+
+<script>
+  // The home page's bar comes in as the page scrolls (src/lib/shell-fade.mjs); a product page has no
+  // [data-shell="bar"], its header is sticky and this script does nothing.
+  // Turning inert while it holds the focus, the bar first hands it to the full header's plate, the
+  // link to the same place: the focus never falls on <body> (src/lib/shell-fade.mjs, THE FOCUS).
+  import { INERT_BELOW, fadeProgress, handsFocusBack } from '../../lib/shell-fade.mjs';
+
+  const bar = document.querySelector<HTMLElement>('[data-shell="bar"]');
+  const full = document.querySelector<HTMLElement>('.shell-full');
+  const plate = full?.querySelector<HTMLElement>('[data-shell="home"]');
+  if (bar && full) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let last = -1;
+    const paint = () => {
+      const p = fadeProgress(window.scrollY, full.offsetHeight, bar.offsetHeight, reduce.matches);
+      if (p === last) return;
+      last = p;
+      // The focus first, before the bar is hidden or inert under it.
+      if (handsFocusBack(p, bar.contains(document.activeElement))) plate?.focus({ preventScroll: true });
+      // A custom property, read by the bar and by the full header's plate and motto only.
+      bar.style.setProperty('--shell-p', String(p));
+      full.style.setProperty('--shell-p', String(p));
+      bar.classList.toggle('is-shown', p > 0);
+      bar.toggleAttribute('inert', p < INERT_BELOW);
+    };
+    let queued = false;
+    const schedule = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        paint();
+      });
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    reduce.addEventListener('change', paint);
+    paint();
+  }
+</script>
+<style is:global>
+  /*
+   * Global: the footer (src/components/v2/Footer.astro) draws the same framed brown ground
+   * (`.shell-ground`, `.shell-framed`, `.shell-inner`) and bands, in the reverse order. Nothing moves
+   * under the pointer. The textures are absolute URLs of the site (src/pages/texture/[id].webp.ts).
+   */
+
+  /* The brown of the shell: the rusty tile on the brown token — opaque, never faded. */
+  .shell-ground {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--brown);
+    background-image: url(/texture/brun-rouille.webp);
+    color: var(--cream);
+  }
+
+  /*
+   * The full header and the footer: rounded corners, the worn frame on their edge. The frame is a
+   * 9-part border-image (its edge, 55 px in the file, drawn 22 px wide; its centre transparent),
+   * under the content.
+   */
+  .shell-framed {
+    border-radius: 18px;
+  }
+
+  .shell-framed::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border: 22px solid transparent;
+    border-image-source: url(/texture/cadre-use.webp);
+    border-image-slice: 55;
+    border-image-repeat: stretch;
+  }
+
+  /* The footer's line. */
+  .shell-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 16px 30px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.4;
+    letter-spacing: 0.06em;
+    text-shadow: 1px 1px 0 var(--ink);
+  }
+
+  /*
+   * The bands: each one opaque, its colour and its height named by its classes; nothing between them,
+   * the cream between them a band of its own.
+   */
+  .shell-bands {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shell-band-cream {
+    background: var(--cream);
+  }
+
+  .shell-band-orange {
+    background: var(--orange);
+  }
+
+  .shell-band-mustard {
+    background: var(--mustard);
+  }
+
+  .shell-band-brown-light {
+    background: var(--brown-light);
+  }
+
+  .shell-band-h2 {
+    height: 2px;
+  }
+
+  .shell-band-h4 {
+    height: 4px;
+  }
+
+  .shell-band-h5 {
+    height: 5px;
+  }
+
+  .shell-band-h10 {
+    height: 10px;
+  }
+
+  /* The plate, a link to the home page: the whole image, its proportions kept, no frame of its own. */
+  .shell-home {
+    display: block;
+    margin: 0 auto;
+    line-height: 0;
+  }
+
+  /*
+   * On the brown: a cream ring alone, not the light grounds' ink edge — 5.15:1 on the lightest pixel of
+   * the rusty tile (the mustard was 2.56:1 there, under the 3:1 of a focus indicator).
+   */
+  .shell-home:focus-visible {
+    outline: 2px solid var(--cream);
+    outline-offset: 4px;
+    box-shadow: none;
+  }
+
+  .shell-plate {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* The title: Archivo black, extended, in capitals. */
+  .shell-title {
+    margin: 0;
+    color: var(--cream);
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 900;
+    line-height: 1;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .shell-motto {
+    margin: 0;
+    color: var(--cream);
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-left: 2px solid var(--cream);
+  }
+
+  /*
+   * The full header, set in the page: 12 px of the page's cream around it (the safe areas of a notched
+   * screen kept), its framed brown ground, then its bands. Its brown ground (`.shell-ground`) stays
+   * opaque: only what is inside `.shell-full-inner` — the plate, the title, the motto — fades as the
+   * bar comes in. `.shell-full` is the element whose height the bar's fade reads (src/lib/shell-fade.mjs):
+   * its top is the top of the page, its bottom the bands'.
+   */
+  .shell-full {
+    display: block;
+    padding: 12px max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .shell-full-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 8px 26px 8px 14px;
+    display: grid;
+    grid-template-columns: minmax(280px, 540px) 1fr auto;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .shell-full-inner > * {
+    opacity: calc(1 - var(--shell-p, 0));
+  }
+
+  .shell-full-title {
+    margin: 0;
+    line-height: 0;
+  }
+
+  .shell-full .shell-plate {
+    filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55)) drop-shadow(4px 8px 12px rgba(0, 0, 0, 0.45));
+  }
+
+  /* Cream ink worn by the pits, with a slight spread of the ink and its print shadow. */
+  .shell-full .shell-title {
+    font-size: clamp(26px, 3.5vw, 52px);
+    background-color: var(--cream);
+    background-image: url(/texture/usure-lettres.webp);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 0.8px var(--cream)) drop-shadow(2px 2px 0 var(--ink));
+  }
+
+  .shell-full .shell-motto {
+    padding: 4px 0 4px 26px;
+    font-size: clamp(13px, 1.35vw, 18px);
+    line-height: 1.65;
+    letter-spacing: 0.16em;
+    text-shadow: 1.5px 1.5px 0 var(--ink);
+  }
+
+  .shell-full .shell-motto-line {
+    display: block;
+  }
+
+  /* The compact bar: square, full width; sticky on a product page, fixed and faded in on the home page. */
+  .shell-compact {
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    box-shadow: 0 6px 12px -6px rgba(43, 26, 14, 0.55);
+  }
+
+  .shell-compact-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .shell-compact .shell-home {
+    flex: none;
+    width: 168px;
+    margin: 0;
+  }
+
+  .shell-compact .shell-plate {
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(2px 3px 5px rgba(0, 0, 0, 0.45));
+  }
+
+  .shell-compact .shell-title {
+    flex: 1;
+    min-width: 0;
+    font-size: clamp(16px, 2.6vw, 34px);
+    text-shadow: 2px 2px 0 var(--ink);
+  }
+
+  .shell-compact .shell-motto {
+    padding: 2px 0 2px 16px;
+    font-size: 12px;
+    line-height: 1.3;
+    letter-spacing: 0.18em;
+    text-shadow: 1.5px 1.5px 0 var(--ink);
+  }
+
+  .shell-stick {
+    position: sticky;
+  }
+
+  /* A link a sticky bar would cover: a product page's sections land under the bar, not behind it. */
+  html:has(.shell-stick) {
+    scroll-padding-top: 112px;
+  }
+
+  .shell-fade {
+    position: fixed;
+    opacity: var(--shell-p, 0);
+    transform: translateY(calc((var(--shell-p, 0) - 1) * 12px));
+    visibility: hidden;
+  }
+
+  .shell-fade.is-shown {
+    visibility: visible;
+  }
+
+  .shell-fade[inert] {
+    pointer-events: none;
+  }
+
+  /* Under 860 px the full header's three columns stack, centred; the motto on one row under a cream rule. */
+  @media (max-width: 860px) {
+    .shell-full-inner {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      padding: 14px 26px 18px;
+      gap: 14px;
+    }
+    .shell-full-title {
+      width: min(100%, 420px);
+    }
+    .shell-full .shell-title {
+      white-space: normal;
+      text-wrap: balance;
+    }
+    .shell-full .shell-motto {
+      border-left: 0;
+      border-top: 2px solid var(--cream);
+      padding: 8px 0 0;
+      white-space: normal;
+      text-align: center;
+    }
+    .shell-full .shell-motto-line {
+      display: inline;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .shell-inner {
+      padding: 16px 24px;
+    }
+    .shell-compact .shell-home {
+      width: 120px;
+    }
+    .shell-compact .shell-title {
+      white-space: normal;
+      text-wrap: balance;
+    }
+    .shell-compact .shell-motto {
+      display: none;
+    }
+  }
+
+  /* Forced colours: the worn letters drawn as plain text, the system's colour. */
+  @media (forced-colors: active) {
+    .shell-full .shell-title {
+      background-image: none;
+      -webkit-text-fill-color: currentColor;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shell-fade {
+      transform: none;
+    }
+  }
+</style>

@@ -20,6 +20,18 @@
 //                                      to date elsewhere (see repoHeader below)
 //   readme-kit/footer.md               the footer block of every product repository's README, the
 //                                      same for all, pasted ONCE at its end (see repoFooter below)
+//   readme-kit/<signal workflow>       the workflow each product repository copies ONCE, as is, to
+//                                      signal the site when it changes (catalog/member-kit.mjs:
+//                                      .github/workflows/zurp-site.yml, written here under its name);
+//                                      only when the site's repository is known (`siteRepo` of the
+//                                      configuration, or deduced), else not written, and the kit says so
+//
+// THEN, THE MEMBERS AGAINST THE KIT (catalog/member-kit.mjs). The build kept, beside its snapshot,
+// the README.md and the signal workflow of each published member; once the kit is written, each one
+// is compared with what the kit gives it — the header block of its product, the footer block, the
+// signal workflow —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
+// Actions, in the job summary (catalog/report.mjs, memberKitReport). Never a failure: the kit is
+// written, the exit status is 0, the strict mode included.
 //
 // WHY NOT COMMITTED. Part of the catalog is read on GitHub at build time (the product
 // repositories' sheets and releases): a committed file could not be the truth of the org README, it
@@ -29,7 +41,8 @@
 //
 // TEMPLATES. Every word and the whole layout of the kit are logic-less Mustache templates, which
 // the organisation edits without touching this script: `org-readme.md` (with its partial
-// `projects-table.md`, `{{> projects}}`), `product-header.md`, `product-footer.md`, `guide.md`. The
+// `projects-table.md`, `{{> projects}}`), `product-header.md`, `product-footer.md`, `guide.md`,
+// `signal-workflow.md` (a workflow in YAML: its delimiters are `<% %>`, GitHub's `${{ }}` kept). The
 // engine ships its own, in English, in its folder (readme-kit/ beside this script): an organisation
 // that gives none gets a complete kit. An organisation replaces one by writing a file of the same
 // name in the folder `files.readmeKitTemplates` of its configuration names — that template, and
@@ -80,7 +93,7 @@
 // a file of the built site (dist/), or the deployment stops.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import Mustache from 'mustache';
@@ -91,6 +104,9 @@ import { BASE_PRODUCT_FIELDS, BASE_SHEET_FIELDS } from './catalog/fields.mjs';
 import { loadInterpretation } from './catalog/interpretation.mjs';
 import { POSTER_EXT } from './catalog/schema.mjs';
 import { MANUAL_LANG_TAG, manualPath } from './catalog/manual.mjs';
+import { SNAPSHOT_FILE } from './catalog/loader.mjs';
+import { MEMBER_FILES_NAME, SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW, memberKitProblems, parseMemberFiles } from './catalog/member-kit.mjs';
+import { memberKitReport, publishCatalogReport } from './catalog/report.mjs';
 
 /** The engine's folder. */
 const ENGINE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -392,6 +408,29 @@ function repoHeader(p) {
 
 const footerBlock = render('product-footer', { ...common });
 
+// --- 2c. The signal workflow (each product repository's .github/workflows/) --------------------------
+//
+// COPIED ONCE, as is: it sends the site's repository the event its deployment listens to, at each
+// release published, unpublished or deleted, and at each push to main that touches what the engine
+// reads of the member. Only when the site's repository is known (`siteRepo` of the configuration,
+// declared or deduced): the kit never guesses a target.
+
+/** The signal: where the member keeps the workflow, its name in the kit, its target, its event and secret — or null. */
+const signal =
+  config.siteRepo === null
+    ? null
+    : { workflow: SIGNAL_WORKFLOW, file: basename(SIGNAL_WORKFLOW), siteRepo: config.siteRepo, event: SIGNAL_EVENT, secret: SIGNAL_SECRET };
+const SIGNAL_FILE = `readme-kit/${basename(SIGNAL_WORKFLOW)}`;
+const signalWorkflow =
+  signal &&
+  render('signal-workflow', {
+    ...common,
+    ...signal,
+    orgReadmeRepo: config.orgReadmeRepo,
+    // What a push to main must touch to signal: what the engine reads of a member, and the workflow itself.
+    watched: withLast([`${config.members.assets}/**`, ...config.repoFiles, SIGNAL_WORKFLOW].map((path) => ({ path }))),
+  });
+
 // --- 3. The guide of the members ---------------------------------------------------------------------
 
 // The values of the organisation's domain its guide shows: its interpretation's (`readmeKitValues`,
@@ -451,9 +490,12 @@ function guide() {
     ...common,
     orgReadmeRepo: config.orgReadmeRepo,
     orgSettingsUrl: `${ORG_URL.replace('github.com/', 'github.com/organizations/')}/settings/profile`,
-    // The organisation's GitHub Pages site, when the site is one (GitHub's rule: the repository
-    // named after its host, <org>.github.io); null for a site served elsewhere.
-    siteRepo: siteHost.toLowerCase() === `${config.org.toLowerCase()}.github.io` ? `${config.org}/${siteHost}` : null,
+    // The site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages
+    // site when the site is one (GitHub's rule: the repository named after its host,
+    // <org>.github.io); null for a site served elsewhere, not declared.
+    siteRepo: config.siteRepo,
+    // The signal workflow a member copies (2c), null when the kit writes none.
+    signal,
     // The contract of a member, from the configuration: where it keeps what the engine reads, the
     // fields of its sheet, the identifiers it may write, its poster, its manual, its releases.
     members: { ...config.members },
@@ -491,6 +533,7 @@ const files = new Map([
   ['profile/README.md', orgReadme()],
   ['readme-kit/README.md', guide()],
   ['readme-kit/footer.md', footerBlock],
+  ...(signalWorkflow === null ? [] : [[SIGNAL_FILE, signalWorkflow]]),
   ...products.map((p) => [`readme-kit/repos/${p.slug}.md`, repoHeader(p)]),
 ]);
 
@@ -510,3 +553,27 @@ for (const [path, content] of files) {
   writeFileSync(abs, content);
 }
 console.log(`README kit written to ${outDir} (${files.size} files, ${products.length} products): ${[...files.keys()].join(', ')}`);
+if (signal === null) {
+  console.log(
+    `README kit: no signal workflow written — the site's repository is unknown: ${SITE} is not ${config.org}'s GitHub Pages site (<org>.github.io), and ${configLabel} declares no \`siteRepo\``,
+  );
+}
+
+// --- The members against the kit ---------------------------------------------------------------------
+
+const memberFilesFile = join(dirname(snapshotFile ?? join(config.root, SNAPSHOT_FILE)), MEMBER_FILES_NAME);
+if (!existsSync(memberFilesFile)) {
+  console.log(`README kit: the members are not checked against the kit — no ${fileLabel(memberFilesFile)} (written by the build, beside its snapshot)`);
+} else {
+  const { members } = parseMemberFiles(readFileSync(memberFilesFile, 'utf8'), fileLabel(memberFilesFile));
+  const headerOf = (slug) => {
+    const file = `readme-kit/repos/${slug}.md`;
+    return files.has(file) ? { file, text: files.get(file) } : null;
+  };
+  const problems = memberKitProblems(members, {
+    header: headerOf,
+    footer: { file: 'readme-kit/footer.md', text: footerBlock },
+    workflow: signalWorkflow === null ? null : { file: SIGNAL_FILE, text: signalWorkflow },
+  });
+  publishCatalogReport(memberKitReport({ members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, problems }));
+}

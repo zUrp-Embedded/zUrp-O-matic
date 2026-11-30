@@ -1,0 +1,304 @@
+---
+// The measurement slip of a product page, for the FIRST measurement the product's sheet publishes,
+// beside the top of the page — the slip of the mock-up « Bureau chaleureux » v11 (the human's,
+// 2026-11-30; ticket #29), recomposed from the pieces the human cut in the perforated panel of the
+// workshop (src/assets/matiere/fiche/, served at /texture/<id>.webp, src/lib/shell-textures.mjs):
+//   - THE PERFORATED STRIP, on the slip's left edge, on manila: the top piece (fiche-perfo-haut), the
+//     bottom piece (fiche-perfo-bas), and between them one perforation (fiche-perfo-pas, the panel's
+//     period) repeated `round` down the strip — a whole number of times, scaled to fit, whatever the
+//     slip's height: a perforation is never cut;
+//   - THE SHEET, on fiche-papier; its title on the orange piece fiche-titre, stretched to the title;
+//   - THE BARS of the comparison, on one scale: the reference on fiche-barre-brune, the product on
+//     fiche-barre-orange, each at the width the model gives (`rules[].width`, in % of the larger value);
+//   - THE FIGURE, in Archivo 900 at 125 %; the shadow sheet, offset behind, in paper edged with
+//     --brown-light.
+// Its model is src/lib/sheet-page.mjs (`slip`): the line naming the quantity (and the reference), the
+// big figure — the factor with a comparison, the value and its unit without —, who wins in words, the
+// bars (only with a comparison), the measurement conditions, and the validity line. When the sheet
+// declares its measurements test data (`notice`, ticket #19), the notice « ILLUSTRATIVE DATA — NOT A
+// MEASUREMENT » is a line of text under the slip's title, above everything the slip says, never
+// hidden: it says in words that these are not measurements (the « Measurements » section carries the
+// SPECIMEN stamp).
+//
+// The `data-slip*` attributes are what scripts/lib/check-page.mjs and scripts/lib/check-slip.mjs read,
+// and the classes of the pieces what scripts/lib/check-slip.mjs reads in the CSS: keep them.
+interface Props {
+  slip: {
+    title: string;
+    /** The notice of test data; null: the sheet's measurements are measurements. */
+    notice: string | null;
+    line: string;
+    figure: string;
+    verdict: null | { winner: string; text: string };
+    rules: Array<{ side: string; label: string; value: string; width: number }>;
+    fields: Array<{ key: string; label: string; value: string }>;
+    valid: string;
+  };
+}
+
+const { slip } = Astro.props;
+---
+
+<div class="slip-wrap" data-slip-wrap>
+  <aside class="slip" aria-label={slip.title} data-slip>
+    <div class="holes" aria-hidden="true" data-slip-strip></div>
+    <div class="sheet" data-slip-sheet>
+      <p class="slip-title" data-slip-title>{slip.title}</p>
+      {slip.notice && <p class="illustrative" data-illustrative>{slip.notice}</p>}
+      <div class="slip-sec">
+        <p class="slip-line" data-slip-line>{slip.line}</p>
+        <p class:list={['slip-figure', { 'slip-figure-value': !slip.verdict }]} data-slip-figure>{slip.figure}</p>
+        {slip.verdict && <p class={`slip-line verdict verdict-${slip.verdict.winner}`} data-slip-verdict data-winner={slip.verdict.winner}>{slip.verdict.text}</p>}
+      </div>
+      {slip.rules.length > 0 && (
+        <div class="slip-sec rules">
+          {slip.rules.map((rule) => (
+            <div class={`rule-row rule-${rule.side}`} data-slip-rule={rule.side}>
+              <span class="rule-label" data-rule-label>{rule.label}</span>
+              <span class="rule" aria-hidden="true"><span class={`fill fill-${rule.side}`} style={`width: ${rule.width}%`}></span></span>
+              <span class="rule-value" data-rule-value>{rule.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <dl class="slip-sec fields">
+        {slip.fields.map((field) => (
+          <div class="field" data-slip-field={field.key}>
+            <dt class="field-label">{field.label}</dt>
+            <dd class="field-value">{field.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="valid" data-slip-valid>{slip.valid}</p>
+    </div>
+  </aside>
+</div>
+
+<style>
+  /* The wrap holds the slip and, offset 6 px behind it, its shadow sheet. */
+  .slip-wrap {
+    flex: 0 1 400px;
+    min-width: 0;
+    position: relative;
+    padding: 0 6px 6px 0;
+  }
+
+  .slip-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0 0 6px;
+    background-color: var(--paper);
+    background-image: url(/texture/fiche-papier.webp);
+    background-position: center;
+    background-size: cover;
+    border: 1.5px solid var(--brown-light);
+  }
+
+  .slip {
+    position: relative;
+    display: flex;
+    border: 2px solid var(--ink);
+  }
+
+  /* The perforated strip: the top and bottom pieces at their ends (40 px wide, 32 px high), and
+     between them, on ::before, the perforation repeated `round` down: a whole number of them, never
+     one cut (scripts/lib/check-slip.mjs). */
+  .holes {
+    flex: none;
+    width: 40px;
+    position: relative;
+    background-color: var(--manila);
+    background-image: url(/texture/fiche-perfo-haut.webp), url(/texture/fiche-perfo-bas.webp);
+    background-position: top, bottom;
+    background-size: 100% auto;
+    background-repeat: no-repeat;
+  }
+
+  .holes::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 32px;
+    bottom: 32px;
+    background-image: url(/texture/fiche-perfo-pas.webp);
+    background-position: 0 0;
+    background-size: 100% auto;
+    background-repeat: no-repeat round;
+  }
+
+  .sheet {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--paper);
+    background-image: url(/texture/fiche-papier.webp);
+    background-position: center;
+    background-size: cover;
+  }
+
+  /* The title on its orange piece, stretched to the title's box. */
+  .slip-title {
+    padding: 7px 16px;
+    background-color: var(--orange);
+    background-image: url(/texture/fiche-titre.webp);
+    background-position: center;
+    background-size: 100% 100%;
+    border-bottom: 1.5px solid var(--brown);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-stretch: 112%;
+    font-weight: 900;
+    font-size: 19px;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 0.5px currentColor;
+  }
+
+  /* The notice of test data: a line of text across the slip — it says it, it is not a stamp. */
+  .illustrative {
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--brown-light);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+  }
+
+  .slip-sec {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--brown-light);
+  }
+
+  .slip-line {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-shadow: 0 0 0.25px currentColor;
+  }
+
+  .slip-figure {
+    margin-left: 12px;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 900;
+    font-size: clamp(40px, 12vw, 64px);
+    line-height: 1;
+    overflow-wrap: anywhere;
+    text-shadow: 0 0 0.45px currentColor;
+  }
+
+  /* A value and its unit is longer than a factor. */
+  .slip-figure-value {
+    font-size: clamp(28px, 8vw, 44px);
+  }
+
+  .verdict {
+    margin-left: 12px;
+  }
+
+  /* The bars, on one scale: the reference's brown piece, the product's orange one, each stretched to
+     its width. */
+  .rules {
+    display: grid;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .rule-row {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .rule-label {
+    overflow-wrap: anywhere;
+    text-shadow: 0 0 0.25px currentColor;
+  }
+
+  .rule-product .rule-label {
+    font-weight: 600;
+  }
+
+  .rule {
+    display: block;
+    min-width: 0;
+  }
+
+  .fill {
+    display: block;
+    height: 14px;
+    background-position: center;
+    background-size: 100% 100%;
+  }
+
+  .fill-reference {
+    background-color: var(--brown);
+    background-image: url(/texture/fiche-barre-brune.webp);
+  }
+
+  .fill-product {
+    background-color: var(--orange);
+    background-image: url(/texture/fiche-barre-orange.webp);
+  }
+
+  .rule-value {
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  /* The fields of the conditions, side by side as long as they hold on their line: two short ones
+     share a line; a long one (a machine described in words) takes a whole line, its value on one line
+     as long as it fits, never a narrow column of three. */
+  .fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .field {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .field-label {
+    flex: none;
+    color: var(--ink-soft);
+    letter-spacing: 0.08em;
+    text-shadow: 0 0 0.25px currentColor;
+  }
+
+  .field-value {
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .valid {
+    padding: 8px 16px 10px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 0.25px currentColor;
+  }
+
+  @media (max-width: 640px) {
+    .field {
+      flex-basis: 100%;
+    }
+  }
+</style>

@@ -1,0 +1,274 @@
+---
+// SOURCE: zurp-astronomics-site — layout of the main site (v2, at `/`: series 2 posters, worn plate look)
+// AUTHOR: engineer
+// DATE: 2026-10-03
+// STATUS: active
+// REVISED: 2026-10-06 (ticket #49) — default description and og:site_name from content/site.yml
+// REVISED: 2026-10-21 (ticket #117) — the title bands stand straight (the torn edge, the screen and the
+//   offset ghost stay); `.z2-tabrow`, the row of a product page's manual tabs and its GitHub link
+//
+// The site's only layout since the v1 archive (/alternate/, V1Layout.astro) was deleted (ticket #35).
+// Head contract: noindex, OG/Twitter, icons (favicon + apple-touch-icon, src/lib/site-icons.ts).
+//
+// THE LOOK is the « Bureau of Measures » template the human chose (ticket #6): a cream page in
+// brown ink, Archivo (extended, 800-900) for the titles, IBM Plex Sans for the text, IBM Plex Mono
+// for data and labels, cream only (no dark theme). The page's ground is the cream paper tile on the
+// cream (src/lib/shell-textures.mjs) — `background-color` and `background-image`, never the
+// `background` shorthand with an image: scripts/lib/check-a11y.mjs reads the ground of the « MEASURED »
+// stamp up to here. Its palette is the custom
+// properties below; the pages and components take their colours from them (a product page adds its
+// product's own accent, from its sheet). A few shared classes the pages use keep their `z2-*` names
+// (from the engine's first theme, harmless and stable — the scripts and tests that read the pages
+// know them, e.g. `.z2-tabrow`).
+//
+// The shell of every page is the « Bureau chaleureux » mock-up's (the human's, 2026-11-30): its header
+// (the zUrp Embedded plate, the title and the motto on the rusty brown, then the bands: the full
+// header, framed and rounded in the page, on the home page, the square compact bar sticky on top
+// elsewhere, src/components/v2/SiteHeader.astro) drawn HERE before the page's slot, and its footer
+// (the bands reversed, then the framed brown footer, src/components/v2/Footer.astro) after it — the
+// only rounded corners of the shell. scripts/check-dist.mjs checks both on every page
+// (scripts/lib/check-shell.mjs).
+import Footer from '../components/v2/Footer.astro';
+import SiteHeader from '../components/v2/SiteHeader.astro';
+import { SITE_CARD_PATH } from '../lib/brand-images';
+import { siteContent } from '../lib/content.mjs';
+
+interface Props {
+  title: string;
+  /** Meta description; default: the site's tagline (content/site.yml). */
+  description?: string;
+  /**
+   * Social card image. A product page passes its poster's JPEG. The default — the home page's card,
+   * and the fallback of a future page that passes none — is the whole plate on the page's cream, at
+   * its stable URL (src/lib/brand-images.ts, SITE_CARD_PATH), always in dist/.
+   */
+  ogImage?: string;
+  /** Product name, at the start of the footer's line; omitted on the home page. */
+  productName?: string;
+  /** Home page: the full header, the plate as the page's title (src/components/v2/SiteHeader.astro). */
+  home?: boolean;
+}
+
+const site = siteContent();
+const {
+  title,
+  description = site.tagline,
+  ogImage = `/${SITE_CARD_PATH}`,
+  productName,
+  home = false,
+} = Astro.props;
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://zurp-embedded.github.io').toString();
+const ogImageURL = new URL(ogImage, Astro.site ?? 'https://zurp-embedded.github.io').toString();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="description" content={description} />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#4A2E1B" />
+    <!-- Icons (src/lib/site-icons.ts): the large one first, the tab sizes last — Firefox has long
+         taken the last declared icon whatever its `sizes`, so the 32 px crop must close the list.
+         /favicon.ico (16 + 32) is not declared: it is there for clients that request it on their own. -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="generator" content={Astro.generator} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={ogImageURL} />
+    <meta property="og:site_name" content={site.name} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageURL} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>{title}</title>
+  </head>
+  <body>
+    <SiteHeader home={home} />
+    <slot />
+    <Footer productName={productName} />
+  </body>
+</html>
+
+<style is:global>
+  /* The palette and the fonts of the « Bureau of Measures » template (ticket #6). */
+  :root {
+    --cream: #efe6d0; /* the page */
+    --ink: #2b1a0e; /* the text */
+    --brown: #4a2e1b; /* the shell's bars, the rules */
+    --brown-light: #7a4a26; /* the third band */
+    --orange: #e8641b;
+    --mustard: #d29a2c;
+    --manila: #e3c98f; /* manila card */
+    --paper: #f4ecd8; /* a raised panel, the slip */
+    --row: #e9ddc0; /* the even row of a table */
+    --ink-soft: #6b5236; /* secondary text */
+    --ink-softer: #5c4630; /* secondary text, a shade darker */
+    --vermilion: #a33d0a; /* the links */
+    --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+    --font-display: 'Archivo', 'IBM Plex Sans', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'SF Mono', Menlo, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    font-family: var(--font-body);
+    background-color: var(--cream);
+    background-image: url(/texture/papier-creme.webp);
+    color: var(--ink);
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    line-height: 1.55;
+    font-weight: 400;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The footer stays at the bottom of a short page. */
+  body > main,
+  body > .page {
+    flex: 1 0 auto;
+  }
+
+  /* The titles: Archivo, extended. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+
+  a {
+    color: var(--vermilion);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  a:hover {
+    color: var(--brown);
+  }
+
+  /* The focus on the light grounds (cream, paper, even row, manila): a 2 px orange ring edged with
+     1 px of ink on both sides. The ink carries the contrast (13.4:1 on the cream, 10.4:1 on the
+     manila), the orange the identity. The shadow is the ink, the outline over it the orange: the
+     shadow's 4 px from the element's edge, the outline at 1 to 3 px, leaving the ink at 0–1 and 3–4.
+     The brown grounds (the header's plate, the footer) keep their own ring and drop the shadow
+     (SiteHeader.astro, Footer.astro). scripts/lib/check-a11y.mjs fails the build without the ink. */
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px var(--ink);
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  /* The template's column. */
+  .z2-container {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  /* A section title: the template's (Archivo, upper case, a brown rule under it). */
+  .z2-band {
+    font-size: 1.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 2px solid var(--brown);
+    color: var(--ink);
+  }
+
+  /* A raised panel: paper, a brown rule, square corners. */
+  .z2-plate {
+    background: var(--paper);
+    border: 1.5px solid var(--brown);
+  }
+
+  /*
+   * The row of a product page (ticket #117): the manual's tabs (src/components/v2/ManualTabs.astro),
+   * then the product's GitHub link at its right end — last when the row wraps. A page without a
+   * manual draws the same row with the link alone, so that it sits at the same place on every page.
+   */
+  .z2-tabrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+    border-bottom: 1.5px solid var(--brown);
+  }
+
+  /* Visually hidden, still read by screen readers and crawlers. */
+  .z2-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 640px) {
+    .z2-container {
+      padding: 0 20px;
+    }
+    .z2-band {
+      font-size: 1.4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+    }
+  }
+</style>

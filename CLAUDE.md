@@ -140,10 +140,19 @@ node scripts/check-dist.mjs
 node zurp-o-matic/readme-kit.mjs
 node zurp-o-matic/kit-urls.mjs
 node --test test/*.test.mjs
+(
+cd sites/zurp-embedded
+command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
+{ node -v && cat package-lock.json; } | cmp -s - node_modules/.pret || { rm -rf node_modules && npm ci --no-audit --no-fund --no-update-notifier && { node -v && cat package-lock.json; } >node_modules/.pret; } || { echo "Prérequis absent : les dépendances npm de package-lock.json."; exit 75; }
+ZURP_CATALOG=simulator ASTRO_TELEMETRY_DISABLED=1 node_modules/.bin/astro build
+node scripts/check-dist.mjs
+node scripts/readme-kit.mjs
+node --test test/*.test.mjs
+)
 ```
 
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs
+scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs sites/zurp-embedded/scripts/check-dist.mjs sites/zurp-embedded/scripts/lib/check-a11y.mjs sites/zurp-embedded/scripts/lib/check-block.mjs sites/zurp-embedded/scripts/lib/check-charte.mjs sites/zurp-embedded/scripts/lib/check-home.mjs sites/zurp-embedded/scripts/lib/check-manual.mjs sites/zurp-embedded/scripts/lib/check-page.mjs sites/zurp-embedded/scripts/lib/check-shell.mjs sites/zurp-embedded/scripts/lib/check-slip.mjs sites/zurp-embedded/scripts/lib/check-style.mjs sites/zurp-embedded/scripts/lib/check-texture.mjs sites/zurp-embedded/test/a11y.test.mjs sites/zurp-embedded/test/block.test.mjs sites/zurp-embedded/test/catalog.test.mjs sites/zurp-embedded/test/charte.test.mjs sites/zurp-embedded/test/home.test.mjs sites/zurp-embedded/test/install.test.mjs sites/zurp-embedded/test/manual.test.mjs sites/zurp-embedded/test/page.test.mjs sites/zurp-embedded/test/placeholders.test.mjs sites/zurp-embedded/test/shell.test.mjs sites/zurp-embedded/test/slip.test.mjs sites/zurp-embedded/test/style.test.mjs sites/zurp-embedded/test/texture.test.mjs
 ```

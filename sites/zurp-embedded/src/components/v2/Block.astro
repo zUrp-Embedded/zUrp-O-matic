@@ -1,0 +1,169 @@
+---
+// A block of the « Bureau chaleureux » mock-up (v11, the human's, 2026-11-30): a titled section of a
+// page, as the charte rév. C's board draws them — a paper card (the `papier-carte` tile on the paper
+// token, a 1.5 px brown edge, 10 px rounded corners) capped by a brown band with a wavy lower edge
+// that carries the block's title. The home page's catalog is one (src/pages/index.astro); a section
+// of a product page can be another.
+//
+// THE BAND is the human's asset `bandeau.png` (src/assets/matiere/, served at /texture/bandeau.webp,
+// src/lib/shell-textures.mjs), laid as a 9-part border-image: its left corner, its middle repeated
+// a whole number of times (`round`: the wave keeps its shape, whatever the width), its right corner;
+// its height stretched. Its corners are drawn at their size, never deformed. On it, the block's
+// title, an <h2> in cream capitals with the ink's offset print and a 0.5 px spread of the ink; at its
+// right end, an optional reference (IBM Plex Mono, manila; `reference`), for a section that has one.
+// A numbered section (a product page's, ticket #29) gives its `number` and its `separator`: the band
+// then reads « 1 / MEASUREMENTS » — the number in Archivo 900, inked as the title, the separator
+// hidden from a screen reader, which reads the number, then the title. Without them (the home page's
+// catalog), the band is the title alone.
+//
+// What a page needs to find its parts is passed through: `anchor`, the id of the <section> (a filing
+// tab's target); `titleAttrs` on the title, `refAttrs` on the reference (a product page's
+// `data-section-title`, `data-section-ref`); any other attribute on the <section> itself
+// (`data-measurements`).
+//
+// The texts are the page's (content/): this component places them. scripts/check-dist.mjs checks
+// every block of the site (scripts/lib/check-block.mjs): it finds it by its `data-block` attributes,
+// and reads its rules by these classes.
+interface Props {
+  /** The id of the block's title, the name of the section (`aria-labelledby`). */
+  id: string;
+  /** The block's title, in the band. */
+  title: string;
+  /** A reference at the right end of the band (« LIBCOADD / SECT. 1 »); none by default. */
+  reference?: string;
+  /** The id of the block itself (an anchor); none by default. */
+  anchor?: string;
+  /** The number of a numbered section, before its title; none by default. */
+  number?: number | string;
+  /** What separates the number from the title (« / »), with a number only. */
+  separator?: string;
+  /** Attributes of the title (<h2>), and of the reference. */
+  titleAttrs?: Record<string, string>;
+  refAttrs?: Record<string, string>;
+  [attribute: string]: unknown;
+}
+
+const { id, anchor, title, reference, number, separator, titleAttrs = {}, refAttrs = {}, ...rest } = Astro.props;
+// The scope Astro passes from the page that lays the block is not an attribute of the block: spread,
+// it would let the page's scoped rules reach the block.
+const attrs = Object.fromEntries(Object.entries(rest).filter(([key]) => !key.startsWith('data-astro-cid-')));
+const numbered = number !== undefined && number !== null && number !== '';
+---
+
+<section class="block" id={anchor} aria-labelledby={id} data-block="block" {...attrs}>
+  <div class="block-band" data-block="band">
+    {numbered && <span class="block-n" data-block="number">{number}</span>}{numbered && separator && <span class="block-s" aria-hidden="true">{separator}</span>}<h2 id={id} class="block-title" data-block="title" {...titleAttrs}>{title}</h2>
+    {reference && <span class="block-ref" data-block="ref" {...refAttrs}>{reference}</span>}
+  </div>
+  <div class="block-body" data-block="body">
+    <slot />
+  </div>
+</section>
+
+<style>
+  /* The card: its ground and its edge on its ::before, under the band, which covers its top. */
+  .block {
+    position: relative;
+    isolation: isolate;
+    min-width: 0;
+    border-radius: 10px;
+  }
+
+  .block::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    background-color: var(--paper);
+    background-image: url(/texture/papier-carte.webp);
+    border: 1.5px solid var(--brown);
+  }
+
+  .block-band {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 10px 22px 15px;
+    margin-bottom: 4px;
+    color: var(--cream);
+  }
+
+  /* The band asset in three parts: left corner, middle repeated (round), right corner; the height stretched. */
+  .block-band::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 5px 16px 9px 16px;
+    border-image-source: url(/texture/bandeau.webp);
+    border-image-slice: 10 30 15 30 fill;
+    border-image-width: 5px 16px 9px 16px;
+    border-image-repeat: round stretch;
+  }
+
+  /* The title: cream capitals, the ink spread 0.5 px into the band, its print offset 1 px. */
+  .block-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 112%;
+    font-weight: 800;
+    font-size: 19px;
+    line-height: 1.2;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--cream);
+    text-shadow: 0 0 0.5px currentColor, 1px 1px 0 var(--ink);
+  }
+
+  /* The number of a numbered section, inked as the title; the separator lighter, in the text's font. */
+  .block-n {
+    font-family: var(--font-display);
+    font-stretch: 112%;
+    font-weight: 900;
+    font-size: 20px;
+    line-height: 1.2;
+    color: var(--cream);
+    text-shadow: 0 0 0.5px currentColor, 1px 1px 0 var(--ink);
+  }
+
+  .block-s {
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 19px;
+    line-height: 1.2;
+    color: var(--cream);
+  }
+
+  .block-ref {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    color: var(--manila);
+    text-shadow: 0 0 0.25px currentColor;
+  }
+
+  .block-body {
+    display: grid;
+    gap: 16px;
+    padding: 18px 22px 22px;
+  }
+
+  @media (max-width: 640px) {
+    .block-band {
+      padding: 10px 16px 15px;
+    }
+    .block-body {
+      padding: 16px 16px 20px;
+    }
+  }
+</style>

@@ -21,6 +21,7 @@ l'org »), et copié dans le dépôt [zUrp-Astronomics/.github](https://github.c
 | **En-tête de README de chaque produit**, à coller **une fois** en tête du README de son dépôt (que des URL : il se met à jour seul) | [`readme-kit/repos/<produit>.md`](https://github.com/zUrp-Astronomics/.github/tree/main/readme-kit/repos) |
 | **Pied de page des README produit**, le même pour tous, à coller **une fois** à la fin du README de chaque dépôt, à la place de la signature écrite à la main (la plaque émaillée et la signature, servies par le site, et les liens vers le site et l'org : il se met à jour seul) | [`readme-kit/footer.md`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/footer.md) |
 | Mode d'emploi complet (en-têtes, pied de page, cartes d'aperçu, avatar, liens) | [`readme-kit/README.md`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/README.md) |
+| **Workflow de signal**, le même pour tous, à copier **une fois**, tel quel, dans `.github/workflows/zurp-site.yml` de chaque dépôt produit : il envoie l'événement `zurp-catalog` au dépôt du site à chaque release publiée, dépubliée ou supprimée, et à chaque push sur `main` qui touche `9_Assets/` | [`readme-kit/zurp-site.yml`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/zurp-site.yml) |
 
 **Pour changer un texte ou la mise en page du kit**, édite ses gabarits, `content/readme-kit/`
 (README de l'org, en-tête produit, pied de page produit, mode d'emploi), et les textes qu'il partage avec le site dans
@@ -35,7 +36,8 @@ Le moteur livre son propre kit, en anglais : `zurp-o-matic/readme-kit/`. Une org
 déclare aucune clé de kit dans son `zurp-o-matic.yml` (ni `readmeKit`, ni `files.readmeKit*`)
 obtient un kit complet depuis ces gabarits. Une organisation en remplace un en écrivant un fichier
 **de même nom** dans le dossier que nomme `files.readmeKitTemplates` : ce gabarit-là, et lui seul,
-est le sien ; les autres restent ceux du moteur. Astronomics les remplace tous (`content/readme-kit/`).
+est le sien ; les autres restent ceux du moteur. Astronomics les remplace tous (`content/readme-kit/`), sauf
+`signal-workflow.md` : son workflow de signal est celui du moteur.
 Une clé de fichier absente veut dire « défaut du moteur » : le kit ne lit aucun fichier du site que
 la configuration ne nomme pas.
 
@@ -45,13 +47,48 @@ la configuration ne nomme pas.
 | `projects-table.md` | le tableau d'une liste de produits de ce README (`{{> projects}}`) | `products` : chaque produit avec tous ses champs, ceux du moteur (`name`, `slug`, `section`, `status`, `repo`, `release`, `posterPath`…) et ceux de l'org (`sheetFields`), `null` quand il ne l'a pas ; et la vue de `org-readme.md`, plus haut dans le contexte |
 | `product-header.md` | l'en-tête du README de chaque produit (`readme-kit/repos/<slug>.md`), collé une fois | `siteUrl`, `siteHost`, `org`, `orgUrl` ; `slug`, `repo`, `repoPath` (`owner/nom`), `posterPath` (l'affiche dans le dépôt, chemin relatif). Aucun texte de la fiche : le bloc n'est jamais recollé |
 | `product-footer.md` | le pied du README de tous les produits (`readme-kit/footer.md`), collé une fois | `siteUrl`, `siteHost`, `org`, `orgUrl`. Aucun produit : il est le même pour tous |
-| `guide.md` | le guide du membre (`readme-kit/README.md`) : le contrat d'un dépôt membre, tiré de la configuration | `org`, `orgUrl`, `siteUrl`, `siteHost`, `orgReadmeRepo`, `orgSettingsUrl`, `siteRepo` (le dépôt GitHub Pages de l'org, `null` si le site est servi ailleurs) ; `members` (`assets`, `sheet`, `manual`) ; `sheetFields` : chaque champ de la fiche, ceux du moteur puis ceux de l'org (`name`, `type`, `items`, `required`, `means`, `pattern`, `values.ids`, `poster`, `base`) ; `sections`, `statuses`, `posterFormats` ; `manualTabs` (`id`, `title`, `holds`, `titled`, `file`), `manualFile`, `manualLangTag` ; `artifacts.kinds` et `repoFiles.paths` (`null` quand l'org n'en déclare pas) ; `footerBlock` (le pied tel qu'écrit) ; `products` (`name`, `slug`, `repo`, `repoPath`) ; les valeurs de l'interprétation de l'org (`readmeKitValues`) ; avec un `kit.yml` à `header` et `footer`, `begin`, `end`, `footerBegin`, `footerEnd` |
+| `signal-workflow.md` | le workflow de signal (`readme-kit/zurp-site.yml`), que chaque dépôt membre copie tel quel dans `.github/workflows/zurp-site.yml` ; écrit seulement quand le dépôt du site est connu (ci-dessous) | `siteUrl`, `siteHost`, `org`, `orgUrl`, `orgReadmeRepo` ; `siteRepo` (la cible du signal), `event` (`zurp-catalog`), `secret` (`ZURP_SITE_DISPATCH`), `workflow` (son chemin chez le membre), `file` (son nom dans `readme-kit/`) ; `watched` (`path` : ce qu'un push sur `main` doit toucher pour signaler — le dossier des assets, les fichiers de la racine que lit le moteur, le workflow lui-même). C'est du YAML : le gabarit change de délimiteurs (`{{=<% %>=}}` en première ligne), sinon les `${{ … }}` de GitHub seraient des noms absents de sa vue et le kit refuserait de s'écrire |
+| `guide.md` | le guide du membre (`readme-kit/README.md`) : le contrat d'un dépôt membre, tiré de la configuration | `org`, `orgUrl`, `siteUrl`, `siteHost`, `orgReadmeRepo`, `orgSettingsUrl`, `siteRepo` (le dépôt du site : celui que déclare la configuration, sinon le dépôt GitHub Pages de l'org quand le site est `<org>.github.io`, `null` s'il est inconnu) ; `signal` (le workflow de signal : `workflow`, `file`, `siteRepo`, `event`, `secret` ; `null` quand le kit n'en écrit pas) ; `members` (`assets`, `sheet`, `manual`) ; `sheetFields` : chaque champ de la fiche, ceux du moteur puis ceux de l'org (`name`, `type`, `items`, `required`, `means`, `pattern`, `values.ids`, `poster`, `base`) ; `sections`, `statuses`, `posterFormats` ; `manualTabs` (`id`, `title`, `holds`, `titled`, `file`), `manualFile`, `manualLangTag` ; `artifacts.kinds` et `repoFiles.paths` (`null` quand l'org n'en déclare pas) ; `footerBlock` (le pied tel qu'écrit) ; `products` (`name`, `slug`, `repo`, `repoPath`) ; les valeurs de l'interprétation de l'org (`readmeKitValues`) ; avec un `kit.yml` à `header` et `footer`, `begin`, `end`, `footerBegin`, `footerEnd` |
 
 Les listes portent `last` sur leur dernier élément (`{{^last}}, {{/last}}`). Chaque vue reçoit
 aussi les deux aides `{{#badge}}libellé|message|couleur{{/badge}}` et `{{#urlencode}}…{{/urlencode}}`,
 et **chaque clé du `kit.yml`** que l'org pose à côté de ses gabarits (ses textes courts : une clé
 que le moteur donne déjà à la vue est refusée). Le détail de chaque vue est dans l'en-tête
 (`View:`) du gabarit du moteur de même nom.
+
+## Le workflow de signal, et ce que le build contrôle chez un membre
+
+**La cible du signal** est le dépôt du site. Quand le site est `https://<org>.github.io`, elle se
+déduit : `<org>/<org>.github.io` (pour Astronomics, `zUrp-Astronomics/zurp-astronomics.github.io`).
+Pour un site servi ailleurs, l'org la déclare dans son `zurp-o-matic.yml`, `siteRepo: owner/nom` ;
+sans elle, le kit n'écrit pas de workflow de signal et le dit dans sa sortie — il n'invente jamais
+une cible.
+
+**Ce que le build contrôle.** Pour chaque membre publié (un dépôt dont la fiche est valide : un
+dépôt sans fiche n'est pas un membre), le build lit deux fichiers de plus, son `README.md` et son
+`.github/workflows/zurp-site.yml` — **deux requêtes GitHub de plus par membre et par build**, sur
+les 1 000 par heure du jeton du build — et les garde à côté de son snapshot
+(`.zurp-catalog/member-files.json`, jamais publié). Une fois le kit écrit, il les compare à ce que le
+kit donne à ce membre (`zurp-o-matic/catalog/member-kit.mjs`) :
+
+- le workflow de signal absent, ou différent de `readme-kit/zurp-site.yml` (quand le kit en écrit un) ;
+- le `README.md` absent, sans le bloc d'en-tête de son produit (`readme-kit/repos/<slug>.md`), ou
+  avec ce bloc retouché ;
+- même chose pour le bloc de pied (`readme-kit/footer.md`).
+
+La comparaison est **à l'identique** : le kit dit « collé tel quel, jamais retouché », une
+différence est donc un écart, même dans un commentaire. Un bloc est cherché entier dans le
+README ; absent entier, il est « retouché » si le README porte sa première ou sa dernière ligne (ses
+commentaires d'ouverture et de fermeture), « absent » sinon. Chaque écart est un **avis** (la sorte
+`member-kit` de `zurp-o-matic/catalog/problems.mjs`) qui nomme le dépôt et le fichier ou le bloc : dans
+le journal de l'étape « README kit » du build et dans le résumé du job `build`, sous le rapport du
+catalogue. Un avis ne retire rien de la publication et ne fait jamais échouer le build, mode strict
+compris. Le moteur ne fait que lire les dépôts membres : c'est l'humain qui corrige chez le membre.
+
+**Ce que l'org remplace.** Les blocs et le workflow de référence sont ceux que rendent ses gabarits :
+une org qui remplace `product-header.md`, `product-footer.md` ou `signal-workflow.md` change la
+référence en même temps. Un workflow traduit ou adapté (un autre secret, une autre branche) se fait
+donc en remplaçant `signal-workflow.md`, jamais en retouchant la copie d'un membre.
 
 **Le kit dans une autre langue.** Il n'y a pas de réglage de langue : les gabarits du moteur sont
 en anglais, et une org qui veut son kit dans une autre langue remplace les gabarits dont le texte

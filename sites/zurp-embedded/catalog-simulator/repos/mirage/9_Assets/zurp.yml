@@ -1,0 +1,59 @@
+# Fiche de démonstration du simulateur : Mirage, une lib dont la fiche porte des DONNÉES DE TEST, pas
+# des mesures, et le déclare (`measurements.illustrative: true` ; norme : § 5 de
+# content/readme-kit/guide.md). C'est le cas de libcoadd en ligne avant son banc : ses chiffres et ses
+# noms de référence sont ceux de son jeu de test, des noms en lorem qui ne désignent aucun projet réel.
+#
+# Elle exerce la page d'une fiche illustrative : la mention « ILLUSTRATIVE DATA — NOT A MEASUREMENT »
+# sur la fiche de mesure, le tampon SPECIMEN dans la section des mesures, aucun tampon MEASURED ;
+# l'écart reste déduit (une mesure où le produit gagne, une où la référence gagne, une sans
+# comparaison). Gremlin est le cas contraire : des mesures sans le champ, tamponnées MEASURED.
+
+name: Mirage
+tagline: A frame-stacking library whose sheet holds test data, not measurements.
+slogan: Looks like data
+category: Library
+section: libraries          # libraries | tools | future
+status: wip               # wip | future | released — décidé par l'humain, jamais déduit d'une release
+
+description:
+  - >-
+    Mirage stacks aligned frames into one deeper image: mean and median stacking, sigma-clipped
+    rejection to come.
+  - >-
+    It has no bench yet: the figures of its sheet are test data, shaped like measurements.
+
+poster: mirage.png        # à côté de cette fiche
+posterAlt: >-
+  Mirage poster: a cream sheet of graph paper ruled in brown, crossed by a band of ink and mustard
+  hazard stripes.
+accent: '#d29a2c'         # la moutarde des rayures de l'affiche
+
+measurements:
+  illustrative: true        # des données de test : la page le dit, et ne tamponne rien MEASURED
+  conditions:
+    machine: Lorem Ipsum workstation, 8 cores at 3.0 GHz
+    runs: 10
+    statistic: median
+    date: 2026-11-29
+    commit: 'deadbee'
+  results:
+    - quantity: Coadd time, 100 frames of 4096 × 4096
+      value: 1.8
+      unit: s
+      protocol: BENCHMARKS.md#lorem
+      reference:
+        name: Lorem Stack 1.0
+        value: 4.5
+        better: lower       # le produit gagne : ×2.5
+    - quantity: Peak memory, same stack
+      value: 410
+      unit: MB
+      protocol: BENCHMARKS.md#lorem
+      reference:
+        name: Ipsum Coadd 2.3
+        value: 290
+        better: lower       # la référence gagne : ×1.4
+    - quantity: Sigma-clipping rejection pass
+      value: 0.6
+      unit: s
+      protocol: BENCHMARKS.md#ipsum

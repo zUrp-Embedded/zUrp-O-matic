@@ -32,6 +32,8 @@
 //      before anything is written: nothing to publish. What the comparison finds never fails it,
 //      only goes to the snapshot and the report: a failed build would never replace the snapshot it
 //      is compared with;
+//   2c. reads the README.md and the signal workflow of each product's repository (member-kit.mjs:
+//      two requests per member);
 //   3. EMPTIES .zurp-catalog/ (git-ignored) and writes there:
 //        posters/<slug>.<ext>   each poster, named after the SLUG (Astro names the optimised
 //                               variants after the source file: _astro/<slug>.<hash>.webp, the
@@ -46,6 +48,10 @@
 //                               after their SHA-256 and the extension of its source; given to the
 //                               collection as a local image (`image` of each image of the manual),
 //                               the site produces its own variants of it — never in the snapshot;
+//        member-files.json      the README.md and the signal workflow of each published member
+//                               (member-kit.mjs), each its text or null: what the README kit
+//                               checks them against, after the kit — never in the snapshot, never
+//                               published;
 //        remote.json            the snapshot of what was read (no image bytes), of the contract
 //                               SNAPSHOT_CONTRACT (readSnapshot refuses any other): the scripts that run
 //                               after the build (scripts/check-dist.mjs, zurp-o-matic/readme-kit.mjs)
@@ -76,6 +82,7 @@ import { catalogSource, githubBackend, simulatorBackend, TOKEN_VAR } from './sou
 import { readRepoProducts } from './read.mjs';
 import { comparePublished, readPublished } from './compare.mjs';
 import { failsStrict, problemShapeError } from './problems.mjs';
+import { MEMBER_FILES_NAME, readMemberFiles } from './member-kit.mjs';
 import { issueProblems, productSchema } from './schema.mjs';
 
 export const SNAPSHOT_DIR = '.zurp-catalog';
@@ -125,6 +132,8 @@ export async function readAndSnapshot({ root, env = process.env, config, backend
           : ''),
     );
   }
+  // What each published member keeps of the README kit (member-kit.mjs): checked after the kit.
+  const memberFiles = await readMemberFiles(be, products);
   mkdirSync(join(outDir, 'posters'), { recursive: true });
   mkdirSync(join(outDir, 'artifacts'), { recursive: true });
   mkdirSync(join(outDir, 'manual'), { recursive: true });
@@ -143,7 +152,8 @@ export async function readAndSnapshot({ root, env = process.env, config, backend
     comparison,
   };
   writeFileSync(join(root, SNAPSHOT_FILE), JSON.stringify(snapshot, null, 2) + '\n');
-  return { snapshot, requests: be.requests };
+  writeFileSync(join(outDir, MEMBER_FILES_NAME), JSON.stringify(memberFiles, null, 2) + '\n');
+  return { snapshot, memberFiles, requests: be.requests };
 }
 
 /**

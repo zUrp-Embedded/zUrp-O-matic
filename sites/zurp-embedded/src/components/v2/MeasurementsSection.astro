@@ -1,0 +1,230 @@
+---
+// The « Measurements » section of a product page, only when the product's sheet publishes
+// measurements: a block of the mock-up « Bureau chaleureux » v11 (src/components/v2/Block.astro,
+// ticket #29) — its band says the section's number, the separator, its title, and at its right end
+// its reference (« <PRODUCT> / SECT. n »). Its model is src/lib/sheet-page.mjs (`measurements`):
+//   - the table of four columns, their heads in capitals on manila — the quantity, linked to its
+//     protocol; the reference, its name and value (« — » without a comparison); the product's value;
+//     the gap and who wins (« — » without a comparison) —, in a frame of --brown-light that scrolls
+//     across by itself on a narrow screen, the rows on the paper, the numbers in tabular figures
+//     aligned right; named by the section's title;
+//   - the sentence of the measurement conditions under it (the anchor of the « Conditions » tab);
+//   - the stamp beside it: « MEASURED », with the date and the commit measured, on measurements
+//     (`stamp`); « SPECIMEN », the word alone, on test data (`specimen`, the sheet's
+//     `measurements.illustrative`, the human's decision of 2026-11-30) — never both. The notice of
+//     test data is the measurement slip's line (src/components/v2/MeasurementSlip.astro), no longer a
+//     band in this section.
+//
+// The two stamps are the same size and tilted alike, the one tilt of a product page, allowed by name
+// in scripts/lib/check-style.mjs (`measured-stamp`, `specimen-stamp`): MEASURED in vermilion,
+// SPECIMEN in --brown-light, each at 4.5:1 at least on its ground (scripts/lib/check-a11y.mjs). The
+// `data-*` attributes are what scripts/lib/check-page.mjs reads: keep them.
+import Block from './Block.astro';
+
+interface Props {
+  section: {
+    id: string;
+    n: number;
+    separator: string;
+    title: string;
+    reference: string;
+    heads: string[];
+    rows: Array<{ quantity: string; protocol: string; reference: string; value: string; gap: string; winner: string | null; wins: string | null }>;
+    conditions: string;
+    /** The « MEASURED » stamp; null for test data. */
+    stamp: { title: string; line: string } | null;
+    /** The « SPECIMEN » stamp; null for measurements. */
+    specimen: { word: string } | null;
+  };
+  /** The anchor of the conditions' sentence (the « Conditions » tab). */
+  conditionsId: string;
+}
+
+const { section, conditionsId } = Astro.props;
+const titleId = `${section.id}-title`;
+/** The columns of numbers: the product's value and the gap. */
+const NUMERIC = [2, 3];
+---
+
+<Block
+  id={titleId}
+  anchor={section.id}
+  title={section.title}
+  number={section.n}
+  separator={section.separator}
+  reference={section.reference}
+  titleAttrs={{ 'data-section-title': '' }}
+  refAttrs={{ 'data-section-ref': '' }}
+  data-measurements=""
+>
+  <div class="measures">
+    <div class="table-place">
+      <div class="table-wrap">
+        <table aria-labelledby={titleId}>
+          <thead>
+            <tr>{section.heads.map((head, i) => <th scope="col" class:list={[{ num: NUMERIC.includes(i) }]} data-head>{head}</th>)}</tr>
+          </thead>
+          <tbody>
+            {section.rows.map((row) => (
+              <tr data-measure data-winner={row.winner ?? undefined}>
+                <td data-cell="quantity"><a href={row.protocol} data-protocol>{row.quantity}</a></td>
+                <td data-cell="reference">{row.reference}</td>
+                <td class="num" data-cell="value">{row.value}</td>
+                <td class="num" data-cell="gap">
+                  <span class="gap-factor" data-gap>{row.gap}</span>
+                  {row.wins && <span class="wins" data-wins>{row.wins}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="conditions" id={conditionsId} data-conditions>{section.conditions}</p>
+    </div>
+    {section.stamp && (
+      <div class="stamp-place">
+        <div class="measured-stamp" data-stamp>
+          <span class="stamp-title">{section.stamp.title}</span>
+          <span class="stamp-line" data-stamp-line>{section.stamp.line}</span>
+        </div>
+      </div>
+    )}
+    {section.specimen && (
+      <div class="stamp-place">
+        <div class="specimen-stamp" data-specimen>
+          <span class="stamp-title">{section.specimen.word}</span>
+        </div>
+      </div>
+    )}
+  </div>
+</Block>
+
+<style>
+  .measures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 22px 28px;
+  }
+
+  .table-place {
+    flex: 999 1 480px;
+    min-width: 0;
+    display: grid;
+    gap: 14px;
+  }
+
+  /* The table's frame: it scrolls across by itself on a narrow screen, the page never does. */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1.5px solid var(--brown-light);
+    border-radius: 6px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The heads on manila, grained by the card's paper laid over it in multiply. */
+  th {
+    padding: 10px 14px;
+    background-color: var(--manila);
+    background-image: url(/texture/papier-carte.webp);
+    background-blend-mode: multiply;
+    border-left: 1px solid var(--brown-light);
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+  }
+
+  /* The rows on the paper, ruled in manila (the mock-up's mix of --brown-light is not a token). */
+  td {
+    padding: 10px 14px;
+    background-color: var(--paper);
+    border-top: 1px solid var(--manila);
+    border-left: 1px solid var(--manila);
+    vertical-align: top;
+  }
+
+  th:first-child,
+  td:first-child {
+    border-left: 0;
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .gap-factor {
+    font-weight: 600;
+  }
+
+  .wins {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  .conditions {
+    font-size: 14px;
+    color: var(--ink-softer);
+    scroll-margin-top: 1rem;
+  }
+
+  .stamp-place {
+    flex: 1 1 200px;
+    display: flex;
+    justify-content: center;
+    padding: 24px 0 4px;
+  }
+
+  /* The « MEASURED » stamp, double-ruled in vermilion, tilted as in the template. Its vermilion is
+     the token itself, not faded: 5.2:1 on the cream, where its date and commit line needs 4.5:1
+     (the template's `opacity: 0.9` gave 4.4:1, the linbench audit of 2026-11-30, A11Y-01).
+     scripts/lib/check-a11y.mjs fails the build if an opacity or a mix brings it under 4.5:1. */
+  .measured-stamp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 22px;
+    border: 3px double var(--vermilion);
+    color: var(--vermilion);
+    text-align: center;
+    transform: rotate(-6deg);
+  }
+
+  /* The « SPECIMEN » stamp: the same stamp — its size, its padding, its rule, its tilt — in
+     --brown-light (6.0:1 on the cream), the word alone, no line under it. */
+  .specimen-stamp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 22px;
+    border: 3px double var(--brown-light);
+    color: var(--brown-light);
+    text-align: center;
+    transform: rotate(-6deg);
+  }
+
+  .stamp-title {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 900;
+    font-size: 24px;
+    letter-spacing: 0.12em;
+    text-shadow: 0 0 0.45px currentColor;
+  }
+
+  .stamp-line {
+    margin-top: 4px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+</style>

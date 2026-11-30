@@ -18,6 +18,18 @@
 // site that this file does not name (`files`): the site's own modules, astro.config.mjs and its
 // content/ are none of its business.
 //
+// THE SITE'S REPOSITORY (`siteRepo`, owner/name, optional): where each member's signal workflow
+// sends its event when the member changes (the README kit writes that workflow,
+// catalog/member-kit.mjs). Left out, it is deduced when the site is the organisation's GitHub Pages
+// site (`site` https://<org>.github.io: the repository <org>/<org>.github.io); for a site served
+// elsewhere, without it, the kit writes no signal workflow and says so — it never guesses one.
+//
+// WHAT THE KIT COSTS AT EACH BUILD. Besides the catalog, the build reads two files of each published
+// member, its README.md and its signal workflow (.github/workflows/zurp-site.yml), for the README
+// kit to check them (catalog/member-kit.mjs): on GitHub, TWO requests of the contents endpoint more
+// per member and per build, out of the 1,000 per hour of the build's token
+// (.github/workflows/deploy.yml). Whatever the configuration: no key turns it off.
+//
 // A malformed configuration is refused with every problem named by its key: it is the
 // organisation's file, edited by hand.
 //
@@ -37,7 +49,7 @@ export const CONFIG_FILE = 'zurp-o-matic.yml';
 export const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const KEYS = {
-  '': ['org', 'site', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'files'],
+  '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'files'],
   members: ['assets', 'sheet', 'manual'],
   vocabulary: ['sections', 'statuses', 'manualTabs'],
   readmeKit: ['releasedStatus', 'futureSection'],
@@ -45,14 +57,15 @@ const KEYS = {
   files: ['simulator', 'readmeKitTemplates', 'readmeKitSiteTexts', 'readmeKitSections', 'readmeKitPitch', 'dist', 'interpretation'],
 };
 /**
- * The keys that may be left out, and their value then: not strict; no file attached to a release
+ * The keys that may be left out, and their value then: not strict; the site's repository deduced
+ * from the site's URL, or unknown (`siteRepo`, siteRepoOf); no file attached to a release
  * read, no file of a member's root read; no interpretation of the organisation (its site renders
  * what the engine delivers, and reports nothing of its own); no grouping of the organisation README
  * of its own (`readmeKit`, either of its keys); none of its files for the README kit (`readmeKit*`
  * of `files`: the kit is the engine's own, readme-kit.mjs).
  */
 const DEFAULTS = {
-  '': { strict: false, artifacts: { kinds: {}, select: [] }, repoFiles: [], readmeKit: null },
+  '': { strict: false, siteRepo: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], readmeKit: null },
   readmeKit: { releasedStatus: null, futureSection: null },
   files: { interpretation: null, readmeKitTemplates: null, readmeKitSiteTexts: null, readmeKitSections: null, readmeKitPitch: null },
 };
@@ -67,6 +80,8 @@ const isName = (v) => isText(v) && v === v.trim() && !/[/\\]/.test(v) && v !== '
 const ID = /^[a-z][a-z0-9_-]*$/;
 /** The name of a field of a sheet: a JavaScript identifier in camel case (`basedOn`). */
 const FIELD = /^[a-z][A-Za-z0-9]*$/;
+/** A repository of GitHub, owner/name. */
+const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/;
 /** A product's slug: its repository's name in lower case, when it can be a page of the site. */
 export const SLUG = /^[a-z0-9][a-z0-9_-]*$/;
 
@@ -248,8 +263,24 @@ function repoFilesOf(raw, problems) {
 }
 
 /**
+ * The repository of the site, the target of the members' signal: the one the configuration declares
+ * (`siteRepo`); else, when the site is the organisation's GitHub Pages site, the repository GitHub
+ * serves it from (its rule: the repository named after its host, <org>.github.io); else null —
+ * unknown, never guessed.
+ * @param {string | null} declared
+ * @param {string} org
+ * @param {string | null} site the site's URL, without a trailing slash
+ */
+function siteRepoOf(declared, org, site) {
+  if (declared !== null) return declared;
+  const host = String(site).replace(/^https?:\/\//, '');
+  return host.toLowerCase() === `${String(org).toLowerCase()}.github.io` ? `${org}/${host}` : null;
+}
+
+/**
  * The configuration of `raw` (zurp-o-matic.yml, parsed), checked and with its derived values:
- * `members.sheet` and `members.manual` as paths of a member repository, `orgReadmeRepo` as
+ * `members.sheet` and `members.manual` as paths of a member repository, `siteRepo` declared,
+ * deduced or null (siteRepoOf), `orgReadmeRepo` as
  * owner/name, `strict` false when not written, `site` without a trailing slash, `sheetFields` with each declaration completed
  * (`optional` false when not written), `artifacts` and `repoFiles` (none when not written),
  * `readmeKit` null when not written (and each of its keys null when not written), every path of
@@ -290,6 +321,9 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
     } catch {
       problems.push(`\`site\`: ${JSON.stringify(top.site)} is not an https:// URL`);
     }
+  }
+  if ('siteRepo' in top && !(isText(top.siteRepo) && REPO.test(top.siteRepo))) {
+    problems.push(`\`siteRepo\`: ${JSON.stringify(top.siteRepo ?? null)} is not a repository owner/name (the repository of the site, the target of the members' signal)`);
   }
   if ('orgReadmeRepo' in top && !(isName(top.orgReadmeRepo) && /^[A-Za-z0-9._-]+$/.test(top.orgReadmeRepo))) {
     problems.push('`orgReadmeRepo`: not the name of a repository of the organisation');
@@ -344,6 +378,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
     file,
     org: top.org,
     site,
+    siteRepo: siteRepoOf(top.siteRepo ?? null, top.org, site),
     reservedSlugs: [...reservedSlugs],
     orgReadmeRepo: `${top.org}/${top.orgReadmeRepo}`,
     strict,

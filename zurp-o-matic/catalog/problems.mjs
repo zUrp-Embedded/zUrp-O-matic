@@ -45,6 +45,12 @@
 //   product-gone           unpublished  reported  in the published snapshot, not in this catalog (compare.mjs)
 //   release-receded        notice       reported  its latest release is older than the published one, or gone (compare.mjs)
 //   comparison-impossible  notice       reported  the published snapshot cannot be read (compare.mjs)
+//   member-kit             notice       reported  a published member's README or signal workflow out of step with the README kit (member-kit.mjs)
+//
+// A `member-kit` is found AFTER the kit, which renders what a member should hold (../readme-kit.mjs,
+// member-kit.mjs): it is in the kit's log and the job summary, never in the snapshot — the strict
+// mode, which reads the snapshot's, never sees one, and it is no reason to fail anyway: a member's
+// README is not the catalog's, its product is published.
 
 /** The severities, from the gravest. */
 export const SEVERITIES = /** @type {const} */ (['unpublished', 'partial', 'notice']);
@@ -59,6 +65,7 @@ export const KINDS = Object.freeze({
   'product-gone': 'unpublished',
   'release-receded': 'notice',
   'comparison-impossible': 'notice',
+  'member-kit': 'notice',
 });
 
 /**

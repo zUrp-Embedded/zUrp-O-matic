@@ -2,6 +2,9 @@
 // the site a file of the kit cites is a file of the built site — read in the kit's output, never
 // in a list; a URL added to a template is checked, a file gone from dist/ is caught. And the guard of
 // zurp-o-matic/readme-kit.mjs: a name a template shows that its view does not hold fails the kit.
+// The signal workflow of the kit, and its target (the site's repository: deduced, declared or
+// unknown); the members against the kit after it (zurp-o-matic/catalog/member-kit.mjs): notices,
+// never a failure.
 // And the engine's own templates (zurp-o-matic/readme-kit/): the kit of an organisation that gives
 // none, each replaced by the organisation's file of the same name; its guide, the contract of a
 // member drawn from the configuration; neutral, no text of an organisation in them.
@@ -20,11 +23,14 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import yaml from 'js-yaml';
 
-import { readConfig } from '../zurp-o-matic/config.mjs';
+import { parseConfig, readConfig } from '../zurp-o-matic/config.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { POSTER_EXT } from '../zurp-o-matic/catalog/schema.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../zurp-o-matic/kit-urls.mjs';
+import { githubBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { KINDS, failsStrict, problem } from '../zurp-o-matic/catalog/problems.mjs';
+import { MEMBER_FILES_NAME, blockState, readMemberFiles } from '../zurp-o-matic/catalog/member-kit.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'zurp-o-matic');
@@ -429,7 +435,7 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
 test('7. the engine\'s templates are neutral: no text of an organisation — no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of the simulator nor of the test organisation', () => {
   const dir = join(ENGINE, 'readme-kit');
   const templates = readdirSync(dir).sort();
-  assert.deepEqual(templates, ['guide.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md']);
+  assert.deepEqual(templates, ['guide.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
   const products = readdirSync(join(ROOT, 'catalog-simulator', 'repos'));
   assert.ok(products.length >= 8);
   const names = [...products, 'Widget', 'Sprocket', 'Anvil', 'Gizmo'];
@@ -452,4 +458,186 @@ test('8. Mustache is pinned to the exact version of the lockfile: the guard of t
   assert.match(locked, /^\d+\.\d+\.\d+$/);
   assert.equal(pkg.dependencies.mustache, locked, 'package.json: an exact version, the lockfile’s — no range');
   assert.equal(lock.packages[''].dependencies.mustache, locked, 'package-lock.json: the root’s declaration, the same');
+});
+
+// 9 -------------------------------------------------------------------------------------------------
+test('9. the signal workflow: written from the engine\'s template when the site\'s repository is known — deduced from a site <org>.github.io, or declared (`siteRepo`) —, sending `zurp-catalog` to it at a release and at a push to main touching the assets; not written, and said, when it is unknown; an organisation replaces it by a file of the same name', async () => {
+  // Deduced: the site is the organisation's GitHub Pages site.
+  let root = await gizmoRoot((c) => (c.site = 'https://gizmo-works.github.io'));
+  assert.equal(readConfig(root).siteRepo, 'Gizmo-Works/gizmo-works.github.io');
+  let run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  let kit = readKit(join(root, KIT_DIR));
+  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md', 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md', 'readme-kit/zurp-site.yml']);
+  const workflow = kit.get('readme-kit/zurp-site.yml');
+  assert.ok(workflow.includes('        run: gh api repos/Gizmo-Works/gizmo-works.github.io/dispatches -f event_type=zurp-catalog\n'), workflow);
+  assert.ok(workflow.includes('          GH_TOKEN: ${{ secrets.ZURP_SITE_DISPATCH }}\n'), 'GitHub\'s expression as written');
+  assert.ok(workflow.startsWith('# .github/workflows/zurp-site.yml — copied as is from readme-kit/zurp-site.yml of Gizmo-Works/.github'), workflow);
+  const parsed = yaml.load(workflow);
+  assert.deepEqual(parsed.on, {
+    release: { types: ['published', 'unpublished', 'deleted'] },
+    push: { branches: ['main'], paths: ['Assets/**', '.github/workflows/zurp-site.yml'] },
+    workflow_dispatch: null,
+  });
+  assert.deepEqual(parsed.permissions, {});
+  assert.equal(parsed.jobs.signal.steps.length, 1);
+  // Every URL of the site it cites: the root (kit-urls.mjs checks it like the rest of the kit).
+  assert.deepEqual(siteUrlsIn(workflow, 'https://gizmo-works.github.io').map((u) => u.path), ['index.html']);
+  // The guide says to copy it, where, and what the build checks.
+  let guide = kit.get('readme-kit/README.md');
+  assert.ok(guide.includes('- [`zurp-site.yml`](zurp-site.yml) — the workflow of every product repository that signals the site (§ 7).\n'), guide);
+  assert.ok(guide.includes('Copy [`zurp-site.yml`](zurp-site.yml), as is, to `.github/workflows/zurp-site.yml` in the product repository'), guide);
+  assert.ok(guide.includes('it sends the event `zurp-catalog` to [Gizmo-Works/gizmo-works.github.io](https://github.com/Gizmo-Works/gizmo-works.github.io)'), guide);
+  assert.ok(guide.includes('- `.github/workflows/zurp-site.yml` absent, or different from [`zurp-site.yml`](zurp-site.yml).\n'), guide);
+  rmSync(root, { recursive: true, force: true });
+
+  // Declared: a site served elsewhere, its repository in the configuration; with the files of the
+  // root the organisation reads, which a push must touch to signal too.
+  root = await gizmoRoot((c) => ((c.siteRepo = 'Gizmo-Works/www'), (c.repoFiles = ['CHANGELOG.md'])));
+  assert.equal(readConfig(root).siteRepo, 'Gizmo-Works/www');
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  kit = readKit(join(root, KIT_DIR));
+  assert.ok(kit.get('readme-kit/zurp-site.yml').includes('run: gh api repos/Gizmo-Works/www/dispatches -f event_type=zurp-catalog\n'));
+  assert.deepEqual(yaml.load(kit.get('readme-kit/zurp-site.yml')).on.push.paths, ['Assets/**', 'CHANGELOG.md', '.github/workflows/zurp-site.yml']);
+  rmSync(root, { recursive: true, force: true });
+
+  // Unknown: a site served elsewhere, nothing declared — no workflow, the kit says so, the guide too.
+  root = await gizmoRoot();
+  assert.equal(readConfig(root).siteRepo, null);
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  kit = readKit(join(root, KIT_DIR));
+  assert.ok(![...kit.keys()].some((k) => k.endsWith('.yml')), 'no signal workflow');
+  assert.match(run.stdout, /README kit: no signal workflow written — the site's repository is unknown: https:\/\/gizmo-works\.example\.org is not Gizmo-Works's GitHub Pages site \(<org>\.github\.io\), and zurp-o-matic\.yml declares no `siteRepo`\n/);
+  guide = kit.get('readme-kit/README.md');
+  assert.ok(guide.includes('The kit writes no signal workflow: the repository of the site, <https://gizmo-works.example.org/>, is not known to it.'), guide);
+  assert.ok(!guide.includes('zurp-site.yml'), 'no workflow named');
+  rmSync(root, { recursive: true, force: true });
+
+  // A `siteRepo` that is no owner/name is refused, naming the key.
+  for (const bad of ['www', 'Gizmo-Works/', '/www', 'a/b/c', 42]) {
+    assert.throws(() => parseConfig({ ...structuredClone(GIZMO), siteRepo: bad }, { root: '/r' }), /`siteRepo`: .* is not a repository owner\/name/, String(bad));
+  }
+
+  // The organisation replaces it by a signal-workflow.md of its own: its delimiters, its text.
+  root = await gizmoRoot((c) => ((c.site = 'https://gizmo-works.github.io'), (c.files.readmeKitTemplates = 'kit')));
+  mkdirSync(join(root, 'kit'));
+  writeFileSync(join(root, 'kit', 'signal-workflow.md'), '---\nTemplate: ours\n---\n\n{{=<% %>=}}\n# ours <%&siteUrl%>/ → <%&siteRepo%> ${{ github.sha }}\n');
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readKit(join(root, KIT_DIR)).get('readme-kit/zurp-site.yml'), '# ours https://gizmo-works.github.io/ → Gizmo-Works/gizmo-works.github.io ${{ github.sha }}\n');
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 10 ------------------------------------------------------------------------------------------------
+test('10. the members against the kit, after it: a signal workflow absent or different, a README absent, without a block or with a block edited — each a notice naming the repository and the file or the block; as is, nothing; in the log and the job summary; never a failure, strict included', async () => {
+  const root = await gizmoRoot((c) => ((c.site = 'https://gizmo-works.github.io'), (c.strict = true)));
+  const sim = join(root, 'sim', 'repos');
+  const summary = join(root, 'summary.md');
+  const kitRun = () =>
+    spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary },
+    });
+  const said = (stdout) => stdout.split('\n').filter((l) => l.startsWith('  member out of step with the README kit (product published) — ')).map((l) => l.slice(l.indexOf(' — ') + 3));
+
+  // No member holds anything yet: every one said, three times; the kit written, exit 0 (strict).
+  let run = kitRun();
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /\n3 member\(s\) checked against the README kit — the header and the footer blocks of their README\.md, and their signal workflow against readme-kit\/zurp-site\.yml: 9 notice\(s\), nothing left out of the publication\n/);
+  assert.deepEqual(said(run.stdout), ['Anvil', 'Sprocket', 'Widget'].flatMap((r) => [
+    `repository ${r}: no .github/workflows/zurp-site.yml — the site is not signalled when the repository changes; copy readme-kit/zurp-site.yml of the README kit there, as is`,
+    `repository ${r}: no README.md — its header block (readme-kit/repos/${r.toLowerCase()}.md of the README kit) is not pasted`,
+    `repository ${r}: no README.md — its footer block (readme-kit/footer.md of the README kit) is not pasted`,
+  ]));
+  const ref = readKit(join(root, KIT_DIR));
+  const workflow = ref.get('readme-kit/zurp-site.yml');
+  const footer = ref.get('readme-kit/footer.md');
+  const header = (slug) => ref.get(`readme-kit/repos/${slug}.md`);
+
+  // Anvil holds them as is; Sprocket edited its header and its workflow (a comment), and has no
+  // footer; Widget has no header and edited its footer, and no workflow.
+  const write = (repo, path, text) => {
+    mkdirSync(dirname(join(sim, repo, path)), { recursive: true });
+    writeFileSync(join(sim, repo, path), text);
+  };
+  write('Anvil', 'README.md', `${header('anvil')}\n# Anvil\n\nWritten by hand.\n\n${footer}`);
+  write('Anvil', '.github/workflows/zurp-site.yml', workflow);
+  assert.ok(header('sprocket').includes('width="420"'));
+  write('Sprocket', 'README.md', `${header('sprocket').replace('width="420"', 'width="300"')}\n# Sprocket\n`);
+  write('Sprocket', '.github/workflows/zurp-site.yml', workflow.replace('# ', '#  '));
+  assert.ok(footer.includes(' · '));
+  write('Widget', 'README.md', `# Widget\n\n${footer.replace(' · ', ' - ')}`);
+  const before = JSON.stringify([...readKit(sim)]);
+  // The build reads them again (strict: nothing of the catalog fails it), the kit compares.
+  const { snapshot, memberFiles } = await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  assert.deepEqual(snapshot.problems, [], 'the read: no problem, nothing of the kit in the snapshot');
+  assert.ok(!readFileSync(join(root, '.zurp-catalog', 'remote.json'), 'utf8').includes('Written by hand'), 'the READMEs are not in the snapshot');
+  assert.deepEqual(memberFiles.members.map((m) => [m.repo, m.files['README.md'] !== null, m.files['.github/workflows/zurp-site.yml'] !== null]), [['Anvil', true, true], ['Sprocket', true, true], ['Widget', true, false]]);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '.zurp-catalog', MEMBER_FILES_NAME), 'utf8')), memberFiles, 'kept beside the snapshot');
+  rmSync(summary, { force: true });
+  run = kitRun();
+  assert.equal(run.status, 0, run.stderr);
+  const expected = [
+    'repository Sprocket: .github/workflows/zurp-site.yml differs from readme-kit/zurp-site.yml of the README kit — copy it again, as is',
+    'repository Sprocket, README.md: its header block differs from readme-kit/repos/sprocket.md of the README kit — paste it again, as is',
+    'repository Sprocket, README.md: no footer block — paste readme-kit/footer.md of the README kit once, as is',
+    'repository Widget: no .github/workflows/zurp-site.yml — the site is not signalled when the repository changes; copy readme-kit/zurp-site.yml of the README kit there, as is',
+    'repository Widget, README.md: no header block — paste readme-kit/repos/widget.md of the README kit once, as is',
+    'repository Widget, README.md: its footer block differs from readme-kit/footer.md of the README kit — paste it again, as is',
+  ];
+  // The log: the count, a line per notice, a `::warning::` annotation each; Anvil, as is, says nothing.
+  assert.match(run.stdout, /\n3 member\(s\) checked against the README kit — .*: 6 notice\(s\), nothing left out of the publication\n/);
+  assert.deepEqual(said(run.stdout), expected);
+  for (const m of expected) assert.ok(run.stdout.includes(`::warning title=catalog::member out of step with the README kit (product published) — ${m}\n`), m);
+  assert.ok(!run.stdout.includes('repository Anvil'), 'Anvil holds the kit as is');
+  // The job summary: the section, a line per notice.
+  const md = readFileSync(summary, 'utf8');
+  assert.ok(md.startsWith('## Members against the README kit\n\n3 member(s) checked against the README kit'), md);
+  assert.ok(md.includes(`### Members out of step with the README kit (the product is published)\n\n${expected.map((m) => `- ${m}`).join('\n')}\n`), md);
+  // The engine wrote nothing in the members.
+  assert.equal(JSON.stringify([...readKit(sim)]), before, 'the member repositories unchanged');
+
+  // A notice: nothing left out, never in the strict mode's kinds.
+  assert.equal(KINDS['member-kit'], 'notice');
+  assert.equal(failsStrict(problem('member-kit', { repo: 'x', message: 'm' })), false);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 11 ------------------------------------------------------------------------------------------------
+test('11. what the build reads of a member for the kit: its README.md and its signal workflow, two GET of the contents endpoint per member, a 404 absent; a block is the same, edited (its first or last line held) or absent', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const path = decodeURIComponent(new URL(url).pathname);
+    calls.push([init.method ?? 'GET', path]);
+    return path.endsWith('/README.md') ? new Response('# x\n') : new Response('{"message":"Not Found"}', { status: 404 });
+  };
+  const read = await readMemberFiles(githubBackend({ org: 'Gizmo-Works', fetchImpl }), [
+    { slug: 'anvil', repo: 'https://github.com/Gizmo-Works/Anvil' },
+    { slug: 'widget', repo: 'https://github.com/Gizmo-Works/Widget' },
+  ]);
+  assert.deepEqual(calls, [
+    ['GET', '/repos/Gizmo-Works/Anvil/contents/README.md'],
+    ['GET', '/repos/Gizmo-Works/Anvil/contents/.github/workflows/zurp-site.yml'],
+    ['GET', '/repos/Gizmo-Works/Widget/contents/README.md'],
+    ['GET', '/repos/Gizmo-Works/Widget/contents/.github/workflows/zurp-site.yml'],
+  ]);
+  assert.deepEqual(read, {
+    paths: ['README.md', '.github/workflows/zurp-site.yml'],
+    members: [
+      { slug: 'anvil', repo: 'Anvil', files: { 'README.md': '# x\n', '.github/workflows/zurp-site.yml': null } },
+      { slug: 'widget', repo: 'Widget', files: { 'README.md': '# x\n', '.github/workflows/zurp-site.yml': null } },
+    ],
+  });
+  const failing = async () => new Response('boom', { status: 502 });
+  await assert.rejects(readMemberFiles(githubBackend({ org: 'Gizmo-Works', fetchImpl: failing }), [{ slug: 'anvil', repo: 'https://github.com/Gizmo-Works/Anvil' }]), /HTTP 502/, 'a failed read fails the build, like every read');
+
+  const block = '\n<!-- begin -->\n<p>a</p>\n<!-- end -->\n';
+  assert.equal(blockState('# T\n<!-- begin -->\n<p>a</p>\n<!-- end -->\ntext', block), 'same');
+  assert.equal(blockState('# T\n<!-- begin -->\n<p>b</p>\n<!-- end -->\n', block), 'edited');
+  assert.equal(blockState('# T\n<p>a</p>\n<!-- end -->\n', block), 'edited');
+  assert.equal(blockState('# T\n<!-- begin -->\n<p>a</p>\n', block), 'edited');
+  assert.equal(blockState('# T\n<p>a</p>\n', block), 'absent');
+  assert.equal(blockState('# T\r\n<!-- begin -->\r\n<p>a</p>\r\n<!-- end -->\r\n', block), 'edited', 'other line endings: not as is');
 });
