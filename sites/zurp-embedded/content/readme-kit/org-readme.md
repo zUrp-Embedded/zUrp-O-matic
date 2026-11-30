@@ -1,16 +1,16 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-11-29
+Dernière révision: 2026-11-30
 Statut: actif — gabarit du README de l'organisation (zUrp-Embedded/.github → profile/README.md), régénéré à chaque déploiement
-Référencé par: scripts/readme-kit.mjs
-Marqueurs: voir content/README.md — {{x}} échappé pour le HTML, {{{x}}} tel quel ; {{> projects}} = le tableau de projects-table.md ; plateUrl (la plaque zUrp Embedded, servie par le site), name (le nom du site, son texte alternatif)
+Référencé par: zurp-o-matic/readme-kit.mjs
+Marqueurs: voir content/README.md — {{x}} échappé pour le HTML, {{{x}}} tel quel ; {{> projects}} = le tableau de projects-table.md ; siteUrl (le site, sans `/` final : la plaque zUrp Embedded, servie par le site, `{{{siteUrl}}}/brand/zurp-plate.webp`), name (le nom du site, son texte alternatif)
 Note: l'en-tête (la plaque servie par le site, trois badges) est écrit en clair, tel que le README de l'org le portait avant le moteur, la plaque à la place de l'ancienne image ; seule la liste des projets vient du catalogue.
 ---
 
 <!-- zUrp-Embedded/.github → profile/README.md — {{{generated}}}. Copy the whole file. -->
 <div align="center">
 
-<img src="{{{plateUrl}}}" alt="{{name}}" width="400">
+<img src="{{{siteUrl}}}/brand/zurp-plate.webp" alt="{{name}}" width="400">
 
 # {{{name}}}
 

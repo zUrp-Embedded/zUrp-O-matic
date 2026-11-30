@@ -33,7 +33,9 @@
 // Runs after the build, in CI (.gitea/workflows/ci.yml) and in the deploy workflow
 // (.github/workflows/deploy.yml). Needs the catalog snapshot the build wrote
 // (.zurp-catalog/remote.json): the products are THE CATALOG THE SITE WAS BUILT WITH, assembled by
-// scripts/lib/catalog.mjs — never a hard-coded list.
+// the engine (zurp-o-matic/catalog/built.mjs) and read with the site's interpretation
+// (src/lib/interpretation.mjs, withInterpretation), as src/data/catalog.ts reads it — never a
+// hard-coded list.
 //
 // Fails (exit 1) when:
 //   - an image file in dist/ weighs more than 600 KB (614 400 bytes);
@@ -57,8 +59,11 @@
 //     anything else; without a bench, the folder exists; any file of dist/ ending in `_bench.html`
 //     is not a bench of the catalog;
 //   - for a product whose built catalog holds images of a manual (ticket #111,
-//     scripts/lib/check-manual.mjs): dist/<slug>/manual/ is not exactly the catalog's images, byte
-//     for byte (no folder without one);
+//     scripts/lib/check-manual.mjs): dist/<slug>/manual/ is not exactly the images the site serves of
+//     it (src/lib/manual.mjs, manualImages), each a WebP, none its original as is (no folder without
+//     one);
+//   - (scripts/lib/check-manual.mjs) a file of dist/ is the original of an image of a manual the
+//     engine delivered, byte for byte;
 //   - (ticket #119, scripts/lib/check-manual.mjs) a text file of dist/ holds ZURP-NOT-PUBLISHED, the
 //     marker of the simulator's manual files the site reports (outside the vocabulary) or does not
 //     walk (a sub-folder): one of them was published;
@@ -147,9 +152,12 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { loadBuiltCatalog } from './lib/catalog.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
+import { withInterpretation } from '../src/lib/interpretation.mjs';
+import { manualImages } from '../src/lib/manual.mjs';
 import { benchDirProblems, espDirProblems, strayBenchProblems } from './lib/check-install.mjs';
-import { manualDirProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
+import { manualDirProblems, manualOriginalProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { productPageProblems, repoLinkProblems } from './lib/check-page.mjs';
 import { inlineStyles, installCommandStyleProblems, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { SHELL_TEXTURES as SHELL_TEXTURE_URLS, shellPageProblems, shellStyleProblems } from './lib/check-shell.mjs';
@@ -225,7 +233,9 @@ for (const img of images) {
 console.log(`Images in dist/: ${images.length} (ceiling ${MAX_IMAGE_BYTES} bytes)`);
 
 // --- 2. One page per product of the built catalog, plus the home page ------------------------------
-const catalog = await loadBuiltCatalog();
+// What the pages read: each product with the site's interpretation (src/data/catalog.ts does the same).
+const built = await loadBuiltCatalog();
+const catalog = { ...built, products: built.products.map((p) => withInterpretation(p, (sha256) => readFileSync(artifactFile(repoRoot, sha256)))) };
 const slugs = catalog.products.map((p) => p.slug);
 if (slugs.length === 0) errors.push('the built catalog holds no product');
 console.log(`Catalog source of the build: ${catalog.read} — ${slugs.length} product(s): ${slugs.join(', ')}`);
@@ -255,11 +265,11 @@ const withBench = catalog.products.filter((p) => p.install?.bench).map((p) => p.
 console.log(`Install: ESP Web Tools manifest: ${withEsp.join(', ') || 'none'}; bench: ${withBench.join(', ') || 'none'}`);
 
 // --- 5. The manual of each product: its images, nothing of a manual file the site does not publish ---
-for (const p of catalog.products) errors.push(...manualDirProblems(distDir, p));
+for (const p of catalog.products) errors.push(...manualDirProblems(distDir, p), ...manualOriginalProblems(files, p));
 const unpublished = unpublishedProblems(files);
 errors.push(...unpublished);
 console.log(`Manual files not published: ${unpublished.length ? `${unpublished.length} file(s) of dist/` : 'no file of dist/'} hold ${UNPUBLISHED_MARKER}`);
-console.log(`Manual images: ${catalog.products.reduce((n, p) => n + (p.manual?.images.length ?? 0), 0)} in dist/<slug>/manual/`);
+console.log(`Manual images: ${catalog.products.reduce((n, p) => n + manualImages(p).length, 0)} in dist/<slug>/manual/`);
 
 // --- 6. Each product page as the catalog says: its sheet's data, its licences, its repository link --
 const productTexts = productPageTexts(siteContent(repoRoot));

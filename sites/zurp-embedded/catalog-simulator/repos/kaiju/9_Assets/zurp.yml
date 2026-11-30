@@ -4,7 +4,7 @@
 # STATUS: active — transcrite mot pour mot de src/data/products.ts (site @ main 008e19e, ticket #49)
 #
 # Vit dans 9_Assets/zurp.yml du dépôt Kaiju. Le site zurp-astronomics.github.io la lit au build, avec
-# l'affiche à côté, et la valide (src/lib/catalog/read.mjs).
+# l'affiche à côté, et la valide (zurp-o-matic/catalog/read.mjs).
 #
 # Déduit, donc absent d'ici : le slug (nom du dépôt, en minuscules → /kaiju/), le
 # lien vers le dépôt (https://github.com/zUrp-Astronomics/kaiju), la version

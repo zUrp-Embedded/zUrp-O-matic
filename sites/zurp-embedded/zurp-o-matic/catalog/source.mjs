@@ -19,9 +19,11 @@
 // The same variable everywhere: .github/workflows/deploy.yml (github), CLAUDE.md `## Test`,
 // .gitea/workflows/ci.yml and the trials (simulator).
 //
-// THE SIMULATOR IS NEVER DEPLOYED. The site is only deployed by .github/workflows/deploy.yml, on
-// GitHub Actions, where GITHUB_SERVER_URL is https://github.com: there, `simulator` is refused,
-// whatever the workflow says.
+// THE SIMULATOR IS BUILT ANYWHERE, NEVER PUBLISHED. Either source is read wherever the build runs,
+// GitHub Actions included: an organisation runs its suite offline, on the simulator, in its own CI.
+// What is refused is publishing a catalog the simulator gave: the publication gate
+// (../publish-gate.mjs) reads the build's snapshot, whose `source` says what was read, and passes
+// only `github` — .github/workflows/deploy.yml runs it before anything is published.
 //
 // ONE INTERFACE, TWO BACKENDS. The reader (read.mjs) sees only:
 //   listRepos()               → [{ name, url, license }]  public repositories of the organisation;
@@ -40,38 +42,38 @@
 //                             → Buffer           the bytes of `asset`, one of `release.assets`; a
 //                               failure (an asset listed and not served included) throws
 // so the simulator exercises exactly the code that reads GitHub.
+//
+// THE ORGANISATION IS GIVEN. Both backends are built with the organisation's name (`org`,
+// zurp-o-matic.yml through the loader): the repositories GitHub lists and the URLs the simulator
+// writes are that organisation's.
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 
-export const ORG = 'zUrp-Embedded';
 export const SOURCE_VAR = 'ZURP_CATALOG';
 export const TOKEN_VAR = 'ZURP_GITHUB_TOKEN';
 export const SOURCES = ['simulator', 'github'];
 
 /**
- * The catalog source named by the environment. Throws when it is missing or unknown, and when the
- * simulator is asked for on GitHub Actions (the only place the site is deployed from).
+ * The catalog source named by the environment. Throws when it is missing or unknown; either source
+ * is accepted anywhere (what may be published is the publication gate's, ../publish-gate.mjs).
  * @param {Record<string, string | undefined>} env
+ * @param {{ org?: string, simulator?: string }} [options] the organisation and the simulator's
+ *   folder, named in the message of a missing source
  * @returns {'simulator' | 'github'}
  */
-export function catalogSource(env = process.env) {
+export function catalogSource(env = process.env, { org, simulator } = {}) {
   const value = (env[SOURCE_VAR] ?? '').trim();
   if (!value) {
     throw new Error(
       `catalog: no source named. Set ${SOURCE_VAR} to choose where the product repositories are read:\n` +
-        `  ${SOURCE_VAR}=simulator   the imitation repositories of catalog-simulator/ (offline: tests, CI)\n` +
-        `  ${SOURCE_VAR}=github      the ${ORG} organisation on GitHub (what is deployed; token in ${TOKEN_VAR})\n` +
-        `e.g. \`${SOURCE_VAR}=simulator npm run build\`. There is no default, on purpose.`,
+        `  ${SOURCE_VAR}=simulator   the imitation repositories of ${simulator ? `${simulator}/` : 'the simulator'} (offline: tests, CI)\n` +
+        `  ${SOURCE_VAR}=github      the ${org ? `${org} ` : ''}organisation on GitHub (what is deployed; token in ${TOKEN_VAR})\n` +
+        `e.g. \`${SOURCE_VAR}=simulator\` in the environment of the site's build. There is no default, on purpose.`,
     );
   }
   if (!SOURCES.includes(value)) {
     throw new Error(`catalog: unknown source ${SOURCE_VAR}=${JSON.stringify(value)} — expected one of: ${SOURCES.join(', ')}`);
-  }
-  if (value === 'simulator' && (env.GITHUB_SERVER_URL ?? '').replace(/\/+$/, '') === 'https://github.com') {
-    throw new Error(
-      `catalog: ${SOURCE_VAR}=simulator refused on GitHub Actions — the site is deployed from there, and the simulator must never be. Use ${SOURCE_VAR}=github.`,
-    );
   }
   return /** @type {'simulator' | 'github'} */ (value);
 }
@@ -105,8 +107,10 @@ export function repoLicense(raw, where = 'repository') {
  *   <dir>/licenses/<name>.json     its `license`, as GitHub's API lists it in the repositories of the
  *                                  organisation (absent, or `null`: no LICENSE detected)
  * @param {string} dir
+ * @param {{ org: string }} options the organisation the repositories are of (their URLs)
  */
-export function simulatorBackend(dir, { org = ORG } = {}) {
+export function simulatorBackend(dir, { org } = {}) {
+  if (!org) throw new Error('catalog (simulator): no organisation given');
   const root = resolve(dir);
   const reposDir = join(root, 'repos');
   if (!existsSync(reposDir) || !statSync(reposDir).isDirectory()) {
@@ -196,15 +200,18 @@ function nextLink(link) {
  * token, never from the github.com download URL (ticket #96) — that URL, `browser_download_url`, is
  * only LINKED by the product page, for the .hex and .img.xz (ticket #101). Any failure throws: no retry, no
  * fallback (the build fails, Pages keeps the previous deployment).
- * @param {{ token?: string, org?: string, fetchImpl?: typeof fetch, api?: string }} options
+ * The User-Agent GitHub requires names the organisation's site: `<org in lower case>-site`.
+ * @param {{ token?: string, org: string, fetchImpl?: typeof fetch, api?: string }} options
  */
-export function githubBackend({ token, org = ORG, fetchImpl = globalThis.fetch, api = 'https://api.github.com' } = {}) {
+export function githubBackend({ token, org, fetchImpl = globalThis.fetch, api = 'https://api.github.com' } = {}) {
+  if (!org) throw new Error('catalog (github): no organisation given');
+  const userAgent = `${org.toLowerCase()}-site`;
   let requests = 0;
   async function get(url, { accept = 'application/vnd.github+json', allow404 = false } = {}) {
     const headers = {
       Accept: accept,
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'zurp-embedded-site',
+      'User-Agent': userAgent,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
     requests++;

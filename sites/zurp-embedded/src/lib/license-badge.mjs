@@ -24,8 +24,9 @@
 // widths of Verdana at 11 px (the font shields measures with), and each text is given that width
 // (`textLength`), so that it fits its box whatever font the viewer has.
 //
-// Plain JavaScript, so that the site (src/pages/brand/badges/[slug]/[kind].svg.ts), the README kit
-// (scripts/readme-kit.mjs), the post-build guard (scripts/check-dist.mjs) and the tests share it.
+// Plain JavaScript, so that the site (src/pages/brand/badges/[slug]/[kind].svg.ts), the post-build
+// guard (scripts/check-dist.mjs) and the tests share it. The README kit's templates write the same
+// path (content/readme-kit/product-header.md).
 
 import { productLicense } from './license-stamp.mjs';
 

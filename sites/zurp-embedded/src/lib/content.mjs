@@ -5,7 +5,7 @@
 // REVISED: 2026-10-06 (ticket #66) — content/licences/ is gone: a product's licence is its repository's
 //   LICENSE, as GitHub detects it (src/lib/license-stamp.mjs); the site holds no licence rule of its own
 // REVISED: 2026-10-06 (ticket #72) — content/catalog.yml lists no products any more: the site
-//   publishes the products it discovers in the organisation's repositories (src/lib/catalog/)
+//   publishes the products it discovers in the organisation's repositories (zurp-o-matic/catalog/)
 // REVISED: 2026-10-06 (ticket #75) — content/licences.yml (licenseContent): the vocabulary of the two
 //   licences of a product, software and hardware — stamps, badges, the titles of the hardware
 //   licences. Still no licence of a product here: each one is its repository's file
@@ -16,7 +16,7 @@
 // content/, and the code only places it. content/README.md says what is where.
 //
 // Plain JavaScript, so that the site (Astro), the scripts that run after the build
-// (scripts/readme-kit.mjs, scripts/check-dist.mjs) and the tests read content/ through the SAME
+// (scripts/check-dist.mjs) and the tests read content/ through the SAME
 // functions. Read with node:fs from the repository root (the working directory of `npm run …`,
 // like src/lib/social-card.ts and its font), never cached: `astro dev` sees an edit at the next
 // page load.
@@ -136,9 +136,10 @@ const MANUAL_RESERVED_IDS = new Set(['install']);
  * may have, in the order of the page — each `{ id, title, holds }` — and `aboutTab`, the id of the
  * tab marked `replacesAbout: true` (at most one; null when none), which replaces the « About »
  * section of a page that has it. The ONE source of the tabs:
- * the files read in 9_Assets/manual/ (src/lib/catalog/manual.mjs), the order and titles of the
- * page (src/lib/manual.mjs), the schema of the catalog (src/content.config.ts) and the table of § 7
- * of the README kit guide (scripts/readme-kit.mjs) all come from it.
+ * the order and titles of the tabs (src/lib/manual.mjs) and the table of § 7 of the README kit guide
+ * (zurp-o-matic/readme-kit.mjs reads its titles here) come from it; its ids are also the engine's
+ * vocabulary (zurp-o-matic.yml `vocabulary.manualTabs`: the files read in 9_Assets/manual/, the
+ * schema of the catalog) — the two change together.
  * A malformed vocabulary is the site's fault, not a project's: it fails, with the key named.
  * @param {unknown} site content/site.yml, parsed
  * @returns {{ label: string, tabs: Array<{ id: string, title: string, holds: string }>, aboutTab: string | null }}

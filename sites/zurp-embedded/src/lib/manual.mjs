@@ -1,58 +1,160 @@
-// SOURCE: zurp-astronomics-site — what the site publishes of a product's manual: the tabs of its page (in order, the Setup tab that carries the Install block), the paths of its images in dist/, the tab titles of content/site.yml
-// AUTHOR: engineer
-// DATE: 2026-10-20
-// STATUS: active — ticket #111
-// REVISED: 2026-10-21 (ticket #119) — the tabs, their order and their titles come from the
-//   vocabulary of content/site.yml `product.manual.tabs` (src/lib/content.mjs, manualContentOf):
-//   no list of tabs in the code; the Setup tab is MANUAL_INSTALL_TAB, the tab that replaces « About »
-//   the one marked `replacesAbout` there (manualTexts: `aboutTab`)
+// What the site makes of a product's manual: the file each tab shows, what it reports of the
+// manual, the images it serves and their paths in dist/, the tabs and their titles of content/site.yml.
 //
-// What the site publishes of the manual read by src/lib/catalog/manual.mjs. Plain JavaScript, so that
-// the page (src/pages/[slug]/…), the catalog report, the post-build guard (scripts/check-dist.mjs)
-// and the tests share it.
+// The engine (zurp-o-matic/catalog/manual.mjs) reads the manual of a member and delivers it as
+// written: every file of each tab of the vocabulary, in every language it is written in, the images
+// they show in their original bytes (beside the snapshot, zurp-o-matic/catalog/loader.mjs
+// manualFile), and the problems it finds (a file outside the vocabulary, an image absent or outside
+// 9_Assets/: `manual-left-out`). Choosing the file a tab shows, judging its writing and serving its
+// images are the site's: the rules below are zUrp Embedded's. Plain JavaScript, so that the route of
+// the images (src/pages/[slug]/manual/[file].ts), the site's interpretation
+// (src/lib/interpretation.mjs, for the problems below), the post-build guard
+// (scripts/check-dist.mjs) and the tests share it.
 //
-// THE TABS OF A PAGE (the agency's, with the human's decision of 2026-10-20 on the Install block):
-//   - a product WITHOUT a manual (no manual file read) has no tabs: its page is the page it had
-//     before ticket #111, its #install block in its place;
-//   - a product WITH a manual has one tab per manual file shown, in the order of the vocabulary; the
-//     Install block (#install) is in the Setup tab and in no other. A product with a manual and
-//     something to install but no setup.*.md still has a Setup tab, holding only the Install block;
-//   - each tab's anchor is its id (`#overview`, `#setup`…); `#install` opens
-//     the Setup tab. Without an anchor, the page opens on its first tab;
-//   - the titles of the tabs are the site's (content/site.yml, `product.manual.tabs[].title`), never the
-//     product's: the same words on every page;
-//   - when the tab marked `replacesAbout` in the vocabulary (Overview) exists, it replaces the
-//     « About » section (the sheet's `description`, which stays required in the sheet).
+// THE PAGE DOES NOT SHOW THE MANUAL (the « Bureau of Measures » template, ticket #10): the catalog
+// still reads it, the site still serves its images at their route, and the rules of § 7 of the guide
+// still hold for what a member writes.
 //
-// PATHS IN dist/: <slug>/manual/<id>.webp, each image of the manual as served (re-encoded, under
-// the 600 KB ceiling); <id> is the start of the SHA-256 of those bytes: it changes as soon as they
-// do (Pages caches 10 minutes).
+// THE LANGUAGE SHOWN (MANUAL_LANGS_SHOWN): for each tab, its `.en.md`; without it (absent, or
+// unreadable: the engine did not deliver it), its `.fr.md`. A file in any other language is shown
+// nowhere: the site reports it (`org-left-out`), as § 7 of the guide promises.
+//
+// THE NORM OF WRITING (§ 7 of the guide): no H1, the sections of a manual start at `##`. An H1 of a
+// file the site shows is reported by the site's interpretation (`org-notice`: nothing is left out),
+// as markdown-it — the renderer of content/ — reads it. The engine examines no heading.
+//
+// THE TABS (manualTabs; the agency's, with the human's decision of 2026-10-20 on the Install block):
+// one per manual file shown, in the order of the vocabulary; the Install block belongs to the Setup
+// tab (MANUAL_INSTALL_TAB), which a product with something to install has even without a setup.*.md;
+// no tab without a file shown. Their titles are the site's (content/site.yml,
+// `product.manual.tabs[].title`), never the product's.
+//
+// THE IMAGES SERVED (manualImages): each image a file shown shows, that the engine delivered,
+// decoded and re-encoded as WebP under the 600 KB ceiling of scripts/check-dist.mjs
+// (encodeManualImage: never wider than MANUAL_IMAGE_WIDTH, never enlarged, orientation applied — an
+// original is never served as is). PATHS IN dist/: <slug>/manual/<id>.webp, <id> the start of the
+// SHA-256 of the original: it changes as soon as the image does (Pages caches 10 minutes).
 
+import MarkdownIt from 'markdown-it';
+import sharp from 'sharp';
 import { MANUAL_INSTALL_TAB, manualContentOf, manualTabIds } from './content.mjs';
+
+/** The languages a tab of the manual is shown in, the first one preferred, the next its fall-back. */
+export const MANUAL_LANGS_SHOWN = Object.freeze(['en', 'fr']);
+
+/** The ceiling of scripts/check-dist.mjs (600 KB), with a margin: every image served stays under it. */
+export const MANUAL_IMAGE_MAX_BYTES = 560 * 1024;
+/** Widest image served: the manual's column is under 700 px, so twice that covers dense screens. */
+export const MANUAL_IMAGE_WIDTH = 1600;
+/** Re-encoding attempts, until one is under MANUAL_IMAGE_MAX_BYTES: [max width, WebP quality]. */
+const ENCODINGS = [
+  [MANUAL_IMAGE_WIDTH, 80],
+  [MANUAL_IMAGE_WIDTH, 68],
+  [1280, 64],
+  [1024, 60],
+  [800, 56],
+  [640, 50],
+];
+
+/**
+ * The file of the manual the site shows for tab `id`: the one in the first language of
+ * MANUAL_LANGS_SHOWN the engine delivered, or null.
+ * @param {null | undefined | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string, markdown: string, images: Array<{ src: string, target: string | null }> }> }> }} manual
+ * @param {string} id
+ */
+export function manualFileShown(manual, id) {
+  const files = manual?.tabs.find((t) => t.id === id)?.files ?? [];
+  for (const lang of MANUAL_LANGS_SHOWN) {
+    const file = files.find((f) => f.lang === lang);
+    if (file) return file;
+  }
+  return null;
+}
+
+/**
+ * The tabs of a product's manual, in order: null without a manual file shown. Each: its id (its
+ * anchor), the language and path of the file shown (null for a Setup tab that only carries the
+ * Install block), and whether the Install block is in it.
+ * @param {{ manual?: Parameters<typeof manualFileShown>[0], install?: unknown }} product
+ * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
+ * @returns {null | Array<{ id: string, lang: string | null, file: string | null, install: boolean }>}
+ */
+export function manualTabs(product, order) {
+  const shown = (order ?? manualTabIds()).map((id) => ({ id, file: manualFileShown(product.manual, id) }));
+  if (!shown.some((t) => t.file)) return null;
+  return shown.flatMap(({ id, file }) => {
+    const install = id === MANUAL_INSTALL_TAB && Boolean(product.install);
+    if (!file && !install) return [];
+    return [{ id, lang: file?.lang ?? null, file: file?.file ?? null, install }];
+  });
+}
+
+const markdown = new MarkdownIt({ html: false, linkify: false, typographer: false });
+
+/**
+ * What the site reports of a product's manual (the rules above), as problems of its interpretation
+ * (zurp-o-matic/catalog/interpretation.mjs), in the order of the manual: a file in a language the
+ * site does not show (`org-left-out`), an H1 of a file it shows (`org-notice`, one per heading).
+ * @param {{ origin: string, manual?: Parameters<typeof manualFileShown>[0] }} product
+ * @returns {Array<{ kind: 'org-left-out' | 'org-notice', release: null, file: string, field: null, message: string }>}
+ */
+export function manualProblems(product) {
+  const problems = [];
+  for (const tab of product.manual?.tabs ?? []) {
+    const shown = manualFileShown(product.manual, tab.id);
+    for (const f of tab.files) {
+      if (!MANUAL_LANGS_SHOWN.includes(f.lang)) {
+        const langs = MANUAL_LANGS_SHOWN.join(', ');
+        problems.push({ kind: 'org-left-out', release: null, file: f.file, field: null, message: `${product.origin}, ${f.file}: written in ${JSON.stringify(f.lang)} — a manual is shown in ${langs} only; not published` });
+      } else if (f === shown) {
+        const tokens = markdown.parse(f.markdown, {});
+        tokens.forEach((t, i) => {
+          if (t.type !== 'heading_open' || t.tag !== 'h1') return;
+          problems.push({ kind: 'org-notice', release: null, file: f.file, field: null, message: `${product.origin}, ${f.file}: a level-1 heading (# ${tokens[i + 1].content}) — the sections of a manual start at ##` });
+        });
+      }
+    }
+  }
+  return problems;
+}
+
+/** The published name of an image of a manual: it changes as soon as its original does. */
+export const manualImageName = (sha256) => `${sha256.slice(0, 16)}.webp`;
+
+/**
+ * The images of a product's manual the site serves, in the order the engine delivered them: each
+ * image a file shown shows that the engine delivered — its published `name`, its path in the
+ * repository (`source`), the file and SHA-256 of its original beside the snapshot (`file`, `sha256`).
+ * @param {{ manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, images: Array<{ target: string | null }> }> }>, images: Array<{ source: string, file: string, sha256: string }> } }} product
+ * @returns {Array<{ name: string, source: string, file: string, sha256: string }>}
+ */
+export function manualImages(product) {
+  const manual = product.manual;
+  if (!manual) return [];
+  const shown = new Set(manual.tabs.flatMap((t) => manualFileShown(manual, t.id)?.images.map((i) => i.target) ?? []));
+  return manual.images.filter((i) => shown.has(i.source)).map((i) => ({ name: manualImageName(i.sha256), source: i.source, file: i.file, sha256: i.sha256 }));
+}
 
 /** The published path of an image of a manual, relative to the site root. */
 export const manualImagePath = (slug, image) => `${slug}/manual/${image.name}`;
 
-/** Its URL path on the site (the `src` of its <img>). */
+/** Its URL path on the site. */
 export const manualImageUrlPath = (slug, image) => `/${manualImagePath(slug, image)}`;
 
 /**
- * The tabs of a product's page, in order: null without a manual. Each: its id (its anchor), the
- * language and HTML of its file (null for a Setup tab that only carries the Install block), and
- * whether the Install block is in it.
- * @param {{ manual?: null | { tabs: Array<{ id: string, lang: string, html: string }> }, install?: unknown }} product
- * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
- * @returns {null | Array<{ id: string, lang: string | null, html: string | null, install: boolean }>}
+ * An image of a manual, as the site serves it: decoded and re-encoded as WebP under
+ * MANUAL_IMAGE_MAX_BYTES (orientation applied, never enlarged). The engine delivered it decodable;
+ * one that stays over the ceiling even at the smallest encoding fails the build, naming it.
+ * @param {Buffer} source its original bytes
+ * @param {string} where the image, for the message
+ * @returns {Promise<Buffer>}
  */
-export function manualTabs(product, order) {
-  const read = product.manual?.tabs ?? [];
-  if (!read.length) return null;
-  return (order ?? manualTabIds()).flatMap((id) => {
-    const tab = read.find((t) => t.id === id);
-    const install = id === MANUAL_INSTALL_TAB && Boolean(product.install);
-    if (!tab && !install) return [];
-    return [{ id, lang: tab?.lang ?? null, html: tab?.html ?? null, install }];
-  });
+export async function encodeManualImage(source, where) {
+  for (const [width, quality] of ENCODINGS) {
+    const data = await sharp(source).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
+    if (data.length <= MANUAL_IMAGE_MAX_BYTES) return data;
+  }
+  throw new Error(`manual: ${where} stays over ${MANUAL_IMAGE_MAX_BYTES} bytes even re-encoded at ${ENCODINGS.at(-1)[0]} px`);
 }
 
 /**

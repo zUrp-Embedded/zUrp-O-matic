@@ -1,16 +1,16 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-11-29
+Dernière révision: 2026-11-30
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Embedded/.github → readme-kit/README.md), en français
-Référencé par: scripts/readme-kit.mjs
-Marqueurs: siteUrl, orgUrl, orgSettingsUrl, avatarUrl, placeholders (url, title : les affiches provisoires, `content/placeholders.yml`), placeholderSize (leur côté, en px), begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer), plateUrl (la plaque zUrp Embedded du pied de page), signatureUrl (la signature du pied de page, dessinée depuis site.yml), statusJsonUrl (l'adresse du JSON de statut, `<produit>` à la place du slug), softwareBadgeUrl / hardwareBadgeUrl (les adresses des badges de licence, idem) ; products (name, slug, repo, repoPath, socialUrl) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules). Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Référencé par: zurp-o-matic/readme-kit.mjs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, les affiches provisoires, la plaque et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, placeholders (id, title : les affiches provisoires, `content/placeholders.yml`), placeholderSize (leur côté, en px), begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) — placeholders, placeholderSize, espManifest, espWebToolsVersion, espChipFamilies et manualLangs viennent du site (`readmeKitValues` de `src/lib/interpretation.mjs`), pas du moteur. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-11-29
-**Statut** : généré par `scripts/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
+**Dernière révision** : 2026-11-30
+**Statut** : généré par `zurp-o-matic/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
 **Référencé par** : `.github/workflows/deploy.yml` du site (job « README de l'org »), `readme-kit/README.md` du site
 
 <!-- {{{generated}}} -->
@@ -55,12 +55,12 @@ documentation) s'écrit à la main sous le bloc, comme dans tout dépôt.
 Dans l'ordre :
 
 - **L'affiche** du produit, `9_Assets/<produit>.webp` du dépôt lui-même, en chemin relatif : elle s'affiche aussi dans un clone hors ligne. Elle mène à la page du produit sur le site.
-- **Le badge de statut**, dessiné par shields.io depuis `{{{statusJsonUrl}}}`, que le site réécrit à
+- **Le badge de statut**, dessiné par shields.io depuis `{{{siteUrl}}}/brand/status/<produit>.json`, que le site réécrit à
   chaque build : le statut du produit et, s'il en a une, le tag de sa dernière release.
-- **Le badge de licence logicielle**, `{{{softwareBadgeUrl}}}`, dessiné par le site à chaque build :
+- **Le badge de licence logicielle**, `{{{siteUrl}}}/brand/badges/<produit>/software.svg`, dessiné par le site à chaque build :
   la licence du fichier `LICENSE` à la racine du dépôt, telle que GitHub la détecte (`MIT`,
   `GPL-3.0`…).
-- **Le badge de licence matérielle**, `{{{hardwareBadgeUrl}}}`, dessiné de même : la licence du
+- **Le badge de licence matérielle**, `{{{siteUrl}}}/brand/badges/<produit>/hardware.svg`, dessiné de même : la licence du
   fichier `LICENSE-HARDWARE` à la racine du dépôt, reconnue à sa première ligne, son titre officiel
   (« Open Community License (OCL v1.1) » donne `OCL v1.1`).
 
@@ -79,7 +79,7 @@ tampon « APPROVED », sous le slogan « Trust me, I'm an engineer ». Carrées,
 côté, en WebP, elles sont redessinées à chaque build du site, à ces adresses :
 
 {{#placeholders}}
-- {{{url}}} ({{{title}}})
+- {{{siteUrl}}}/brand/placeholders/{{{id}}}.webp ({{{title}}})
 {{/placeholders}}
 
 Pour en poser une dans un dépôt qui n'a pas encore son affiche :
@@ -107,8 +107,8 @@ deux inclus. Il **remplace la signature écrite à la main** : un README n'a pas
 Comme l'en-tête, il ne contient que des adresses, et il **se met à jour seul** : ne le recolle pas,
 ne le modifie pas. Dans l'ordre :
 
-- **La plaque** zUrp Embedded, {{{plateUrl}}}, celle qui ouvre chaque page du site (sur un fond transparent : elle se lit sur le fond clair comme sur le fond sombre de GitHub). Elle mène au site.
-- **La signature**, {{{signatureUrl}}}, une image que le site dessine à chaque build depuis ses
+- **La plaque** zUrp Embedded, {{{siteUrl}}}/brand/zurp-plate.webp, celle qui ouvre chaque page du site (sur un fond transparent : elle se lit sur le fond clair comme sur le fond sombre de GitHub). Elle mène au site.
+- **La signature**, {{{siteUrl}}}/brand/signature.png, une image que le site dessine à chaque build depuis ses
   textes (`content/site.yml` du dépôt du site : `signature` et `header.subtitle`) : changer la
   signature, c'est changer ce fichier, et tous les README suivent au build suivant (après le cache de
   GitHub, quelques minutes). Elle se lit sur le fond clair comme sur le fond sombre de GitHub.
@@ -234,13 +234,13 @@ site déployé.
 | Produit | En-tête à coller | Dépôt GitHub | Carte d'aperçu à téléverser |
 |---|---|---|---|
 {{#products}}
-| {{{name}}} | [`repos/{{{slug}}}.md`](repos/{{{slug}}}.md) | [{{{repoPath}}}]({{{repo}}}) | {{{socialUrl}}} |
+| {{{name}}} | [`repos/{{{slug}}}.md`](repos/{{{slug}}}.md) | [{{{repoPath}}}]({{{repo}}}) | {{{siteUrl}}}/brand/social/{{{slug}}}.jpg |
 {{/products}}
 
 ## 4. Avatar de l'organisation
 
 L'avatar (le sticker Low-Tech & DIY, dessin complet sur un carré blanc, 480 × 480 px, PNG) est servi par le site à
-{{{avatarUrl}}} : enregistre l'image, puis téléverse-la dans les **Settings** de l'organisation
+{{{siteUrl}}}/brand/avatar.png : enregistre l'image, puis téléverse-la dans les **Settings** de l'organisation
 ({{{orgSettingsUrl}}}), rubrique **Profile picture** (**Edit → Upload a photo…**). Il est produit
 par le build du site : en ligne une fois le site déployé.
 

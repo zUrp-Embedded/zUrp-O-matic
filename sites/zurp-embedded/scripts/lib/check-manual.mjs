@@ -16,8 +16,13 @@
 // says (src/lib/manual.mjs). The product page no longer shows the manual (ticket #10: the « Bureau of
 // Measures » page has no tabs of a manual); the catalog still reads it and the site still serves its
 // images, checked here:
-//   - THE manual/ FOLDER (dist/<slug>/manual/): exactly the images of the catalog, each at the size
-//     it gives, byte for byte (SHA-256); no folder without one;
+//   - THE manual/ FOLDER (dist/<slug>/manual/): exactly the images the site serves of the manual
+//     (manualImages: those the files it shows show, that the engine delivered), each a WebP — the
+//     site's re-encoding, never the original the engine delivered, byte for byte; no folder without
+//     one;
+//   - NO ORIGINAL: no file of dist/ is the original of an image the engine delivered, byte for byte
+//     (manualOriginalProblems) — Astro copies the original of an imported image unless it goes
+//     through its pipeline (src/pages/[slug]/manual/[file].ts says why);
 //   - NOTHING UNPUBLISHED: no text file of dist/ holds the marker of the simulator's manual files
 //     the site must not publish.
 // The weight of every image of dist/ (600 KB) is checked by scripts/check-dist.mjs, on every image.
@@ -27,7 +32,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { manualImagePath } from '../../src/lib/manual.mjs';
+import { manualImagePath, manualImages } from '../../src/lib/manual.mjs';
 
 function walk(dir) {
   const out = [];
@@ -39,18 +44,21 @@ function walk(dir) {
   return out;
 }
 
+/** Whether `bytes` are a WebP file: a RIFF container of the form WEBP. */
+const isWebp = (bytes) => bytes.length >= 12 && bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP';
+
 /**
- * The problems of dist/<slug>/manual/ for `product`: exactly the images of its manual, byte for byte
- * (size, SHA-256); no folder when it has none.
+ * The problems of dist/<slug>/manual/ for `product`: exactly the images the site serves of its
+ * manual, each a WebP that is not its original byte for byte; no folder when there is none.
  * @param {string} distDir
- * @param {{ slug: string, manual?: null | { images: Array<{ name: string, size: number, sha256: string }> } }} product
+ * @param {Parameters<typeof manualImages>[0] & { slug: string }} product
  * @returns {string[]}
  */
 export function manualDirProblems(distDir, product) {
   const dir = join(distDir, product.slug, 'manual');
   const where = `dist/${product.slug}/manual/`;
-  const images = product.manual?.images ?? [];
-  if (!images.length) return existsSync(dir) ? [`${where} exists, the catalog holds no image of a manual for ${product.slug}`] : [];
+  const images = manualImages(product);
+  if (!images.length) return existsSync(dir) ? [`${where} exists, the catalog holds no image of a manual the site serves for ${product.slug}`] : [];
   if (!existsSync(dir) || !statSync(dir).isDirectory()) return [`${where} is missing, the catalog holds ${images.length} image(s) of its manual`];
   const expected = new Map(images.map((i) => [manualImagePath(product.slug, i), i]));
   const found = walk(dir).map((abs) => relative(distDir, abs).split(sep).join('/'));
@@ -62,8 +70,28 @@ export function manualDirProblems(distDir, product) {
       continue;
     }
     const bytes = readFileSync(file);
-    if (bytes.length !== image.size) problems.push(`dist/${rel} is ${bytes.length} bytes, the catalog gives ${image.size}`);
-    else if (createHash('sha256').update(bytes).digest('hex') !== image.sha256) problems.push(`dist/${rel} is not the image of the catalog byte for byte`);
+    if (createHash('sha256').update(bytes).digest('hex') === image.sha256) problems.push(`dist/${rel} is the original of ${image.source}, served as is: the site serves its re-encoding`);
+    else if (!isWebp(bytes)) problems.push(`dist/${rel} is not a WebP image (${image.source})`);
+  }
+  return problems;
+}
+
+/**
+ * The files of dist/ that are the original of an image of `product`'s manual, as the engine delivered
+ * it (its size and its SHA-256): the site serves its re-encodings only.
+ * @param {Array<{ rel: string, abs: string }>} files every file of dist/
+ * @param {{ slug: string, manual?: null | { images: Array<{ source: string, size: number, sha256: string }> } }} product
+ * @returns {string[]}
+ */
+export function manualOriginalProblems(files, product) {
+  const problems = [];
+  for (const image of product.manual?.images ?? []) {
+    for (const f of files) {
+      if (statSync(f.abs).size !== image.size) continue;
+      if (createHash('sha256').update(readFileSync(f.abs)).digest('hex') === image.sha256) {
+        problems.push(`dist/${f.rel} is the original of ${image.source} (manual of ${product.slug}), served as is: the site serves its re-encodings only`);
+      }
+    }
   }
   return problems;
 }

@@ -1,9 +1,9 @@
 # Kit README — où le trouver
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-11-29
+**Dernière révision** : 2026-11-30
 **Statut** : actif — page fixe, sans donnée du catalogue
-**Référencé par** : `scripts/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
+**Référencé par** : `zurp-o-matic/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
 
 Le kit README (README de l'organisation, en-tête de README de chaque produit, pied de page commun
 des README produit, mode d'emploi) n'est

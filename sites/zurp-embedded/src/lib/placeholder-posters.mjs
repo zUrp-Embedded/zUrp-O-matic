@@ -4,8 +4,8 @@
 //
 //   https://zurp-embedded.github.io/brand/placeholders/<id>.webp     one per drawing below (DRAWINGS)
 //
-// A product sheet requires a poster (`poster:`, src/lib/catalog/read.mjs) and the README kit shows it
-// at the head of each product README (9_Assets/<slug>.webp). Until the human decides the style of the
+// A product sheet requires a poster (`poster:`, the engine's zurp-o-matic/catalog/schema.mjs) and the
+// README kit shows it at the head of each product README (the file `poster:` names in 9_Assets/). Until the human decides the style of the
 // posters, a repository downloads one of these, puts it in its 9_Assets/ and names it in `poster:`
 // (content/readme-kit/guide.md, § 2). ⚠ A README and a repository may link these URLs: once
 // published, an id is never renamed (the rule of every stable URL of src/lib/brand-images.ts).
@@ -30,7 +30,8 @@
 // network play no part. Drawn deterministically: the same content gives the same bytes.
 //
 // Plain JavaScript, so that the site (src/pages/brand/placeholders/[name].webp.ts), scripts/check-dist.mjs,
-// scripts/readme-kit.mjs and the tests share it.
+// the site's interpretation (src/lib/interpretation.mjs: the guide's `placeholders`) and the tests
+// share it.
 
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';

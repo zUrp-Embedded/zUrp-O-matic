@@ -3,7 +3,7 @@ dist/
 .astro/
 # Astro's and Vite's caches (astro.config.mjs)
 .cache/
-# catalog read by the build (posters, snapshot, README kit) — src/lib/catalog/loader.mjs
+# catalog read by the build (posters, snapshot, README kit) — zurp-o-matic/catalog/loader.mjs
 .zurp-catalog/
 
 # deps (no trailing slash: on the CI's Node chain it is a link)

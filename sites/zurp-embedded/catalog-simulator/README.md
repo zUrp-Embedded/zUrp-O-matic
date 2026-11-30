@@ -1,12 +1,12 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-11-29
+**Dernière révision** : 2026-11-30
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
-**Référencé par** : `src/lib/catalog/source.mjs`, `src/lib/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
+**Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `zurp-o-matic.yml` (`files.simulator`), `CLAUDE.md` (`## Test`)
 
 Des dépôts produit imités, pour construire le site sans réseau ni jeton GitHub. Ils sont lus par le
-même code que les dépôts de l'organisation (`src/lib/catalog/source.mjs`) : seul le « backend » change.
+même code que les dépôts de l'organisation (le moteur, `zurp-o-matic/catalog/source.mjs`) : seul le « backend » change.
 
 ```
 repos/<nom>/…            l'arbre du dépôt <nom> : 9_Assets/zurp.yml et son affiche, 9_Assets/manual/, LICENSE-HARDWARE
@@ -41,10 +41,13 @@ démonstration, pas ceux des produits :
   absolu, du HTML brut affiché en texte) et `overview.fr.md` (pas affiché : l'anglais existe) ; pas
   d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché en repli, marqué `lang="fr"`, avec le
   bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
-  hors de `9_Assets/` : trois avertissements du rapport du catalogue.
+  hors de `9_Assets/` : trois avertissements du rapport du catalogue — les deux images, des
+  problèmes du moteur (`manual-left-out`) ; le titre, une remarque de l'interprétation du site
+  (`org-notice`, `src/lib/manual.mjs` : le moteur n'examine pas les titres).
   Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
   `api.en.md` (un onglet qui n'existe pas), `Overview.md` (un nom d'onglet, mais avec une majuscule
-  et sans langue) et `notes.en.md` — un avertissement chacun, et aucun n'est publié ;
+  et sans langue) et `notes.en.md` — un avertissement du moteur chacun (`manual-left-out`), et
+  aucun n'est publié ;
   `wiring-diagram.png`, une image à la racine de `manual/` qu'aucun fichier ne montre, et
   `drafts/assembly.en.md`, dans un sous-dossier : ni signalés, ni publiés. Chacun de ces `.md` porte
   le marqueur `ZURP-NOT-PUBLISHED`, que `scripts/check-dist.mjs` ne doit trouver dans aucun fichier
@@ -59,8 +62,8 @@ démonstration, pas ceux des produits :
 d'installation ; norme : § 5 de `content/readme-kit/guide.md`) sont portées par **Gremlin**
 (`repos/gremlin/`), une lib de démonstration — ni un vrai produit, ni de vraies mesures. Sa fiche
 exerce une mesure où le produit gagne (plus bas est mieux, et plus haut est mieux), une où la
-référence gagne, une sans comparaison, une sans protocole (écartée par le build, nommée au rapport
-du catalogue), les quatre états du dossier et une commande d'installation. Gremlin n'a ni release,
+référence gagne, une sans comparaison, une sans protocole (écartée seule par l'interprétation du site, nommée au
+rapport du catalogue), les quatre états du dossier et une commande d'installation. Gremlin n'a ni release,
 ni manuel, ni licence ; son statut est `wip` (aucun produit du simulateur n'est `released` : le
 README de l'organisation en dépend). Gremlin ne déclare pas `illustrative` : sa page porte le
 tampon MEASURED.
@@ -79,5 +82,6 @@ images, ni des bancs** (les deux pages de banc ne pilotent rien).
 
 Les noms de dossier sont en minuscules : ils font l'URL du dépôt, donc le lien « Source ».
 
-**Il n'est jamais déployé** : sur GitHub Actions, d'où le site est déployé, `ZURP_CATALOG=simulator`
-est refusé.
+**Il n'est jamais déployé** : il se construit partout, GitHub Actions compris, mais la porte de
+publication (`zurp-o-matic/publish-gate.mjs`, avant tout envoi de `.github/workflows/deploy.yml`) ne
+laisse passer qu'un catalogue lu sur GitHub.

@@ -15,28 +15,35 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readAndSnapshot } from '../src/lib/catalog/loader.mjs';
+import { readConfig } from '../zurp-o-matic/config.mjs';
+import { artifactFile, readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { withInterpretation } from '../src/lib/interpretation.mjs';
 import { catalogContent, licenseContent, siteContent } from '../src/lib/content.mjs';
 import { formatFactor, productPage, productPageTexts } from '../src/lib/sheet-page.mjs';
-import { loadBuiltCatalog } from '../scripts/lib/catalog.mjs';
 import { elementsWith, productPageProblems, repoLinkProblems } from '../scripts/lib/check-page.mjs';
 import { textOf } from '../scripts/lib/check-install.mjs';
 import { cssRules, inlineStyles } from '../scripts/lib/check-style.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
-const sectionIds = catalogContent(ROOT).sections.map((s) => s.id);
+const CONFIG = readConfig(ROOT);
 const TEXTS = productPageTexts(siteContent(ROOT));
 const OPTIONS = { texts: TEXTS, statuses: catalogContent(ROOT).statuses, licences: licenseContent(ROOT) };
 
-/** The catalog of the simulator, as the scripts after the build assemble it. */
+/**
+ * The catalog of the simulator, as the scripts after the build assemble it: read by the engine with
+ * the site's configuration into a temporary root, each product read with the site's interpretation
+ * (scripts/check-dist.mjs and src/data/catalog.ts do the same).
+ */
 async function simulatorCatalog() {
   const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
   cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
   cpSync(join(ROOT, 'catalog-simulator'), join(root, 'catalog-simulator'), { recursive: true });
-  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, sectionIds });
-  const { products } = await loadBuiltCatalog({ snapshotFile: join(root, '.zurp-catalog', 'remote.json'), root });
-  return Object.fromEntries(products.map((p) => [p.slug, p]));
+  const config = { ...CONFIG, root, files: { ...CONFIG.files, simulator: join(root, 'catalog-simulator') } };
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config });
+  const { products } = await loadBuiltCatalog({ snapshotFile: join(root, '.zurp-catalog', 'remote.json'), root, config });
+  return Object.fromEntries(products.map((p) => [p.slug, withInterpretation(p, (sha256) => readFileSync(artifactFile(root, sha256)))]));
 }
 const CATALOG = await simulatorCatalog();
 const GREMLIN = CATALOG.gremlin;

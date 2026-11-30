@@ -1,14 +1,21 @@
 // The three optional data of a product sheet that the page « Bureau of Measures » reads: its
 // measurements (`measurements`), the state of its file (`fileStatus`) and its install command
-// (`installCommand`). Read and validated here, from the sheet read.mjs parsed; what is published of
-// them is each product's `measurements`, `fileStatus` and `installCommand` in the built catalog.
+// (`installCommand`). The engine passes them on as the sheet writes them (`type: opaque` in
+// zurp-o-matic.yml: it checks nothing of them); they are validated HERE, by the site's
+// interpretation (src/lib/interpretation.mjs), during the read of the catalog and again when
+// the site renders: what is published of them is each product's `measurements`, `fileStatus` and
+// `installCommand` as src/data/catalog.ts and scripts/check-dist.mjs read the catalog.
 //
 // THE RULE (the brief of ticket #7, § 7): an invalid sheet skips the product, an invalid SECONDARY
 // datum skips only that datum. Nothing here ever skips a product: a measurement, a set of
 // conditions or an entry of the file status that is wrong is left out, and each problem — naming
-// the repository, the field and the item — goes to `sheetDataProblems`, which the catalog report
-// prints (report.mjs). The sheet's own fields are validated by read.mjs (`sheetProblems`), which
-// only checks that these three keys are allowed.
+// the repository, the field and the item — is a problem of the interpretation (`org-left-out`),
+// which the catalog report prints with the engine's other problems. The sheet's own fields are
+// validated by the engine (zurp-o-matic/catalog/schema.mjs), which only lets these three keys in.
+//
+// A sheet is read as written (the engine reads it without YAML's dates and its numbers that are not
+// finite): an unquoted date is its text, an unquoted `.inf` or `.nan` its text — not a number, so a
+// value written so is left out like any other text where a number is due, named as written.
 //
 // The model, field by field (the norm the product repositories follow: § 5 of
 // content/readme-kit/guide.md, « La fiche du produit »):
@@ -21,7 +28,7 @@
 //       machine              text
 //       runs                 the number of runs, an integer ≥ 1
 //       statistic            the statistic kept (« median »), text
-//       date                 YYYY-MM-DD (YAML reads it as a date, or a quoted text)
+//       date                 YYYY-MM-DD, quoted or not (the engine gives it as written)
 //       commit               the commit measured, 7 to 40 hexadecimal digits, as a text
 //     results:               a non-empty list; each one:
 //       quantity             what is measured, text
@@ -43,8 +50,8 @@
 // are equal (factor 1). The factor is a ratio, so a comparison needs two values > 0; a measurement
 // that compares a value ≤ 0 is left out. Without a reference: `comparison: null`. A measurement or
 // a reference that declares a deduced key (DEDUCED) is left out, like any key it does not know —
-// the measurement-level counterpart of read.mjs's DEDUCED, which skips the product for a field of
-// the sheet.
+// the measurement-level counterpart of the engine's DEDUCED (zurp-o-matic/catalog/fields.mjs), which
+// skips the product for a field of the sheet.
 //
 // A set whose conditions are absent or wrong is left out whole: a measurement without the
 // conditions it was measured in cannot be read. A set whose every result is left out publishes
@@ -81,7 +88,7 @@ function keyProblems(obj, allowed) {
   return problems;
 }
 
-/** A calendar date YYYY-MM-DD, from a YAML date (js-yaml gives a Date) or a text; null when it is none. */
+/** A calendar date YYYY-MM-DD, from its text as written (or a Date); null when it is none. */
 function calendarDate(v) {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return null;
@@ -236,7 +243,8 @@ function readFileStatus(list, out) {
 /**
  * The three optional data of a valid sheet, as the built catalog carries them, and what was left
  * out of them — each problem prefixed by `where` (the repository and its sheet). Never throws.
- * @param {Record<string, unknown>} sheet a sheet read.mjs validated
+ * @param {Record<string, unknown>} sheet the three data of a product, as the engine passes them on (an
+ *   absent one is not a key)
  * @param {{ repoUrl: string, where: string }} product
  * @returns {{ measurements: null | { illustrative: boolean, conditions: { machine: string, runs: number, statistic: string, date: string, commit: string }, results: Array<{ quantity: string, value: number, unit: string, protocol: { ref: string, url: string }, comparison: null | { name: string, value: number, better: 'lower' | 'higher', factor: number, winner: 'product' | 'reference' | 'tie' } }> }, fileStatus: null | Array<{ state: string, text: string }>, installCommand: string | null, problems: string[] }}
  */
@@ -253,10 +261,11 @@ export function readSheetData(sheet, { repoUrl, where }) {
 }
 
 /**
- * The schema of the three data in the content collection (src/content.config.ts spreads it into the
- * product's object): zod drops in silence every key it does not declare, so each key the built
- * catalog carries is declared here — or the page never sees it. Here, and not in the config, because
- * the config imports `astro:content`, which `node --test` cannot load; `z` is given (astro/zod).
+ * The schema of the three data as the pages read them, once interpreted: what readSheetData returns
+ * is checked against it where the site interprets the catalog (src/lib/interpretation.mjs,
+ * `withInterpretation`, called by src/data/catalog.ts and scripts/check-dist.mjs) — the collection
+ * of the engine carries them as written. Every key the pages read is declared here, and a datum that
+ * does not satisfy it fails the build, naming the product. `z` is given (astro/zod).
  * @param {typeof import('astro/zod').z} z
  */
 export function sheetDataSchema(z) {

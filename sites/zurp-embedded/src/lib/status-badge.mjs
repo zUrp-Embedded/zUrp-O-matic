@@ -18,8 +18,9 @@
 // `statusBadge`): the status label, plus the tag of the latest release when the product has one —
 // the form of the message is the `statusBadge.message` template, not this code.
 //
-// Plain JavaScript, so that the site (src/pages/brand/status/[slug].json.ts), the README kit
-// (scripts/readme-kit.mjs), the post-build guard (scripts/check-dist.mjs) and the tests share it.
+// Plain JavaScript, so that the site (src/pages/brand/status/[slug].json.ts), the post-build guard
+// (scripts/check-dist.mjs) and the tests share it. The README kit's templates write the same path
+// (content/readme-kit/product-header.md).
 
 import { fill } from './content.mjs';
 

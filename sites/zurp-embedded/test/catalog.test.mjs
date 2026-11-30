@@ -24,9 +24,12 @@
 //   and the guide naming it; test 9: the signature image follows content/site.yml
 // STATUS: active
 //
-// Run with `npm test` (needs `npm ci`). A case the simulator does not hold is built in a temporary
-// simulator (makeSim); a temporary site root (tempRoot) when the build's snapshot is needed: the
-// loader empties .zurp-catalog/ of its root, never the repository's.
+// Run with `npm test` (needs `npm ci`). The catalog is read by the engine (zurp-o-matic/, a copy of
+// zurp-o-matic's) with the site's configuration (zurp-o-matic.yml), each product then read with the
+// site's interpretation (src/lib/interpretation.mjs, `withInterpretation`: what the pages read). A
+// case the simulator does not hold is built in a temporary simulator (makeSim); a temporary site root
+// (tempRoot) when the build's snapshot is needed: the loader empties .zurp-catalog/ of its root, never
+// the repository's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,21 +40,28 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-import { catalogSource, githubBackend, simulatorBackend } from '../src/lib/catalog/source.mjs';
-import { readRepoProducts } from '../src/lib/catalog/read.mjs';
-import { readAndSnapshot } from '../src/lib/catalog/loader.mjs';
-import { catalogContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { readConfig } from '../zurp-o-matic/config.mjs';
+import { catalogSource, githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
+import { artifactFile, readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
+import { publishableSnapshot } from '../zurp-o-matic/publish-gate.mjs';
+import { licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
-import { loadBuiltCatalog } from '../scripts/lib/catalog.mjs';
+import { pageSheetData, withInterpretation } from '../src/lib/interpretation.mjs';
 import { SIGNATURE_WIDTH, signaturePng, signatureTexts } from '../src/lib/signature-image.mjs';
 import { PLACEHOLDER_IDS } from '../src/lib/placeholder-posters.mjs';
-import { catalogReport } from '../src/lib/catalog/report.mjs';
-import { deducedGap, sheetDataSchema } from '../src/lib/catalog/sheet-data.mjs';
+import { deducedGap, sheetDataSchema } from '../src/lib/sheet-data.mjs';
 import { z } from 'astro/zod';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SIM = join(ROOT, 'catalog-simulator');
-const sectionIds = catalogContent(ROOT).sections.map((s) => s.id);
+/** The engine's configuration of the site (zurp-o-matic.yml): its organisation, folders, vocabulary and fields. */
+const CONFIG = readConfig(ROOT);
+const { org } = CONFIG;
+/** The sheet of a member: where the three data of the « Bureau of Measures » are written. */
+const SHEET = CONFIG.members.sheet;
 const SIMULATOR = { ZURP_CATALOG: 'simulator' };
 
 const VALID_SHEET = `name: Gizmo
@@ -84,7 +94,34 @@ function makeSim(repos, { releases = {}, licenses = {} } = {}) {
   for (const [name, license] of Object.entries(licenses)) write(join(dir, 'licenses', `${name}.json`), JSON.stringify(license));
   return dir;
 }
-const readSim = (dir) => readRepoProducts(simulatorBackend(dir), { sectionIds });
+
+/**
+ * The problems of `kinds` (zurp-o-matic/catalog/problems.mjs), by repository in their order, the
+ * messages of each: what the old reader listed per kind (`skipped`) before the engine's one list.
+ */
+function kindByRepo(problems, ...kinds) {
+  const out = [];
+  for (const p of problems) {
+    if (!kinds.includes(p.kind)) continue;
+    let entry = out.find((e) => e.repo === p.repo);
+    if (!entry) out.push((entry = { repo: p.repo, problems: [] }));
+    entry.problems.push(p.message);
+  }
+  return out;
+}
+
+/** The products read, as the pages read them: with the site's interpretation (src/data/catalog.ts), `bytes` those of the artifacts. */
+const asPages = (products, bytes) => products.map((p) => withInterpretation(p, bytes ?? ((sha256) => p.artifactFiles.get(sha256))));
+
+/**
+ * A temporary simulator read by the engine with the site's configuration: its products as the pages
+ * read them, every problem, the products skipped by repository, and the problems of the three data
+ * of the « Bureau of Measures » (the site's interpretation's `org-left-out` of the sheet).
+ */
+async function readSim(dir) {
+  const { products, problems } = await readRepoProducts(simulatorBackend(dir, { org }), { config: CONFIG });
+  return { products: asPages(products), problems, skipped: kindByRepo(problems, 'product-skipped'), sheetDataProblems: kindByRepo(problems.filter((p) => p.file === SHEET), 'org-left-out') };
+}
 
 /** A temporary site root: a copy of content/ and of the simulator, which `edit(simDir)` may change. */
 function tempRoot(edit = () => {}) {
@@ -94,21 +131,38 @@ function tempRoot(edit = () => {}) {
   edit(join(root, 'catalog-simulator'));
   return root;
 }
+/** The site's configuration, its simulator the one of the temporary root `root`. */
+const configAt = (root) => ({ ...CONFIG, root, files: { ...CONFIG.files, simulator: join(root, 'catalog-simulator') } });
 
-/** The build's snapshot of a temporary root, and the catalog the scripts after the build assemble from it. */
-async function built(root) {
-  await readAndSnapshot({ root, env: SIMULATOR, sectionIds });
+/**
+ * The build's snapshot of a temporary root, and the catalog the scripts after the build assemble
+ * from it (zurp-o-matic/catalog/built.mjs): `products` as the pages read them, `built` as the engine
+ * gives it (the catalog report's input), the products skipped and the problems of the three data.
+ */
+async function built(root, env = SIMULATOR) {
+  const config = configAt(root);
+  await readAndSnapshot({ root, env, config });
   const snapshotFile = join(root, '.zurp-catalog', 'remote.json');
-  return { snapshotFile, ...(await loadBuiltCatalog({ snapshotFile, root })) };
+  const catalog = await loadBuiltCatalog({ snapshotFile, root, config });
+  return {
+    snapshotFile,
+    ...catalog,
+    built: catalog,
+    products: asPages(catalog.products, (sha256) => readFileSync(artifactFile(root, sha256))),
+    skipped: kindByRepo(catalog.problems, 'product-skipped'),
+    sheetDataProblems: kindByRepo(catalog.problems.filter((p) => p.file === SHEET), 'org-left-out'),
+  };
 }
 
 // 1 -------------------------------------------------------------------------------------------------
-test('1. the build fails without a named catalog source; `simulator` is refused on GitHub Actions', async () => {
+test('1. the build fails without a named catalog source; a catalog read from `simulator` is never published — built on GitHub Actions too, refused by the publication gate', async () => {
   assert.throws(() => catalogSource({}), /no source named/);
-  await assert.rejects(readAndSnapshot({ root: tempRoot(), env: {}, sectionIds }), /no source named/);
+  const root = tempRoot();
+  await assert.rejects(readAndSnapshot({ root, env: {}, config: configAt(root) }), /no source named/);
   const onActions = { ZURP_CATALOG: 'simulator', GITHUB_SERVER_URL: 'https://github.com' };
-  assert.throws(() => catalogSource(onActions), /refused on GitHub Actions/);
-  await assert.rejects(readAndSnapshot({ root: tempRoot(), env: onActions, sectionIds }), /refused on GitHub Actions/);
+  assert.equal(catalogSource(onActions), 'simulator');
+  const { snapshotFile } = await built(tempRoot(), onActions);
+  assert.throws(() => publishableSnapshot(snapshotFile, CONFIG), /not from GitHub — not published/, 'the simulator read on GitHub Actions is never published');
   assert.equal(catalogSource({ ZURP_CATALOG: 'github', GITHUB_SERVER_URL: 'https://github.com' }), 'github');
 });
 
@@ -129,9 +183,9 @@ test('2. an invalid repository sheet or an unreadable poster skips that product,
 // 3 -------------------------------------------------------------------------------------------------
 test('3. a repository without 9_Assets/zurp.yml is not in the catalog, without an error', async () => {
   const sim = makeSim({ '.github': { 'profile/README.md': '# org\n' }, docs: { 'README.md': '# docs\n', '9_Assets/notes.txt': 'x' }, charlie: gizmo() });
-  const { products, skipped } = await readSim(sim);
+  const { products, problems } = await readSim(sim);
   assert.deepEqual(products.map((p) => p.slug), ['charlie']);
-  assert.deepEqual(skipped, []);
+  assert.deepEqual(problems, []);
 });
 
 // 4 -------------------------------------------------------------------------------------------------
@@ -191,10 +245,10 @@ function mockGitHub({ repos, files, fail }) {
   return async (url) => {
     if (fail && url.includes(fail.match)) return new Response('boom', { status: fail.status });
     const path = new URL(url).pathname;
-    if (path === '/orgs/zUrp-Embedded/repos') {
-      return Response.json(repos.map((name) => ({ name, html_url: `https://github.com/zUrp-Embedded/${name}`, license: null })));
+    if (path === `/orgs/${org}/repos`) {
+      return Response.json(repos.map((name) => ({ name, html_url: `https://github.com/${org}/${name}`, license: null })));
     }
-    const m = path.match(/^\/repos\/zUrp-Embedded\/([^/]+)\/(contents\/(.+)|releases)$/);
+    const m = path.match(new RegExp(`^/repos/${org}/([^/]+)/(contents/(.+)|releases)$`));
     if (m?.[2] === 'releases') return Response.json([]);
     const key = m && `${decodeURIComponent(m[1])}/${decodeURIComponent(m[3])}`;
     return key in files ? new Response(files[key]) : new Response('{"message":"Not Found"}', { status: 404 });
@@ -204,11 +258,11 @@ function mockGitHub({ repos, files, fail }) {
 test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a poster or LICENSE-HARDWARE', async () => {
   const repos = ['Alpha', 'Bravo', 'Charlie'];
   const files = { 'Bravo/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/poster.png': PNG };
-  const read = (fail) => readRepoProducts(githubBackend({ fetchImpl: mockGitHub({ repos, files, fail }) }), { sectionIds });
+  const read = (fail) => readRepoProducts(githubBackend({ org, fetchImpl: mockGitHub({ repos, files, fail }) }), { config: CONFIG });
   // Alpha: no sheet (404); Bravo: no poster (404), skipped; Charlie: no LICENSE-HARDWARE (404).
-  const { products, skipped } = await read();
-  assert.deepEqual(products.map((p) => [p.slug, p.hardwareLicense]), [['charlie', null]]);
-  assert.deepEqual(skipped.map((s) => s.repo), ['Bravo']);
+  const { products, problems } = await read();
+  assert.deepEqual(asPages(products).map((p) => [p.slug, p.hardwareLicense]), [['charlie', null]]);
+  assert.deepEqual(kindByRepo(problems, 'product-skipped').map((s) => s.repo), ['Bravo']);
   for (const fail of [
     { match: '/orgs/', status: 502 },
     { match: 'Charlie/contents/9_Assets/zurp.yml', status: 500 },
@@ -221,7 +275,7 @@ test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a 
   const offline = async () => {
     throw new TypeError('fetch failed');
   };
-  await assert.rejects(readRepoProducts(githubBackend({ fetchImpl: offline }), { sectionIds }), /fetch failed/);
+  await assert.rejects(readRepoProducts(githubBackend({ org, fetchImpl: offline }), { config: CONFIG }), /fetch failed/);
 });
 
 // The product header of Kraken, exactly as campaign #81 fixed it (ticket #83); the others differ by the slug only.
@@ -253,7 +307,7 @@ test('7. the README kit is generated from the built catalog: one header per prod
   const root = tempRoot();
   const { snapshotFile, products } = await built(root);
   const out = join(root, 'kit');
-  execFileSync(process.execPath, [join(ROOT, 'scripts', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
   const headers = readdirSync(join(out, 'readme-kit', 'repos')).sort();
   assert.deepEqual(headers, products.map((p) => `${p.slug}.md`).sort(), 'one header per product of the built catalog');
   const files = ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md', ...headers.map((h) => `readme-kit/repos/${h}`)];
@@ -264,13 +318,18 @@ test('7. the README kit is generated from the built catalog: one header per prod
     assert.doesNotMatch(text, /="\s*"|\]\(\s*\)|!\[\s*\]|<a href="[^"]+">\s*<\/a>|<!--\s*—/, `${f}: a marker filled with nothing`);
   }
   assert.ok(products.some((p) => p.slug === 'kraken'), 'Kraken is in the built catalog (its header is checked as written)');
+  // Kraken's block, byte for byte the one its README carries (campaign #81): its sheet names kraken.webp.
+  assert.equal(readFileSync(join(out, 'readme-kit', 'repos', 'kraken.md'), 'utf8').trim(), KRAKEN_HEADER);
   for (const p of products) {
     const header = readFileSync(join(out, 'readme-kit', 'repos', `${p.slug}.md`), 'utf8');
-    // Ticket #83: the poster by its relative path in the product repository; the badges stay absolute.
-    assert.ok(header.includes(`<img src="9_Assets/${p.slug}.webp"`) && header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
+    // Ticket #83: the poster by its relative path in the product repository — the file its sheet
+    // names (`poster:`, the engine's posterPath: 9_Assets/<slug>.webp before, whatever the sheet
+    // named); the badges stay absolute.
+    assert.ok(header.includes(`<img src="${p.posterPath}"`) && header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
     assert.ok(!header.includes('/brand/posters/'), `${p.slug}: no poster URL in the product header`);
-    // Byte for byte, the block of the human's decision (campaign #81): the product READMEs carry it verbatim.
-    assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug), p.slug);
+    // Byte for byte, the block of the human's decision (campaign #81): the product READMEs carry it
+    // verbatim — but for the poster's path where the sheet names another file than <slug>.webp.
+    assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(`9_Assets/${p.slug}.webp`, p.posterPath), p.slug);
   }
   // Ticket #115: one footer block for every product, byte for byte, out of repos/ (it names no product).
   assert.equal(readFileSync(join(out, 'readme-kit', 'footer.md'), 'utf8').trim(), FOOTER);
@@ -409,11 +468,11 @@ test('10. the organisation README comes out as it was before the engine, but for
   const root = tempRoot();
   const { snapshotFile, products } = await built(root);
   const out = join(root, 'kit');
-  execFileSync(process.execPath, [join(ROOT, 'scripts', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
   const generated = readFileSync(join(out, 'profile', 'README.md'), 'utf8');
   // The one line of its own: the generation comment, first.
   const [comment, ...rest] = generated.split('\n');
-  assert.match(comment, /^<!-- zUrp-Embedded\/\.github → profile\/README\.md — generated by scripts\/readme-kit\.mjs .* -->$/);
+  assert.match(comment, /^<!-- zUrp-Embedded\/\.github → profile\/README\.md — generated by zurp-o-matic\/readme-kit\.mjs .* -->$/);
   const body = rest.join('\n');
   // Header, image, badges, « Hi here »: identical up to the projects.
   const projects = '## 🚀 Projects\n\n';
@@ -435,8 +494,9 @@ test('10. the organisation README comes out as it was before the engine, but for
   assert.doesNotMatch(list, /LCARS/, 'LCARS-fleet has no 9_Assets/: it leaves the README');
 });
 
-// The optional data of a sheet (src/lib/catalog/sheet-data.mjs): its measurements, its file status,
-// its install command. A wrong one never skips the product: it is left out, and reported.
+// The optional data of a sheet: its measurements, its file status, its install command — opaque for
+// the engine (zurp-o-matic.yml), judged by the site's interpretation (src/lib/sheet-data.mjs through
+// src/lib/interpretation.mjs). A wrong one never skips the product: it is left out, and reported.
 const DATA = `measurements:
   conditions:
     machine: Bench box
@@ -459,8 +519,12 @@ fileStatus:
 installCommand: pio pkg install gizmo
 `;
 const NEW_KEYS = ['measurements', 'fileStatus', 'installCommand'];
-/** The keys every product had before the sheet data (src/lib/catalog/read.mjs); `basedOn` only when its sheet has one. */
-const KEYS_BEFORE = ['slug', 'origin', 'name', 'tagline', 'slogan', 'category', 'section', 'repo', 'status', 'description', 'posterAlt', 'accent', 'release', 'license', 'hardwareLicense', 'install', 'manual', 'posterFile'];
+/**
+ * The keys of a product without the sheet data, as the pages read it: the engine's product (its base
+ * and the organisation's fields, zurp-o-matic/catalog/schema.mjs) and what the site's interpretation
+ * adds (`hardwareLicense`, `install`); `basedOn` only when its sheet has one.
+ */
+const KEYS_BEFORE = ['slug', 'origin', 'name', 'section', 'status', 'tagline', 'slogan', 'category', 'description', 'posterAlt', 'accent', 'repo', 'release', 'license', 'artifacts', 'repoFiles', 'manual', 'posterPath', 'posterFile', 'hardwareLicense', 'install'];
 /** A sheet carrying `results` (YAML items) under valid conditions. */
 const withResults = (results) => `${VALID_SHEET}measurements:
   conditions: { machine: m, runs: 1, statistic: median, date: 2026-11-20, commit: 'abcdef1' }
@@ -490,7 +554,7 @@ test('11. a sheet without measurements, file status or install command stays val
 });
 
 // 12 ------------------------------------------------------------------------------------------------
-test('12. a sheet carrying the three, valid, gets them in the built catalog and through the schema of the content collection — Gremlin, the library of the simulator, exercises every case', async () => {
+test('12. a sheet carrying the three, valid, gets them in the built catalog and through the schema the pages read them with — Gremlin, the library of the simulator, exercises every case', async () => {
   const { products, sheetDataProblems } = await built(tempRoot());
   const g = products.find((p) => p.slug === 'gremlin');
   assert.ok(g, 'Gremlin is published');
@@ -523,8 +587,17 @@ test('12. a sheet carrying the three, valid, gets them in the built catalog and 
   const data = Object.fromEntries(NEW_KEYS.map((k) => [k, g[k]]));
   assert.deepEqual(z.object(sheetDataSchema(z)).parse(data), data, 'every key of the three data passes the schema');
   for (const p of products) assert.doesNotThrow(() => z.object(sheetDataSchema(z)).parse(Object.fromEntries(NEW_KEYS.map((k) => [k, p[k]]))), p.slug);
-  const config = readFileSync(join(ROOT, 'src', 'content.config.ts'), 'utf8');
-  assert.match(config, /\n {6}\.\.\.sheetDataSchema\(z\),\n/, 'the collection declares the three data with this schema');
+  // The collection of the engine carries them as written (opaque): the pages read them once the site
+  // has judged them, through this schema (src/lib/interpretation.mjs, withInterpretation — what
+  // src/data/catalog.ts and scripts/check-dist.mjs call).
+  assert.deepEqual(['measurements', 'fileStatus', 'installCommand'].map((k) => CONFIG.sheetFields[k]?.type), ['opaque', 'opaque', 'opaque'], 'the engine passes the three on as written');
+  assert.deepEqual(pageSheetData(g, 'gremlin'), data, 'what the pages read: the three data, through the schema');
+  const off = { ...data, measurements: { ...data.measurements, illustrative: undefined } };
+  assert.throws(() => pageSheetData(off, 'gremlin'), /gremlin: .*measurements\.illustrative/, 'a datum off the schema fails, naming the product and the key');
+  const interpretation = readFileSync(join(ROOT, 'src', 'lib', 'interpretation.mjs'), 'utf8');
+  const withInterpretationCode = interpretation.slice(interpretation.indexOf('export function withInterpretation('), interpretation.indexOf('export function pageSheetData('));
+  assert.match(withInterpretationCode, /\.\.\.pageSheetData\(fields, product\.slug\)/, 'withInterpretation gives the pages the three data through the schema');
+  for (const file of ['src/data/catalog.ts', 'scripts/check-dist.mjs']) assert.match(readFileSync(join(ROOT, file), 'utf8'), /withInterpretation\(product|withInterpretation\(p,/, `${file} reads the catalog through withInterpretation`);
 });
 
 // 13 ------------------------------------------------------------------------------------------------
@@ -534,12 +607,16 @@ test('13. no protocol, no line: a measurement without one is left out, the catal
   const g = catalog.products.find((p) => p.slug === 'gremlin');
   assert.equal(g.measurements.results.length, 4);
   assert.ok(!g.measurements.results.some((r) => r.quantity.startsWith('Encode time')), 'absent from the built catalog');
-  const report = catalogReport(catalog);
-  const left = report.warnings.filter((w) => w.startsWith('sheet data left out (product published) — '));
-  assert.deepEqual(left, ['sheet data left out (product published) — repository gremlin (9_Assets/zurp.yml): field `measurements`, result 5 ("Encode time, 1 KB document"): `protocol`: missing — no protocol, no line — not published']);
-  assert.match(report.lines[0], / 2 with measurements, 1 sheet data item\(s\) left out, /, 'Gremlin and Mirage');
-  assert.match(report.lines.find((l) => l.startsWith('  gremlin ')), /  4 measurement\(s\), file status 4 entries, install command  no manual  nothing to install$/);
-  assert.match(report.markdown, /### Sheet data left out \(the product is published\)\n\n- repository gremlin \(9_Assets\/zurp\.yml\): field `measurements`, result 5 \("Encode time, 1 KB document"\): `protocol`: missing/);
+  // The report of the engine (E12: it no longer sums up the data of each product): what the site's
+  // interpretation left out is a part left out by the organisation, its message the site's, the
+  // repository named — and Gremlin is published, with that part left out.
+  const report = catalogReport(catalog.built);
+  const left = report.warnings.filter((w) => w.startsWith('left out by the organisation (product published) — ') && w.includes(`(${SHEET})`));
+  assert.deepEqual(left, ['left out by the organisation (product published) — repository gremlin (9_Assets/zurp.yml): field `measurements`, result 5 ("Encode time, 1 KB document"): `protocol`: missing — no protocol, no line — not published']);
+  assert.deepEqual(catalog.problems.filter((p) => p.file === SHEET).map((p) => [p.kind, p.repo, p.field]), [['org-left-out', 'gremlin', 'measurements']], 'one part of a sheet left out, of Gremlin, its field named');
+  assert.match(report.lines[0], / 10 product\(s\) published, 0 skipped, .* 1 part\(s\) left out /, 'every product published, one part left out');
+  assert.match(report.lines.find((l) => l.startsWith('  gremlin ')), /a part LEFT OUT \(problems below\)$/);
+  assert.match(report.markdown, /### Parts left out by the organisation \(the product is published\)\n\n- repository gremlin \(9_Assets\/zurp\.yml\): field `measurements`, result 5 \("Encode time, 1 KB document"\): `protocol`: missing/);
 
   const sim = makeSim({ alpha: gizmo(withResults(`    - { quantity: With, value: 1, unit: s, protocol: P.md }
     - { quantity: Without, value: 2, unit: s }
@@ -710,7 +787,7 @@ ${line}  conditions: { machine: m, runs: 1, statistic: median, date: 2026-11-20,
     writeFileSync(file, readFileSync(file, 'utf8').replace('  illustrative: true', '  illustrative: "true"'));
   }));
   assert.equal(bad.products.find((p) => p.slug === 'mirage').measurements, null);
-  assert.ok(catalogReport(bad).warnings.includes('sheet data left out (product published) — repository mirage (9_Assets/zurp.yml): field `measurements`: `illustrative`: "true" is not true or false — no measurement published'));
+  assert.ok(catalogReport(bad.built).warnings.includes('left out by the organisation (product published) — repository mirage (9_Assets/zurp.yml): field `measurements`: `illustrative`: "true" is not true or false — no measurement published'));
 });
 
 // 17 ------------------------------------------------------------------------------------------------
@@ -737,8 +814,10 @@ test('17. MET-03: a zero or negative value, a reference at zero, a value that is
     ['ZeroValue', /a comparison needs two values > 0 \(the factor is a ratio\), not 0 and 2/],
     ['ZeroRef', /a comparison needs two values > 0 \(the factor is a ratio\), not 2 and 0/],
     ['Negative', /a comparison needs two values > 0 \(the factor is a ratio\), not 2 and -4/],
-    ['InfValue', /`value`: Infinity is not a number/],
-    ['NanRef', /`reference\.value`: NaN is not a number/],
+    // An unquoted `.inf` or `.nan` is the text written (the engine reads a sheet without YAML's
+    // numbers that are not finite): named as written, left out like any text where a number is due.
+    ['InfValue', /`value`: "\.inf" is not a number/],
+    ['NanRef', /`reference\.value`: "\.nan" is not a number/],
     ['TextRef', /`reference\.value`: "4" is not a number/],
   ]) {
     assert.equal(about(label).length, 1, `${label}: one problem reported\n${problems.join('\n')}`);
@@ -746,4 +825,15 @@ test('17. MET-03: a zero or negative value, a reference at zero, a value that is
     assert.match(about(label)[0], / — not published$/, label);
   }
   assert.equal(problems.length, 6, problems.join('\n'));
+});
+
+// 18 ------------------------------------------------------------------------------------------------
+test('18. Mustache is pinned to the exact version of the lockfile: the guard of the README kit leans on its internals (zurp-o-matic/readme-kit.mjs: Context.lookup, Writer.renderPartial)', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'));
+  const locked = lock.packages['node_modules/mustache'].version;
+  assert.match(locked, /^\d+\.\d+\.\d+$/);
+  assert.equal(pkg.dependencies.mustache, locked, 'package.json: an exact version, the lockfile’s — no range');
+  assert.equal(lock.packages[''].dependencies.mustache, locked, 'package-lock.json: the root’s declaration, the same');
+  assert.equal(JSON.parse(readFileSync(join(ROOT, 'node_modules', 'mustache', 'package.json'), 'utf8')).version, locked, 'the version installed by npm ci');
 });

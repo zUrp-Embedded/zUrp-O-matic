@@ -3,7 +3,7 @@
 **Date** : 2026-10-06
 **Dernière révision** : 2026-11-30
 **Statut** : actif — tout texte destiné au lecteur vit ici ; le code (`src/`, `scripts/`) ne fait que le placer
-**Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `src/lib/placeholder-posters.mjs`, `scripts/readme-kit.mjs`, `CLAUDE.md`
+**Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `src/lib/placeholder-posters.mjs`, `zurp-o-matic/readme-kit.mjs`, `CLAUDE.md`
 
 Une structure fixe d'un côté (`src/`, `scripts/`), les ressources de l'autre : ce dossier. Pour
 changer un mot du site ou du README de l'organisation, on édite un fichier d'ici, jamais du code. Le
@@ -79,7 +79,7 @@ ne se voie à leur raccord — `scripts/check-dist.mjs` le mesure à chaque buil
 
 Aucun produit n'est décrit dans ce dossier. Chaque produit a son dépôt dans l'organisation, qui porte
 sa fiche `9_Assets/zurp.yml` et son affiche : le site les lit au build, avec ses releases et ses
-licences (`src/lib/catalog/`), et publie ce qu'il y découvre — aucune liste de produits n'est tenue à
+licences (le moteur, `zurp-o-matic/catalog/`), et publie ce qu'il y découvre — aucune liste de produits n'est tenue à
 la main. Le lien « Full file » de la page d'un produit est son dépôt. Pour changer le texte d'un produit, on change
 sa fiche, dans son dépôt.
 

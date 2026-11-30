@@ -1,6 +1,6 @@
 # Fiche de démonstration du simulateur : Gremlin, une lib, la seule fiche du simulateur qui porte les
 # trois données facultatives de la fiche — ses mesures, l'état de son dossier, sa commande
-# d'installation (src/lib/catalog/sheet-data.mjs ; norme : § 5 de content/readme-kit/guide.md).
+# d'installation (jugées par le site, src/lib/sheet-data.mjs ; norme : § 5 de content/readme-kit/guide.md).
 # Ce n'est pas un vrai produit, et ses chiffres ne sont pas des mesures.
 #
 # Elle exerce : une mesure où le produit gagne (plus bas est mieux, puis plus haut est mieux), une où
