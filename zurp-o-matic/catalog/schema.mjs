@@ -25,8 +25,26 @@ const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const missingOr = (what) => (iss) => (iss.input === undefined ? 'missing' : typeof what === 'function' ? what(iss.input) : what);
 
 /**
+ * The first place in `value` of a number JSON cannot carry (Infinity, NaN), its path in the value
+ * (`a.b[2]`, empty at its top) and the number; null when there is none.
+ * @param {unknown} value
+ * @returns {{ path: string, value: number } | null}
+ */
+function unrepresentable(value, path = '') {
+  if (typeof value === 'number') return Number.isFinite(value) ? null : { path, value };
+  if (value === null || typeof value !== 'object') return null;
+  for (const [k, v] of Object.entries(value)) {
+    const at = unrepresentable(v, Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k);
+    if (at) return at;
+  }
+  return null;
+}
+
+/**
  * The zod schema of a field of the organisation, of its declaration (../config.mjs: type text,
- * number or list; `optional`; a text's `pattern` and `means`, a list's `items`).
+ * number, list or opaque; `optional`; a text's `pattern` and `means`, a list's `items`). An opaque
+ * value is any value of the sheet, passed on as written: the engine checks nothing of it (but a
+ * number JSON cannot carry), the organisation's interpretation does (fields.mjs).
  * @param {{ type: string, optional?: boolean, pattern?: string, means?: string, items?: any }} spec
  * @returns {import('astro/zod').ZodType}
  */
@@ -43,6 +61,18 @@ export function fieldSchema(spec) {
     schema = z.number({ error: missingOr((v) => `${JSON.stringify(v)} is not a number`) });
   } else if (spec.type === 'list') {
     schema = z.array(fieldSchema(spec.items), { error: missingOr('must be a list') }).min(1, { error: 'must hold at least one item' });
+  } else if (spec.type === 'opaque') {
+    // Any value, nothing of it checked: its interpretation, the organisation's, does. `null` is
+    // absent (readSheet leaves an optional one out of the product). A number JSON cannot carry
+    // would not be the same in the snapshot: the one thing refused, by its place in the value.
+    schema = z.unknown().superRefine((v, ctx) => {
+      if (v === undefined || v === null) {
+        if (!spec.optional) ctx.addIssue({ code: 'custom', message: v === null ? 'is empty (null)' : 'missing' });
+        return;
+      }
+      const at = unrepresentable(v);
+      if (at !== null) ctx.addIssue({ code: 'custom', message: `${at.path ? `\`${at.path}\` ` : ''}is ${at.value}, a number the catalog snapshot (JSON) cannot carry` });
+    });
   } else {
     throw new Error(`zurp-o-matic: no field type ${JSON.stringify(spec.type)}`);
   }
@@ -99,7 +129,7 @@ export function issueProblems(issues) {
  * Validates a parsed sheet against the schema of the organisation (sheetShape): a field that is not
  * in it is a problem — deduced by the engine (DEDUCED), or unknown (a typo) —, and so is every field
  * that does not satisfy its schema. Returns the problems (empty when valid) and, when valid, the
- * fields as a product carries them (texts trimmed).
+ * fields as a product carries them (texts trimmed; an optional opaque field written `null` left out).
  * @param {unknown} sheet
  * @param {Parameters<typeof sheetShape>[0]} config the engine's configuration (../config.mjs)
  * @returns {{ problems: string[], fields: Record<string, unknown> | null }}
@@ -114,7 +144,10 @@ export function readSheet(sheet, config) {
   }
   const parsed = z.object(shape).safeParse(sheet);
   if (!parsed.success) problems.push(...issueProblems(parsed.error.issues));
-  return { problems, fields: problems.length ? null : parsed.data };
+  if (problems.length) return { problems, fields: null };
+  // An optional opaque field written empty (`null`) is absent: left out, as when not written.
+  const fields = Object.fromEntries(Object.entries(parsed.data).filter(([k, v]) => !(v == null && config.sheetFields[k]?.type === 'opaque')));
+  return { problems, fields };
 }
 
 /**

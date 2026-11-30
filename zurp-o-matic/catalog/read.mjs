@@ -111,6 +111,15 @@ import { fieldOf, problem } from './problems.mjs';
 import { POSTER_EXT, readSheet } from './schema.mjs';
 import { SLUG } from '../config.mjs';
 
+/**
+ * The YAML of a sheet: the core schema of YAML (mappings, lists, texts, numbers, booleans, null) and
+ * its merge keys (`<<`), without its other types. A sheet is read as written: an unquoted date or
+ * timestamp is its text, never a Date — a Date would be another value in the catalog snapshot
+ * (JSON), and an opaque field (fields.mjs) is passed on to the organisation's interpretation as
+ * the snapshot keeps it. No binary, set or ordered map either: their values are not JSON's.
+ */
+const SHEET_SCHEMA = yaml.CORE_SCHEMA.extend({ implicit: [yaml.types.merge] });
+
 /** What sharp reports for the formats of POSTER_EXT (AVIF is a HEIF container). */
 const POSTER_FORMATS = new Set(['png', 'jpeg', 'webp', 'heif']);
 
@@ -209,7 +218,7 @@ export async function readRepoProducts(backend, { config }) {
     };
     let sheet;
     try {
-      sheet = yaml.load(raw.toString('utf8'), { filename: `${repoName}/${sheetPath}` });
+      sheet = yaml.load(raw.toString('utf8'), { filename: `${repoName}/${sheetPath}`, schema: SHEET_SCHEMA });
     } catch (e) {
       skip([`not valid YAML — ${e.message.split('\n')[0]}`]);
       continue;

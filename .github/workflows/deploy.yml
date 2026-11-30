@@ -19,7 +19,16 @@
 # by each product repository when a release is published, unpublished or deleted, or when its
 # 9_Assets/ changes on main (that workflow lives in the product repositories, with an org secret) —
 # and once more by a product's release workflow once its release carries its files (the build of
-# `release: published` may run before they are attached); a manual run (Actions → Run workflow).
+# `release: published` may run before they are attached); a manual run (Actions → Run workflow);
+# and a rebuild once a day (`schedule`, at an off-peak hour UTC). The daily rebuild catches up a
+# missed signal: a member's signal depends on the org secret ZURP_SITE_DISPATCH and on its workflow
+# zurp-site.yml, and an expired token or a member without that workflow would otherwise leave the
+# site on a stale catalog, with no warning — and with a report and a comparison to the published
+# snapshot that are no longer true. Once a day and no more: every build spends requests of the
+# GITHUB_TOKEN, and a higher frequency adds nothing the signal does not give. It queues behind a
+# running deployment (`concurrency: pages`); without a change it commits nothing to `.github` (the
+# report carries no date, and `org-readme` commits only a difference). GitHub disables the scheduled
+# workflows of a public repository after 60 days without activity: re-enable it in Actions then.
 #
 # WHAT A PRODUCT INSTALLS (ticket #101): the latest release carrying an installable file
 # (zurp-o-matic.yml `artifacts`, read by zurp-o-matic/catalog/artifacts.mjs, interpreted by
@@ -48,6 +57,8 @@ on:
   repository_dispatch:
     types: [zurp-catalog]
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read

@@ -73,7 +73,8 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
 - `node scripts/check-dist.mjs` — après un build : contrôle le rendu dans `dist/` (poids des images,
   bloc Install, onglets du manuel, lien GitHub, styles).
 - `npm run readme-kit` — après un build : écrit le kit README dans `.zurp-catalog/readme-kit/`
-  depuis le catalogue construit et les gabarits de `content/readme-kit/`.
+  depuis le catalogue construit et les gabarits de `content/readme-kit/` ; échoue sans rien écrire
+  si un gabarit nomme une valeur absente de sa vue (le fichier et chaque nom nommés).
 - `node zurp-o-matic/kit-urls.mjs` — après le kit : chaque URL du site que cite le kit est un
   fichier de `dist/`, sinon échec (l'URL et le fichier du kit nommés).
 - `node zurp-o-matic/publish-gate.mjs` — après un build, avant toute publication (`deploy.yml`) :

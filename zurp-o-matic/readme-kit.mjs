@@ -175,8 +175,85 @@ const badge = () => (text, render) => {
 /** `{{#urlencode}}…{{/urlencode}}`: the content, rendered, then URL-encoded (encodeURIComponent). */
 const urlencode = () => (text, render) => encodeURIComponent(render(text));
 
-const render = (name, view, partials = {}) =>
-  Mustache.render(template(name), { ...view, badge, urlencode }, partials, { escape: escapeHtml });
+// --- Rendering: every name a template looks up is in its view ----------------------------------------
+//
+// Mustache shows a name its view does not have as nothing: a template naming a value the engine no
+// longer gives (`{{plateUrl}}`) would publish `<img src="">` without a word, and kit-urls.mjs, which
+// checks the URLs written, never sees an empty one. So the kit is rendered by Mustache itself, through
+// a context that notes each name its lookup does not find — in the view, nor higher in the context,
+// Mustache's own rule (Context.lookup) — and each partial it is not given; nothing is written while
+// one is noted, and the failure names every one, by template file. A name present but empty (null,
+// '', false, an empty list: an optional field a product does not have) is found, and so are the
+// helpers of the view (`badge`, `urlencode`). Only what Mustache looks up is checked: the inside of
+// a section that renders nothing is never looked up. The templates stay logic-less: nothing to learn.
+
+/** A template's file, relative to the site's root, for the messages. */
+const templateFile = (name) => relative(config.root, join(config.files.readmeKitTemplates, `${name}.md`)).split('\\').join('/');
+
+/** The names the templates looked up and their view does not have: template file → names, in order. */
+const absent = new Map();
+
+/** `obj` holds `key`, its prototype included (Mustache's hasProperty). */
+const holds = (obj, key) => obj != null && typeof obj === 'object' && key in obj;
+
+/** Whether Mustache's lookup finds `name` from `context` up: Context.lookup's own rule, a dotted name included. */
+function found(context, name) {
+  if (name === '.') return true;
+  for (let c = context; c; c = c.parent) {
+    if (name.indexOf('.') > 0) {
+      const names = name.split('.');
+      let value = c.view;
+      let hit = false;
+      for (let i = 0; value != null && i < names.length; i++) {
+        if (i === names.length - 1) hit = holds(value, names[i]) || (typeof value !== 'object' && Object.hasOwn(Object(value), names[i]));
+        value = value[names[i]];
+      }
+      if (hit) return true;
+    } else if (holds(c.view, name)) return true;
+  }
+  return false;
+}
+
+/** A Mustache context that notes each name its lookup does not find. */
+class NotingContext extends Mustache.Context {
+  constructor(view, parent, note) {
+    super(view, parent);
+    this.note = note;
+  }
+  push(view) {
+    return new NotingContext(view, this, this.note);
+  }
+  lookup(name) {
+    if (!found(this, name)) this.note(name);
+    return super.lookup(name);
+  }
+}
+
+/**
+ * The template `name` rendered with `view` (and the helpers); `partials`: each partial's name → the
+ * template it is. A name it looks up that is not in the view is noted against the file that names it,
+ * the partial's own when it is in a partial; a partial it is not given, as `{{> name}}`.
+ */
+function render(name, view, partials = {}) {
+  const files = [templateFile(name)];
+  const note = (missing) => {
+    const file = files.at(-1);
+    if (!absent.has(file)) absent.set(file, new Set());
+    absent.get(file).add(missing);
+  };
+  const texts = Object.fromEntries(Object.entries(partials).map(([p, t]) => [p, template(t)]));
+  const writer = new Mustache.Writer();
+  writer.renderPartial = function renderPartial(token, ...rest) {
+    if (!Object.hasOwn(partials, token[1])) return void note(`{{> ${token[1]}}}`);
+    files.push(templateFile(partials[token[1]]));
+    try {
+      return Mustache.Writer.prototype.renderPartial.call(this, token, ...rest);
+    } finally {
+      files.pop();
+    }
+  };
+  return writer.render(template(name), new NotingContext({ ...view, badge, urlencode }, undefined, note), texts, { escape: escapeHtml });
+}
 
 const common = { generated: kit.generated, siteUrl: SITE, orgUrl: ORG_URL };
 
@@ -226,7 +303,7 @@ function orgReadme() {
       future: future.length ? { title: sections.find((s) => s.id === FUTURE).title, products: future.map(projectView) } : null,
       releasedSections: bySection(released),
     },
-    { projects: template('projects-table') },
+    { projects: 'projects-table' },
   );
 }
 
@@ -309,6 +386,15 @@ const files = new Map([
   ['readme-kit/footer.md', repoFooter()],
   ...products.map((p) => [`readme-kit/repos/${p.slug}.md`, repoHeader(p)]),
 ]);
+
+if (absent.size > 0) {
+  const lines = [...absent].map(([file, names]) => `  - ${file}: ${[...names].join(', ')}`);
+  console.error(
+    `readme-kit: the templates name ${[...absent.values()].reduce((n, s) => n + s.size, 0)} value(s) their view does not have — Mustache would show them empty; nothing is written.\n${lines.join('\n')}\n` +
+      "A template names only values its view holds; one that shows nothing is held empty (null, '', false, an empty list), never left out.",
+  );
+  process.exit(1);
+}
 
 rmSync(outDir, { recursive: true, force: true });
 for (const [path, content] of files) {

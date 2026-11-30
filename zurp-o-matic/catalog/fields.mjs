@@ -54,4 +54,12 @@ export const FIELD_TYPES = {
   number: [],
   // A non-empty list, each item of the type `items` declares (text, number or list; no `optional`).
   list: ['items'],
+  // Any value, passed on as the sheet writes it: a mapping, a list, a text, a number, a boolean, at
+  // any depth. The engine checks nothing of it, not even its first level: what it must be is the
+  // organisation's to check, in its interpretation (`files.interpretation` of zurp-o-matic.yml).
+  // `null` is absent. Sheets are read without YAML's conversion of dates (read.mjs): an unquoted
+  // date is its text, the same in the catalog and in its snapshot. The one thing refused is what
+  // the snapshot, JSON, cannot carry: a number that is not finite (.inf, .nan). Never the `items`
+  // of a list: the list itself is declared opaque.
+  opaque: [],
 };

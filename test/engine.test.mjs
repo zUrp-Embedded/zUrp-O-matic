@@ -596,8 +596,8 @@ test('4. a malformed configuration is refused, every problem named by its key; a
     [(c) => delete c.sheetFields, /`sheetFields`: missing/],
     [(c) => (c.sheetFields = ['pages']), /`sheetFields`: must be a mapping of field names to their declaration/],
     [(c) => (c.sheetFields.Pages = { type: 'number' }), /`sheetFields\.Pages`: not a field name/],
-    [(c) => (c.sheetFields.pages = 'number'), /`sheetFields\.pages`: must be a mapping \(type: text \| number \| list\)/],
-    [(c) => (c.sheetFields.pages = { type: 'date' }), /`sheetFields\.pages\.type`: "date" is not one of text, number, list/],
+    [(c) => (c.sheetFields.pages = 'number'), /`sheetFields\.pages`: must be a mapping \(type: text \| number \| list \| opaque\)/],
+    [(c) => (c.sheetFields.pages = { type: 'date' }), /`sheetFields\.pages\.type`: "date" is not one of text, number, list, opaque/],
     [(c) => (c.sheetFields.pages.min = 1), /`sheetFields\.pages\.min`: unknown key for a number/],
     [(c) => (c.sheetFields.pages.optional = 'yes'), /`sheetFields\.pages\.optional`: must be true or false/],
     [(c) => delete c.sheetFields.tags.items, /`sheetFields\.tags\.items`: missing/],
@@ -848,6 +848,119 @@ test('7. an organisation’s field that redeclares one of the engine’s — of 
   const { snapshot } = await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
   const widget = snapshot.products.find((p) => p.slug === 'widget');
   assert.deepEqual([widget.hardwareLicense, widget.install], ['CERN-OHL-S-2.0', 'pip install widget'], 'the sheet\'s, read as the organisation declares them');
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 7b ------------------------------------------------------------------------------------------------
+/**
+ * The other organisation with two opaque fields — `spec`, required, and `extra`, optional — and,
+ * in its simulator, one repository per sheet of `sheets` (its YAML as written), nothing else.
+ */
+function opaqueRoot(sheets) {
+  const raw = structuredClone(OTHER);
+  raw.sheetFields.spec = { type: 'opaque' };
+  raw.sheetFields.extra = { type: 'opaque', optional: true };
+  const root = otherRoot();
+  writeFileSync(join(root, CONFIG_FILE), yaml.dump(raw));
+  rmSync(join(root, 'sim', 'repos'), { recursive: true, force: true });
+  for (const [name, sheet] of Object.entries(sheets)) {
+    mkdirSync(join(root, 'sim', 'repos', name, 'Assets'), { recursive: true });
+    writeFileSync(join(root, 'sim', 'repos', name, 'Assets', 'card.yml'), sheet);
+    writeFileSync(join(root, 'sim', 'repos', name, 'Assets', 'pic.png'), PNG);
+  }
+  return root;
+}
+/** The sheet of the other organisation, as written, with `more` (YAML lines) after its fields. */
+const opaqueSheet = (name, more) => `name: ${name}\nsection: tools\nstatus: draft\nposter: pic.png\npages: 12\ncaseNumber: ZE-0042\n${more}\n`;
+
+test('7b. an opaque field (`type: opaque`) is declared like the others; its value reaches the product as the sheet writes it — a mapping, a list of mappings, a text, a number, a boolean —, nothing of it checked; absent or null, it is left out when optional and skips the product, naming it, when required', async () => {
+  // The declaration: required or optional, no other key; never the items of a list.
+  const raw = structuredClone(OTHER);
+  raw.sheetFields.measurements = { type: 'opaque' };
+  raw.sheetFields.fileStatus = { type: 'opaque', optional: true };
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(parseConfig(raw, { root: '/r' }).sheetFields).slice(-2)),
+    { measurements: { type: 'opaque', optional: false }, fileStatus: { type: 'opaque', optional: true } },
+  );
+  for (const [edit, error] of [
+    [(c) => (c.sheetFields.fileStatus.shape = 'list'), /`sheetFields\.fileStatus\.shape`: unknown key for an opaque \(expected one of: type, optional\)/],
+    [(c) => (c.sheetFields.measurements.items = { type: 'text' }), /`sheetFields\.measurements\.items`: unknown key for an opaque/],
+    [(c) => (c.sheetFields.measurements = { type: 'list', items: { type: 'opaque' } }), /`sheetFields\.measurements\.items\.type`: an opaque value is passed on whole, never as the items of a list/],
+  ]) {
+    const c = structuredClone(raw);
+    edit(c);
+    assert.throws(() => parseConfig(c, { root: '/r' }), error, edit.toString());
+  }
+
+  // The values, as written: whatever their shape, the engine passes them on.
+  const root = opaqueRoot({
+    Nested: opaqueSheet('Nested', 'spec:\n  conditions: { voltage: 3.3, bench: [1, { ok: true, note: null }] }\n  results: []\nextra:\n  - { state: done, text: Flashed }\n  - { state: todo, text: "  Calibrate  " }'),
+    Text: opaqueSheet('Text', 'spec: "  pip install widget  "'),
+    Number: opaqueSheet('Number', 'spec: 42\nextra: 0'),
+    Boolean: opaqueSheet('Boolean', 'spec: false'),
+    // What a site would call wrong (a text where it reads a list, a number where it reads a command): the engine does not.
+    Wrong: opaqueSheet('Wrong', 'spec: 42\nextra: done'),
+    Absent: opaqueSheet('Absent', 'spec: { a: 1 }'),
+    Unset: opaqueSheet('Unset', 'spec: { a: 1 }\nextra: null'),
+    Missing: opaqueSheet('Missing', 'extra: { a: 1 }'),
+    Empty: opaqueSheet('Empty', 'spec: ~'),
+    // The one thing refused: a number the snapshot (JSON) cannot carry.
+    Infinite: opaqueSheet('Infinite', 'spec: { a: [1, .inf] }'),
+  });
+  const config = readConfig(root);
+  const { products, problems } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
+  const by = Object.fromEntries(products.map((p) => [p.slug, p]));
+  assert.deepEqual(Object.keys(by).sort(), ['absent', 'boolean', 'nested', 'number', 'text', 'unset', 'wrong']);
+  assert.deepEqual(
+    [by.nested.spec, by.nested.extra],
+    [
+      { conditions: { voltage: 3.3, bench: [1, { ok: true, note: null }] }, results: [] },
+      [{ state: 'done', text: 'Flashed' }, { state: 'todo', text: '  Calibrate  ' }],
+    ],
+    'a mapping and a list of mappings, as written, null inside them kept',
+  );
+  assert.deepEqual([by.text.spec, by.number.spec, by.number.extra, by.boolean.spec], ['  pip install widget  ', 42, 0, false], 'a text untrimmed, a number, zero, false');
+  assert.deepEqual([by.wrong.spec, by.wrong.extra], [42, 'done']);
+  assert.ok(!('extra' in by.absent) && !('extra' in by.unset), 'an optional opaque field absent or null is left out of the product');
+  assert.deepEqual(
+    Object.fromEntries(kindByRepo(problems, 'product-skipped').map((s) => [s.repo, s.problems])),
+    {
+      Empty: ['repository Empty (Assets/card.yml): field `spec`: is empty (null)'],
+      Infinite: ['repository Infinite (Assets/card.yml): field `spec`: `a[1]` is Infinity, a number the catalog snapshot (JSON) cannot carry'],
+      Missing: ['repository Missing (Assets/card.yml): field `spec`: missing'],
+    },
+    'a required opaque field absent or null skips its product, naming the field',
+  );
+  assert.deepEqual(
+    problems.filter((p) => !['Empty', 'Infinite', 'Missing'].includes(p.repo)),
+    [],
+    'no problem of the engine for the values it passes on, the « wrong » ones included',
+  );
+  assert.deepEqual(problems.find((p) => p.repo === 'Missing').field, 'spec');
+
+  // The snapshot keeps them as read, and is read back against this organisation's schema.
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const built = await loadBuiltCatalog({ root });
+  for (const slug of Object.keys(by)) {
+    const { posterBytes, artifactFiles, manualFiles, ...read } = by[slug];
+    assert.deepEqual(built.products.find((p) => p.slug === slug), read, `${slug}: the same product read and in the snapshot`);
+  }
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('7c. a sheet is read as written, without YAML\'s timestamps: an unquoted date or timestamp in an opaque field is its text, the same in the catalog read and in the snapshot read back (remote.json, what the README kit and the checks read)', async () => {
+  const root = opaqueRoot({
+    Dated: opaqueSheet('Dated', 'spec:\n  conditions:\n    date: 2026-11-20\n    at: 2026-11-20T08:30:00Z\n    spaced: 2026-11-20 08:30:00.5 +02:00\n  values: [2026-11-29, 3.3]'),
+  });
+  const config = readConfig(root);
+  const { products } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
+  const expected = { conditions: { date: '2026-11-20', at: '2026-11-20T08:30:00Z', spaced: '2026-11-20 08:30:00.5 +02:00' }, values: ['2026-11-29', 3.3] };
+  assert.deepEqual(products.map((p) => p.spec), [expected], 'read: the texts as written, no Date');
+  const { snapshot } = await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const built = await loadBuiltCatalog({ root });
+  assert.deepEqual(built.products.map((p) => p.spec), [expected], 'the snapshot read back (remote.json): the same');
+  assert.deepEqual(built.products.map((p) => p.spec), snapshot.products.map((p) => p.spec), 'the snapshot of the build and the one read back: the same');
+  assert.equal(built.products[0].spec.conditions.date, '2026-11-20');
   rmSync(root, { recursive: true, force: true });
 });
 

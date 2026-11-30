@@ -34,7 +34,7 @@ fileStatus:
     text: Kit URLs checked against the built site; a publication gate
   - state: done
     text: One model of problem, a strict mode, a comparison with the last deployment
-  - state: in-progress
+  - state: done
     text: "Manual languages, the H1 rule and the report: moved out of the engine"
   - state: not-started
     text: "Propagation: a scheduled rebuild, a reference member workflow"

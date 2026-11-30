@@ -1,7 +1,7 @@
 # Kit README — où le trouver
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-11-29
+**Dernière révision** : 2026-11-30
 **Statut** : actif — page fixe, sans donnée du catalogue
 **Référencé par** : `zurp-o-matic/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
 
@@ -28,6 +28,14 @@ l'org »), et copié dans le dépôt [zUrp-Astronomics/.github](https://github.c
 `content/README.md` dit ce qui est où. Aucun code à toucher : les adresses du site que montrent les
 README s'écrivent dans ces gabarits, et le déploiement s'arrête si l'une d'elles n'est pas un fichier
 du site construit (`zurp-o-matic/kit-urls.mjs`).
+
+**Un gabarit ne nomme que des valeurs de sa vue** (celles que dit le front matter `Marqueurs:` de
+chaque gabarit). Mustache affiche vide un nom absent : un `{{posterUrl}}` que la vue ne porte pas
+donnerait `<img src="">` sans rien dire. Le kit refuse donc de s'écrire si un gabarit nomme une valeur
+absente de sa vue — variable (`{{x}}`, `{{{x}}}`, `{{&x}}`), section (`{{#x}}`, `{{^x}}`) ou partiel
+(`{{> x}}`) — et son message nomme chaque fichier de gabarit et chaque nom en cause. Pour « rien »,
+le nom reste présent et vide (`null`, `''`, `false`, une liste vide) : c'est ainsi qu'un champ facultatif
+absent d'une fiche arrive aux gabarits, et il ne fait pas échouer le kit.
 
 Rien à lancer sur ta machine. Pour régénérer sans rien changer : onglet **Actions** du dépôt du site
 → « Deploy to GitHub Pages » → **Run workflow** (le kit suit chaque déploiement, y compris ceux

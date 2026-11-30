@@ -65,7 +65,10 @@ export const SLUG = /^[a-z0-9][a-z0-9_-]*$/;
 
 /**
  * The declaration of a field of the organisation (`sheetFields.<name>`, or the `items` of a list),
- * checked: { type, optional, pattern?, means?, items? }. Its problems are pushed on `problems`.
+ * checked: { type, optional, pattern?, means?, items? }. Its types are FIELD_TYPES
+ * (catalog/fields.mjs): text, number, list, and opaque — any value of the sheet, passed on as
+ * written and checked by the organisation's interpretation, not here. Its problems are pushed on
+ * `problems`.
  * @param {unknown} spec
  * @param {string} at its key, for the messages
  * @param {string[]} problems
@@ -81,8 +84,12 @@ function fieldSpec(spec, at, problems, item = false) {
     problems.push(`\`${at}.type\`: ${JSON.stringify(spec.type ?? null)} is not one of ${types.join(', ')}`);
     return null;
   }
+  if (item && spec.type === 'opaque') {
+    problems.push(`\`${at}.type\`: an opaque value is passed on whole, never as the items of a list — declare the list itself opaque`);
+    return null;
+  }
   const allowed = ['type', ...(item ? [] : ['optional']), ...FIELD_TYPES[spec.type]];
-  for (const k of Object.keys(spec)) if (!allowed.includes(k)) problems.push(`\`${at}.${k}\`: unknown key for a ${spec.type} (expected one of: ${allowed.join(', ')})`);
+  for (const k of Object.keys(spec)) if (!allowed.includes(k)) problems.push(`\`${at}.${k}\`: unknown key for a${/^[aeiou]/.test(spec.type) ? 'n' : ''} ${spec.type} (expected one of: ${allowed.join(', ')})`);
   const out = { type: spec.type, optional: false };
   if ('optional' in spec && !item) {
     if (typeof spec.optional !== 'boolean') problems.push(`\`${at}.optional\`: must be true or false`);
