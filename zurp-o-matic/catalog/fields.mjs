@@ -1,0 +1,57 @@
+// The fields of a product that are the engine's: the BASE of every organisation's product. The
+// engine reads or computes them; an organisation adds its own fields beside them (`sheetFields` of
+// zurp-o-matic.yml, ../config.mjs), never one of these. schema.mjs turns the base and the
+// organisation's fields into the one schema of a product.
+//
+// No zod here: ../config.mjs reads this module to refuse an organisation's field that would
+// redeclare one of the engine's, and the configuration is read by workflows too.
+
+/** The fields of the base a member writes in its sheet, in their order. */
+export const BASE_SHEET_FIELDS = ['name', 'section', 'status', 'poster'];
+
+/**
+ * The fields of the base the engine deduces, in their order in a product (beside the sheet's):
+ * where it was read, its « Source » link, its latest release, its software licence (as GitHub
+ * detects it), the artifacts of its release and the files of its repository's root the organisation
+ * declares (`artifacts`, `repoFiles` of zurp-o-matic.yml), its manual, the path of its poster in its
+ * repository, the file of its poster in the snapshot.
+ */
+export const BASE_PRODUCT_FIELDS = ['slug', 'origin', 'repo', 'release', 'license', 'artifacts', 'repoFiles', 'manual', 'posterPath', 'posterFile'];
+
+/** Why a field the engine deduces is never written in a sheet: every deduced field, and the old names of some. */
+export const DEDUCED = {
+  slug: 'the slug is the repository name in lower case',
+  origin: 'the origin is the repository the sheet is read from',
+  repo: 'the « Source » link is the repository URL',
+  release: 'the release comes from the GitHub releases',
+  license: "the licence is the repository's LICENSE file, as GitHub detects it",
+  artifacts: 'the artifacts are read from the files attached to a release',
+  repoFiles: "the files of the repository's root are read from the repository",
+  manual: "the manual is read from the files of the repository's manual folder",
+  posterPath: 'the poster is the file named by `poster`',
+  posterFile: 'the poster is the file named by `poster`',
+  version: 'the version is the tag of the latest GitHub release',
+  order: 'the order inside a section comes from the release dates, then the names',
+};
+
+/**
+ * Why `name` cannot be a field of an organisation, or null when it can: a field of the base, or one
+ * the engine deduces.
+ * @param {string} name
+ */
+export function engineField(name) {
+  if (BASE_SHEET_FIELDS.includes(name)) return `a field of the engine's base (${BASE_SHEET_FIELDS.join(', ')}), not the organisation's to declare`;
+  if (Object.hasOwn(DEDUCED, name)) return `a field the engine deduces (${DEDUCED[name]}), never declared by the organisation`;
+  return null;
+}
+
+/** The types of a field of an organisation, and the keys each one takes beside `type` and `optional`. */
+export const FIELD_TYPES = {
+  // A non-empty text, trimmed; `pattern` (a regular expression the text as written matches) and
+  // `means` (what it is, for the message: « a #rrggbb colour ») are optional.
+  text: ['pattern', 'means'],
+  // A finite number.
+  number: [],
+  // A non-empty list, each item of the type `items` declares (text, number or list; no `optional`).
+  list: ['items'],
+};

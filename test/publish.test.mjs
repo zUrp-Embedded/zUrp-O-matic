@@ -1,0 +1,125 @@
+// The tests of the publication gate (zurp-o-matic/publish-gate.mjs): only a snapshot read on GitHub
+// is published — a snapshot of the simulator, none, an unreadable one or one of another contract is
+// refused, by the function and by the command deploy.yml runs; and deploy.yml runs it before the
+// Pages artifact and the README kit artifact are sent.
+//
+// Run with `npm test` (needs `npm ci`). The snapshots are written in a temporary site root (a copy
+// of zurp-o-matic.yml, content/ and the simulator): the loader empties .zurp-catalog/ of its root,
+// never the repository's.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
+
+import { readConfig } from '../zurp-o-matic/config.mjs';
+import { SNAPSHOT_CONTRACT, SNAPSHOT_FILE, readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { publishableSnapshot } from '../zurp-o-matic/publish-gate.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const GATE = join(ROOT, 'zurp-o-matic', 'publish-gate.mjs');
+
+/** A temporary site root: a copy of zurp-o-matic.yml, content/ and the simulator. */
+function tempRoot() {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-gate-'));
+  cpSync(join(ROOT, 'zurp-o-matic.yml'), join(root, 'zurp-o-matic.yml'));
+  // The site's interpretation (`files.interpretation`), where the configuration names it: the real one.
+  symlinkSync(join(ROOT, 'src'), join(root, 'src'));
+  cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+  cpSync(join(ROOT, 'catalog-simulator'), join(root, 'catalog-simulator'), { recursive: true });
+  return root;
+}
+
+/** The gate's command on the snapshot of `root` (or `--catalog file`). */
+const gate = (root, file) => spawnSync(process.execPath, [GATE, '--root', root, ...(file ? ['--catalog', file] : [])], { encoding: 'utf8' });
+
+// 1 -------------------------------------------------------------------------------------------------
+test('1. a snapshot read from the simulator is not published, saying why; one read from GitHub is', async () => {
+  const root = tempRoot();
+  const config = readConfig(root);
+  const file = join(root, SNAPSHOT_FILE);
+
+  // The simulator, on GitHub Actions: built (catalogSource accepts it), refused at the gate.
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator', GITHUB_SERVER_URL: 'https://github.com' } });
+  assert.throws(() => publishableSnapshot(file, config), /a catalog read from "simulator" .*not from GitHub — not published\. Only a catalog read from the organisation's repositories on GitHub is published: .*imitation.*ZURP_CATALOG=github/);
+  const refused = gate(root);
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(refused.stderr, /^publish gate: REFUSED — .*remote\.json: a catalog read from "simulator"/);
+
+  // The source GitHub (the simulator's repositories behind the GitHub source: the snapshot says
+  // `github`, which is what the gate reads — never the environment).
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'github' }, backend: simulatorBackend(config.files.simulator, { org: config.org }) });
+  const snapshot = publishableSnapshot(file, config);
+  assert.equal(snapshot.source, 'github');
+  assert.ok(snapshot.products.length > 0);
+  const passed = gate(root);
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, new RegExp(`^publish gate: OK — the catalog of ${config.org} .*\\(${snapshot.products.length} product\\(s\\)\\) may be published`));
+
+  // The same snapshot, its source edited: what the snapshot says decides.
+  const edited = join(root, 'edited.json');
+  for (const source of ['simulator', 'gitea', undefined]) {
+    writeFileSync(edited, JSON.stringify({ ...snapshot, source }));
+    assert.throws(() => publishableSnapshot(edited, config), /not from GitHub — not published/, String(source));
+    assert.equal(gate(root, edited).status, 1, String(source));
+  }
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 2 -------------------------------------------------------------------------------------------------
+test('2. no snapshot, an unreadable one, one of another contract or one without a product schema is refused', async () => {
+  const root = tempRoot();
+  const config = readConfig(root);
+  const file = join(root, SNAPSHOT_FILE);
+
+  // None: no build yet (or a build that failed reading).
+  assert.throws(() => publishableSnapshot(file, config), /no catalog snapshot at .*remote\.json .*not published/);
+  const none = gate(root);
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /publish gate: REFUSED — no catalog snapshot at/);
+
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'github' }, backend: simulatorBackend(config.files.simulator, { org: config.org }) });
+  const snapshot = JSON.parse(readFileSync(file, 'utf8'));
+  const other = join(root, 'other.json');
+  for (const [text, error] of [
+    ['{ "contract": 2, "source": "github"', /other\.json: not a catalog snapshot, unreadable JSON .* not published/],
+    ['', /other\.json: not a catalog snapshot, unreadable JSON .* not published/],
+    ['[]', /other\.json: not a catalog snapshot .* not published/],
+    ['"github"', /other\.json: not a catalog snapshot .* not published/],
+    [JSON.stringify({ ...snapshot, contract: SNAPSHOT_CONTRACT + 1 }), new RegExp(`a catalog snapshot of contract ${SNAPSHOT_CONTRACT + 1}, this engine reads contract ${SNAPSHOT_CONTRACT} only .* not published`)],
+    [JSON.stringify((({ contract, ...rest }) => rest)(snapshot)), /a catalog snapshot without a contract version.* not published/],
+    [JSON.stringify({ ...snapshot, products: [{ ...snapshot.products[0], slug: 42 }] }), /does not satisfy the schema of a product .* not published/],
+  ]) {
+    writeFileSync(other, text);
+    assert.throws(() => publishableSnapshot(other, config), error, text.slice(0, 40));
+    const run = gate(root, other);
+    assert.equal(run.status, 1, text.slice(0, 40));
+    assert.match(run.stderr, /^publish gate: REFUSED — /);
+  }
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 3 -------------------------------------------------------------------------------------------------
+test('3. deploy.yml runs the gate in `build` before the Pages artifact and the README kit artifact are sent, and both deploy and org-readme need `build`', () => {
+  const workflow = yaml.load(readFileSync(join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8'));
+  const steps = workflow.jobs.build.steps;
+  const at = (match) => steps.findIndex(match);
+  const gateAt = at((s) => /^node zurp-o-matic\/publish-gate\.mjs\s*$/.test(s.run ?? ''));
+  const pagesAt = at((s) => (s.uses ?? '').startsWith('actions/upload-pages-artifact@'));
+  const kitAt = at((s) => (s.uses ?? '').startsWith('actions/upload-artifact@') && s.with?.name === 'readme-kit');
+  const buildAt = at((s) => s.env?.ZURP_CATALOG === 'github');
+  assert.ok(gateAt > -1, 'the gate is a step of `build`');
+  assert.ok(pagesAt > -1 && kitAt > -1 && buildAt > -1, 'the build, the Pages artifact and the README kit artifact are steps of `build`');
+  assert.ok(buildAt < gateAt, 'the gate reads the snapshot of the build');
+  assert.ok(gateAt < pagesAt && gateAt < kitAt, 'the gate runs before anything is sent');
+  const step = steps[gateAt];
+  assert.equal(step.if, undefined, 'the gate always runs');
+  assert.equal(step['continue-on-error'], undefined, 'a refusal stops the job');
+  assert.equal(workflow.jobs.deploy.needs, 'build');
+  assert.ok([workflow.jobs['org-readme'].needs].flat().includes('build'));
+});

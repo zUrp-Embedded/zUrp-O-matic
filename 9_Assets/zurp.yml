@@ -1,0 +1,46 @@
+name: zurp-o-matic
+tagline: >-
+  Builds a GitHub organisation's catalog from what each project declares in its own repository,
+  for the organisation's Astro site and its READMEs.
+slogan: Your repositories are the catalog.
+category: Tool
+section: tools
+status: wip
+
+description:
+  - >-
+    zurp-o-matic reads the public repositories of a GitHub organisation, validates the sheet each
+    project keeps in its own repository, and hands the catalog to the organisation's Astro site. From
+    the same catalog, it generates the organisation README and the header block of each project
+    README.
+  - >-
+    It renders nothing: the pages are the site's own. It checks what is about to be published, and
+    refuses to publish a catalog that was not read from GitHub.
+
+poster: zurp-o-matic.webp
+posterAlt: >-
+  A technical drawing of a coolant loop whose outlet runs straight back into its own inlet, driven
+  by a pump and captioned "Coolant loop, fully closed".
+accent: '#e8641b'
+
+fileStatus:
+  - state: done
+    text: One configuration file per organisation (zurp-o-matic.yml)
+  - state: done
+    text: One product schema, extended by the organisation
+  - state: done
+    text: The manual delivered as written; release files read by declared kinds
+  - state: done
+    text: Kit URLs checked against the built site; a publication gate
+  - state: done
+    text: One model of problem, a strict mode, a comparison with the last deployment
+  - state: in-progress
+    text: "Manual languages, the H1 rule and the report: moved out of the engine"
+  - state: not-started
+    text: "Propagation: a scheduled rebuild, a reference member workflow"
+  - state: not-started
+    text: The member's contract generated from the schema; the GitHub setup guide
+  - state: not-started
+    text: "The pack: the engine's folder, its manifest, its update rule"
+  - state: out-of-scope
+    text: "Rendering pages: Astro does it"

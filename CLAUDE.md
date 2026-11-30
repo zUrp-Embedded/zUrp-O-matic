@@ -1,0 +1,137 @@
+# CLAUDE.md — zurp-astronomics-site
+
+Site vitrine statique de **zUrp Astronomics** (matériel d'astronomie amateur low-tech, DIY), en
+Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
+
+## Stack
+
+- Astro (Node 24, `engines` de `package.json`), ESM. Une structure fixe d'un côté (`src/`,
+  `scripts/` : structure et logique), les ressources de l'autre : **`content/`**, à la racine, porte
+  tout texte destiné au lecteur (YAML pour les données courtes, Markdown pour la prose et les
+  gabarits, marqueurs Mustache). `content/README.md` dit ce qui est où ; `src/lib/content.mjs` le lit.
+- **Le moteur, `zurp-o-matic/`**, à la racine : il lit les dépôts membres de l'organisation et en
+  tire le catalogue (sources GitHub et simulateur, lecture et validation des fiches, loader Astro et
+  snapshot `.zurp-catalog/`, assemblage, rapport, artefacts de release, manuel, lecteur du snapshot
+  `catalog/built.mjs`), le kit README (`readme-kit.mjs`), la vérification de ses URL du site
+  contre `dist/` (`kit-urls.mjs`) et la porte de publication (`publish-gate.mjs` : seul un
+  snapshot lu sur GitHub se publie). Il n'écrit aucune route du site (celles du kit sont dans ses
+  gabarits, les slugs réservés dans `zurp-o-matic.yml`) et ne rend rien : il livre le manuel tel
+  qu'écrit, le site le rend. Il ne connaît aucun format : il livre les artefacts de release et les
+  fichiers de dépôt que l'org déclare, le site les interprète. Il n'importe rien hors de son dossier
+  (paquets npm de la racine et `node:` seulement) sauf le module d'interprétation que sa
+  configuration nomme (`files.interpretation`), ne lit du site que les fichiers que sa
+  configuration nomme, et le site l'importe par chemin relatif. Le rendu (pages, composants, layout,
+  `src/lib/` hors catalogue, `content/`, contrôles de `scripts/`) est au site.
+- **La configuration de l'organisation, `zurp-o-matic.yml`**, à la racine, hors du dossier du moteur
+  (`zurp-o-matic/config.mjs` la lit et refuse une clé mal formée) : l'org, l'URL du site (lue aussi
+  par `astro.config.mjs`), le dépôt du README d'org (lu par `deploy.yml`), les dossiers et noms d'un
+  dépôt membre (`9_Assets`, `zurp.yml`, `manual`), les identifiants du catalogue (sections, statuts,
+  onglets du manuel), les champs de fiche propres à l'org (`sheetFields`),
+  ses sortes d'artefacts de release (`artifacts` : un motif de nom, téléchargé ou lien seulement, et
+  les sortes qui retiennent une release), les fichiers de la racine d'un dépôt membre qu'elle lit
+  (`repoFiles` : `LICENSE-HARDWARE`) et les fichiers du site que le moteur lit, dont le module qui
+  interprète artefacts et fichiers (`files.interpretation` : `src/lib/catalog-interpretation.mjs`). Les
+  identifiants y sont aussi dans `content/` (titres, libellés, couleurs : le rendu) : les deux se
+  changent ensemble, `test/engine.test.mjs` le vérifie.
+- Le catalogue est lu au build dans les dépôts produit de l'organisation, et seulement là
+  (`9_Assets/zurp.yml`, son affiche + releases GitHub, `zurp-o-matic/catalog/`). Des fichiers attachés aux
+  releases, seule compte UNE release, la plus récente qui porte un fichier d'une sorte qui la retient
+  (`zurp-o-matic/catalog/artifacts.mjs`) : le moteur en télécharge les sortes « téléchargées »
+  (`manifest.json`, `*.bin`, `*_bench.html`, dans `.zurp-catalog/artifacts/<sha256>`) et donne le
+  lien des autres (`*.hex`, `*.img.xz`). Le site les interprète, pendant la lecture (ses problèmes
+  vont au rapport et au mode strict) et au rendu, par la même fonction
+  (`src/lib/catalog-interpretation.mjs`, `src/lib/install.mjs`) : le `manifest.json` d'ESP Web
+  Tools et les fichiers qu'il nomme sont servis par Pages (`<slug>/firmware/<id>/`, pour le bouton
+  d'ESP Web Tools, épinglé à 10.4.0 dans `package.json`) ; son banc web (`*_bench.html`, un seul, et
+  seulement à côté d'une installation publiée) est servi tel quel par Pages (`<slug>/bench/<id>/`,
+  ouvert dans une iframe `allow="serial"` de la page) ; ses `.hex` et `.img.xz` sont liés là où
+  GitHub les sert, jamais téléchargés (norme au § 6 de `content/readme-kit/guide.md`). La licence
+  matérielle est la première ligne de `LICENSE-HARDWARE`, lu par le moteur et interprété par le site
+  (`src/lib/license-stamp.mjs`). Une page par produit ; le lien « Source » d'un produit est son
+  dépôt. Le manuel d'un produit, `9_Assets/manual/<onglet>.<langue>.md` et les images qu'il montre
+  (`zurp-o-matic/catalog/manual.mjs`, toutes les langues livrées ; le site montre `en`, sinon `fr`),
+  fait de sa page des onglets, le bloc Install dans Setup (norme au
+  § 7 du guide) ; les onglets possibles sont le vocabulaire, leurs identifiants dans
+  `zurp-o-matic.yml` (`vocabulary.manualTabs`) et leurs titres dans `content/site.yml`
+  (`product.manual.tabs`), et un `.md` hors vocabulaire est signalé au rapport du
+  catalogue, jamais publié. Le moteur le livre tel qu'écrit : le Markdown de chaque onglet, ses
+  images dans leurs octets d'origine (`.zurp-catalog/manual/<sha256>.<ext>`) ; le site le rend
+  (`src/lib/manual.mjs`, markdown-it, sur la page produit) et sert de chaque image une variante
+  WebP d'Astro (`getImage`, `_astro/`, 1600 px de large au plus), sous le plafond de 600 Ko de
+  `scripts/check-dist.mjs`.
+- La source du catalogue est toujours nommée par `ZURP_CATALOG` : `github` (déploiement) ou
+  `simulator` (`catalog-simulator/`, hors ligne — voir son `README.md`).
+- Le kit README de l'organisation est généré au déploiement depuis ce même catalogue, par les
+  gabarits de `content/readme-kit/` (`zurp-o-matic/readme-kit.mjs`) ; `readme-kit/README.md` dit où il
+  est publié.
+
+## Commands
+
+- `ZURP_CATALOG=simulator npm run dev` — serveur de développement (catalogue du simulateur).
+- `ZURP_CATALOG=simulator npm run build` — build du site dans `dist/` ; `ZURP_CATALOG=github` lit
+  l'organisation sur GitHub (jeton facultatif dans `ZURP_GITHUB_TOKEN`).
+- `node scripts/check-dist.mjs` — après un build : contrôle le rendu dans `dist/` (poids des images,
+  bloc Install, onglets du manuel, lien GitHub, styles).
+- `npm run readme-kit` — après un build : écrit le kit README dans `.zurp-catalog/readme-kit/`
+  depuis le catalogue construit et les gabarits de `content/readme-kit/`.
+- `node zurp-o-matic/kit-urls.mjs` — après le kit : chaque URL du site que cite le kit est un
+  fichier de `dist/`, sinon échec (l'URL et le fichier du kit nommés).
+- `node zurp-o-matic/publish-gate.mjs` — après un build, avant toute publication (`deploy.yml`) :
+  échoue si le snapshot du build n'a pas été lu sur GitHub (simulateur, absent, illisible, d'un
+  autre contrat).
+- `npm test` — tests du moteur, de sa frontière et de sa configuration, et de `content/` (`test/`) ;
+  un seul test : `node --test --test-name-pattern='<motif>' test/catalog.test.mjs`.
+- `node zurp-o-matic/config.mjs <org | site | org-readme-repo>` — imprime une valeur de
+  `zurp-o-matic.yml` (pour un workflow).
+
+## Conventions
+
+- Changer un texte : éditer `content/` (jamais `src/` ni `scripts/`), puis les commandes ci-dessus
+  pour le voir. Aucun texte destiné au lecteur dans le code.
+- Le site publie le kit README de l'organisation et la norme des dépôts produit (arborescence,
+  nommage des fichiers de carte : § 5 de `content/readme-kit/guide.md`) ; il ne commite pas le kit.
+- Aucune liste de produits n'est tenue à la main (le site publie ce qu'il découvre). Un produit de
+  plus = un dépôt de plus dans l'organisation (et dans `catalog-simulator/repos/` pour le build hors
+  ligne).
+
+## Gotchas
+
+- `ZURP_CATALOG` n'a aucun défaut : un build sans source échoue. Les deux sources se construisent
+  partout, GitHub Actions compris ; c'est la publication qui refuse le simulateur : la porte
+  `zurp-o-matic/publish-gate.mjs` lit le snapshot du build et ne laisse passer qu'un `source: github`,
+  avant tout envoi de `deploy.yml`. En local et en CI Gitea, toujours `ZURP_CATALOG=simulator`.
+- `npm run readme-kit` et `scripts/check-dist.mjs` lisent le catalogue construit
+  (`.zurp-catalog/`, ignoré par git) : lance un build avant ; `zurp-o-matic/kit-urls.mjs` lit le kit
+  écrit et `dist/` : lance le kit avant.
+- Une fiche invalide dans un dépôt produit ne fait pas échouer le build : le produit est sauté, et
+  seul le rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
+  `zurp-o-matic.yml`, désactivé chez Astronomics), où tout problème du catalogue fait échouer le
+  build. Les écarts sont une seule liste de problèmes, chacun avec sa gravité
+  (`zurp-o-matic/catalog/problems.mjs`, la table des sortes d'écart) ; le build se compare au
+  snapshot publié par le déploiement précédent dans le dépôt du README d'org
+  (`zurp-o-matic/catalog/compare.mjs`, lu par le backend : sans lui, rien n'est comparé).
+- Une section, un statut ou un onglet ajouté se déclare deux fois : son identifiant dans
+  `zurp-o-matic.yml`, ses textes dans `content/`. Une configuration absente ou mal formée fait échouer
+  le build, la clé nommée.
+- Une sorte d'artefact de release se déclare dans `zurp-o-matic.yml` (`artifacts.kinds`) et se lit
+  dans le site (`ARTIFACT_KINDS` de `src/lib/install.mjs`) : les deux se changent ensemble,
+  `test/install.test.mjs` le vérifie. Un fichier que le manifeste ESP nomme hors des sortes
+  téléchargées n'est pas livré : le manifeste est rejeté.
+
+## Test
+
+```sh
+command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
+{ node -v && cat package-lock.json; } | cmp -s - node_modules/.pret || { rm -rf node_modules && npm ci --no-audit --no-fund --no-update-notifier && { node -v && cat package-lock.json; } >node_modules/.pret; } || { echo "Prérequis absent : les dépendances npm de package-lock.json."; exit 75; }
+ZURP_CATALOG=simulator ASTRO_TELEMETRY_DISABLED=1 node_modules/.bin/astro build
+node scripts/check-dist.mjs
+node zurp-o-matic/readme-kit.mjs
+node zurp-o-matic/kit-urls.mjs
+node --test test/*.test.mjs
+```
+
+## Harness
+
+```
+scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs
+```

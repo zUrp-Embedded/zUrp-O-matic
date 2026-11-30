@@ -1,0 +1,348 @@
+// The tests of the one model of a problem of the catalog (zurp-o-matic/catalog/problems.mjs), of the
+// comparison with the snapshot published (compare.mjs), of the strict mode and of the report rendered
+// from the one list (report.mjs) — and of deploy.yml publishing the snapshot and the report in the
+// repository of the organisation README.
+//
+// Run with `npm test` (needs `npm ci`). Every case builds its own simulator in a temporary folder
+// (makeSim): the snapshot published is the file repos/.github/zurp-o-matic/snapshot.json of it,
+// read through the backend like on GitHub. catalog-simulator/ is never touched.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import yaml from 'js-yaml';
+
+import { readConfig } from '../zurp-o-matic/config.mjs';
+import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { SNAPSHOT_CONTRACT, SNAPSHOT_FILE, readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { KINDS, ORGANISATION_KINDS, SEVERITIES, problem } from '../zurp-o-matic/catalog/problems.mjs';
+import { PUBLISHED_REPORT, PUBLISHED_SNAPSHOT, readPublished } from '../zurp-o-matic/catalog/compare.mjs';
+import { REPORT_FILE, catalogReport, publishCatalogReport } from '../zurp-o-matic/catalog/report.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/** The engine's configuration of the site (zurp-o-matic.yml): its organisation and the repository of its README. */
+const config = readConfig(ROOT);
+const { org } = config;
+const README_REPO = config.orgReadmeRepo.split('/')[1];
+
+const SHEET = `name: Gizmo
+tagline: A gizmo.
+slogan: Gizmo all the things
+category: Gadget
+section: gadgets
+status: wip
+description:
+  - First paragraph.
+poster: poster.png
+posterAlt: Gizmo poster.
+accent: '#123456'
+`;
+const PNG = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#123456' } }).png().toBuffer();
+const gizmo = (extra = {}) => ({ '9_Assets/zurp.yml': SHEET, '9_Assets/poster.png': PNG, ...extra });
+const rel = (tag, published_at) => ({ tag_name: tag, published_at, draft: false, prerelease: false });
+
+/**
+ * A temporary simulator: repos { name: { path: content } }, releases { name: [...] }, the files
+ * attached to a release { 'name/tag': { file: content } }.
+ */
+function makeSim(repos, { releases = {}, assets = {} } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'zurp-sim-'));
+  const write = (path, content) => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  };
+  for (const [name, files] of Object.entries(repos)) {
+    mkdirSync(join(dir, 'repos', name), { recursive: true });
+    for (const [path, content] of Object.entries(files)) write(join(dir, 'repos', name, path), content);
+  }
+  for (const [name, list] of Object.entries(releases)) write(join(dir, 'releases', `${name}.json`), JSON.stringify(list));
+  for (const [at, files] of Object.entries(assets)) for (const [file, content] of Object.entries(files)) write(join(dir, 'releases', at, file), content);
+  return dir;
+}
+
+/** The snapshot published in simulator `sim`: `content` written where a deployment pushes it (null: removed). */
+function publish(sim, content) {
+  const file = join(sim, 'repos', README_REPO, PUBLISHED_SNAPSHOT);
+  if (content === null) return rmSync(file, { force: true });
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+}
+
+/** A build of simulator `sim` in a temporary root, the configuration `cfg`: its snapshot, as readAndSnapshot returns it. */
+async function build(sim, cfg = config) {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+  const { snapshot } = await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config: cfg, backend: simulatorBackend(sim, { org }) });
+  return { snapshot, root };
+}
+
+/** The place of a problem: [kind, severity, repo, release, file, field]. */
+const place = (p) => [p.kind, p.severity, p.repo, p.release, p.file, p.field];
+
+// 1 -------------------------------------------------------------------------------------------------
+test('1. one model: every gap the catalog reported in five lists is one problem of the list, with its repository, release, file, field, severity and message', async () => {
+  const sim = makeSim(
+    {
+      // A sheet with a field of the wrong type: skipped, the sheet and the field named.
+      alpha: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: beta') }),
+      // Unreadable YAML: skipped, the sheet named, no field.
+      bravo: gizmo({ '9_Assets/zurp.yml': 'name: [' }),
+      // A release with an unreadable date, an ESP manifest invalid and a bench beside nothing installable.
+      charlie: gizmo(),
+      // A manual: a file outside the vocabulary, an image absent, an H1 (the site's norm: its interpretation reports it).
+      delta: gizmo({
+        '9_Assets/manual/notes.en.md': '## Notes',
+        '9_Assets/manual/overview.en.md': '# Title\n\n![gone](gone.png)\n',
+      }),
+    },
+    {
+      releases: { charlie: [rel('v1', '2026-09-01T00:00:00Z'), rel('v0', 'yesterday')] },
+      assets: { 'charlie/v1': { 'manifest.json': JSON.stringify({ name: 'Gizmo', version: '1.0.0' }), 'gizmo_1.0.0_bench.html': '<!doctype html>' } },
+    },
+  );
+  const { snapshot } = await build(sim);
+  assert.equal(snapshot.contract, SNAPSHOT_CONTRACT);
+  for (const old of ['skipped', 'ignoredReleases', 'installRejected', 'benchProblems', 'manualProblems']) assert.ok(!(old in snapshot), `no \`${old}\` any more`);
+  assert.deepEqual(snapshot.products.map((p) => p.slug), ['charlie', 'delta']);
+  assert.deepEqual(snapshot.problems.map(place), [
+    ['product-skipped', 'unpublished', 'alpha', null, '9_Assets/zurp.yml', 'status'],
+    ['product-skipped', 'unpublished', 'bravo', null, '9_Assets/zurp.yml', null],
+    ['release-ignored', 'partial', 'charlie', 'v0', null, 'published_at'],
+    // The site's interpretation (src/lib/catalog-interpretation.mjs), its problems in the same list, of the engine's kinds for an organisation.
+    ['org-left-out', 'partial', 'charlie', 'v1', 'manifest.json', 'builds'],
+    ['org-left-out', 'partial', 'charlie', 'v1', 'gizmo_1.0.0_bench.html', null],
+    ['org-notice', 'notice', 'delta', null, '9_Assets/manual/overview.en.md', null],
+    ['manual-left-out', 'partial', 'delta', null, '9_Assets/manual/notes.en.md', null],
+    ['manual-left-out', 'partial', 'delta', null, '9_Assets/manual/overview.en.md', null],
+  ]);
+  const messages = snapshot.problems.map((p) => p.message);
+  assert.match(messages[0], /^repository alpha \(9_Assets\/zurp\.yml\): field `status`: "beta" is not one of/);
+  assert.match(messages[1], /^repository bravo \(9_Assets\/zurp\.yml\): not valid YAML — /);
+  assert.match(messages[2], /^repository charlie: release "v0": unreadable published_at "yesterday" — release ignored$/);
+  assert.match(messages[3], /^repository charlie, release "v1" \(manifest\.json\): ESP manifest rejected, the ESP install not published — field `builds`: missing$/);
+  assert.match(messages[4], /^repository charlie, release "v1" \(bench\): gizmo_1\.0\.0_bench\.html not published/);
+  assert.match(messages[5], /^repository delta, 9_Assets\/manual\/overview\.en\.md: a level-1 heading \(# Title\)/);
+  assert.match(messages[6], /^repository delta, 9_Assets\/manual\/notes\.en\.md: not a file of the manual/);
+  assert.match(messages[7], /^repository delta, 9_Assets\/manual\/overview\.en\.md: image "gone\.png" .* does not exist in the repository — not shown$/);
+});
+
+// 2 -------------------------------------------------------------------------------------------------
+test('2. the severity is the kind\'s, from the one table: a product not published, published without a part, nothing left out', () => {
+  assert.deepEqual([...SEVERITIES], ['unpublished', 'partial', 'notice']);
+  assert.deepEqual(KINDS, {
+    'product-skipped': 'unpublished',
+    'release-ignored': 'partial',
+    'org-left-out': 'partial',
+    'org-notice': 'notice',
+    'manual-left-out': 'partial',
+    'product-gone': 'unpublished',
+    'release-receded': 'notice',
+    'comparison-impossible': 'notice',
+  });
+  // The table of the documentation of the model says the same, kind by kind.
+  const doc = readFileSync(join(ROOT, 'zurp-o-matic', 'catalog', 'problems.mjs'), 'utf8');
+  for (const [kind, severity] of Object.entries(KINDS)) assert.match(doc, new RegExp(`^//   ${kind} +${severity} `, 'm'), kind);
+  assert.deepEqual(place(problem('org-left-out', { repo: 'x', message: 'm' })), ['org-left-out', 'partial', 'x', null, null, null], 'the emitter never chooses the severity');
+  // An organisation's interpretation has two kinds, neither of which leaves a product out.
+  assert.deepEqual([...ORGANISATION_KINDS], ['org-left-out', 'org-notice']);
+  assert.deepEqual(ORGANISATION_KINDS.map((k) => KINDS[k]), ['partial', 'notice']);
+  assert.throws(() => problem('skipped', { repo: 'x', message: 'm' }), /no kind of problem "skipped"/);
+});
+
+// 3 -------------------------------------------------------------------------------------------------
+test('3. the comparison with the snapshot published: a product gone (skipped or removed) is named; a release older than the published one names the product and both versions', async () => {
+  const sim = makeSim(
+    { alpha: gizmo(), bravo: gizmo(), charlie: gizmo(), delta: gizmo(), echo: gizmo() },
+    {
+      releases: {
+        alpha: [rel('v1.0.0', '2026-09-01T00:00:00Z'), rel('v1.1.0', '2026-10-01T00:00:00Z')],
+        delta: [rel('v2.0.0', '2026-10-01T00:00:00Z')],
+        echo: [rel('v3.0.0', '2026-10-01T00:00:00Z')],
+      },
+    },
+  );
+  // The deployment before: everything published, its snapshot pushed to the organisation README's repository.
+  const before = await build(sim);
+  assert.deepEqual(before.snapshot.comparison, { repo: config.orgReadmeRepo, file: PUBLISHED_SNAPSHOT, state: 'none', products: null });
+  assert.deepEqual(before.snapshot.problems, []);
+  publish(sim, readFileSync(join(before.root, SNAPSHOT_FILE)));
+
+  // Since: alpha's v1.1.0 deleted, bravo's sheet broken, charlie's repository gone, delta's only
+  // release deleted; echo unchanged.
+  writeFileSync(join(sim, 'releases', 'alpha.json'), JSON.stringify([rel('v1.0.0', '2026-09-01T00:00:00Z')]));
+  writeFileSync(join(sim, 'repos', 'bravo', '9_Assets', 'zurp.yml'), SHEET.replace('section: gadgets', 'section: optics'));
+  rmSync(join(sim, 'repos', 'charlie'), { recursive: true });
+  writeFileSync(join(sim, 'releases', 'delta.json'), '[]');
+  const { snapshot } = await build(sim);
+  assert.deepEqual(snapshot.products.map((p) => p.slug), ['alpha', 'delta', 'echo']);
+  assert.deepEqual(snapshot.comparison, { repo: config.orgReadmeRepo, file: PUBLISHED_SNAPSHOT, state: 'compared', products: 5 });
+  const compared = snapshot.problems.filter((p) => p.kind !== 'product-skipped');
+  assert.deepEqual(compared.map(place), [
+    ['release-receded', 'notice', 'alpha', 'v1.0.0', null, null],
+    ['product-gone', 'unpublished', 'bravo', null, null, null],
+    ['product-gone', 'unpublished', 'charlie', null, null, null],
+    ['release-receded', 'notice', 'delta', null, null, null],
+  ]);
+  const [alpha, bravo, charlie, delta] = compared.map((p) => p.message);
+  assert.match(alpha, /^product alpha: its latest release is v1\.0\.0 \(published 2026-09-01T00:00:00\.000Z\), the last deployment published v1\.1\.0 \(published 2026-10-01T00:00:00\.000Z\)/);
+  assert.match(bravo, /^product bravo: published by the last deployment .*, not in this catalog — skipped by this build/);
+  assert.match(charlie, /^product charlie: published by the last deployment .*, not in this catalog — no member repository holds it any more/);
+  assert.match(delta, /^product delta: its latest release is no release, the last deployment published v2\.0\.0/);
+  assert.ok(snapshot.problems.some((p) => p.kind === 'product-skipped' && p.repo === 'bravo'), 'bravo is skipped, and said gone');
+
+  // A later release is no problem, and an unchanged catalog compares clean.
+  publish(sim, readFileSync(join((await build(sim)).root, SNAPSHOT_FILE)));
+  writeFileSync(join(sim, 'releases', 'echo.json'), JSON.stringify([rel('v3.0.0', '2026-10-01T00:00:00Z'), rel('v3.1.0', '2026-11-01T00:00:00Z')]));
+  const again = await build(sim);
+  assert.deepEqual(again.snapshot.problems.map((p) => p.kind), ['product-skipped'], 'bravo still skipped; gone and receded only once, against the snapshot before');
+  assert.equal(again.snapshot.comparison.state, 'compared');
+
+  // The report says it, from the one list.
+  const report = catalogReport(await loadBuiltCatalog({ root: before.root, config, snapshotFile: join((await build(sim)).root, SNAPSHOT_FILE) }));
+  assert.ok(report.lines.includes(`comparison: with the snapshot published (${config.orgReadmeRepo}, ${PUBLISHED_SNAPSHOT}), 3 product(s) — 0 problem(s)`));
+});
+
+// 4 -------------------------------------------------------------------------------------------------
+test('4. the snapshot published is read through the backend: the simulator\'s file, GitHub\'s contents endpoint of the organisation README\'s repository', async () => {
+  const sim = makeSim({ alpha: gizmo() });
+  const sb = simulatorBackend(sim, { org });
+  assert.equal(await readPublished(sb, config), null, 'none published');
+  publish(sim, '{"contract":0}');
+  assert.equal((await readPublished(sb, config)).toString(), '{"contract":0}');
+
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(new URL(url).pathname);
+    return new URL(url).pathname.endsWith(`/contents/${PUBLISHED_SNAPSHOT}`) ? new Response('{"contract":0}') : new Response('{"message":"Not Found"}', { status: 404 });
+  };
+  assert.equal((await readPublished(githubBackend({ org, fetchImpl }), config)).toString(), '{"contract":0}');
+  assert.deepEqual(calls, [`/repos/${org}/${README_REPO}/contents/${PUBLISHED_SNAPSHOT}`], 'the name of the repository, without its owner');
+  const none = async () => new Response('{"message":"Not Found"}', { status: 404 });
+  assert.equal(await readPublished(githubBackend({ org, fetchImpl: none }), config), null, 'a 404: none published');
+  const failing = async () => new Response('boom', { status: 502 });
+  await assert.rejects(readPublished(githubBackend({ org, fetchImpl: failing }), config), /HTTP 502/, 'a failed read is the backend\'s: the build fails');
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. no snapshot published: nothing compared, one line of the report, no problem; one unreadable or of another contract: one problem saying why, the build goes on', async () => {
+  const sim = makeSim({ alpha: gizmo() });
+  const first = await build(sim);
+  assert.deepEqual(first.snapshot.problems, [], 'a first publication is no problem');
+  assert.equal(first.snapshot.comparison.state, 'none');
+  const report = catalogReport(await loadBuiltCatalog({ root: first.root, config, snapshotFile: join(first.root, SNAPSHOT_FILE) }));
+  const said = report.lines.filter((l) => l.startsWith('comparison: '));
+  assert.deepEqual(said, [`comparison: no snapshot published (${config.orgReadmeRepo}, ${PUBLISHED_SNAPSHOT}) — a first publication, nothing compared`]);
+  assert.deepEqual(report.warnings, []);
+  assert.match(report.markdown, /\nComparison: no snapshot published \(.*\) — a first publication, nothing compared\.\n/);
+
+  const valid = JSON.parse(readFileSync(join(first.root, SNAPSHOT_FILE), 'utf8'));
+  for (const [content, why] of [
+    ['{ "contract": ', /: not JSON \(/],
+    ['[]', /: not a catalog snapshot — /],
+    [JSON.stringify({ ...valid, contract: SNAPSHOT_CONTRACT - 1 }), new RegExp(`: a catalog snapshot of contract ${SNAPSHOT_CONTRACT - 1}, this engine compares contract ${SNAPSHOT_CONTRACT} only — `)],
+    [JSON.stringify((({ contract, ...rest }) => rest)(valid)), /: a catalog snapshot without a contract version, this engine compares/],
+    [JSON.stringify({ ...valid, products: [{ release: null }] }), /: product #1 has no slug — /],
+    [JSON.stringify({ ...valid, products: [{ slug: 'alpha', release: { tag: 'v1' } }] }), /: product alpha: its release is not \{ tag, publishedAt \} — /],
+  ]) {
+    publish(sim, content);
+    const { snapshot } = await build(sim);
+    assert.equal(snapshot.comparison.state, 'impossible', content.slice(0, 30));
+    assert.deepEqual(snapshot.problems.map(place), [['comparison-impossible', 'notice', README_REPO, null, PUBLISHED_SNAPSHOT, null]], content.slice(0, 30));
+    assert.match(snapshot.problems[0].message, new RegExp(`^the snapshot published \\(${config.orgReadmeRepo.replace('.', '\\.')}, ${PUBLISHED_SNAPSHOT.replace('.', '\\.')}\\)`));
+    assert.match(snapshot.problems[0].message, why, content.slice(0, 30));
+    assert.match(snapshot.problems[0].message, /comparison impossible, nothing compared$/);
+    assert.deepEqual(snapshot.products.map((p) => p.slug), ['alpha'], 'the build goes on');
+  }
+});
+
+// 6 -------------------------------------------------------------------------------------------------
+test('6. the strict mode: the same catalog in fault is published and reported when off (the default), fails the build listing every problem when on — nothing written', async () => {
+  const sim = makeSim({
+    alpha: gizmo(),
+    bravo: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: beta') }),
+    charlie: gizmo({ '9_Assets/manual/overview.en.md': '# Title\n' }),
+  });
+  assert.equal(config.strict, false, 'zUrp Astronomics is not strict');
+  const off = await build(sim);
+  assert.deepEqual(off.snapshot.products.map((p) => p.slug), ['alpha', 'charlie'], 'off: what is found is published');
+  assert.deepEqual(off.snapshot.problems.map((p) => p.kind), ['product-skipped', 'org-notice'], 'and reported');
+
+  const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+  const strict = { ...config, strict: true };
+  await assert.rejects(readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config: strict, backend: simulatorBackend(sim, { org }) }), (e) => {
+    assert.match(e.message, /^catalog: 2 problem\(s\), and .*zurp-o-matic\.yml is strict \(`strict: true`\): the build fails, nothing is published —\n/);
+    for (const p of off.snapshot.problems) assert.ok(e.message.includes(`\n  [${p.severity}] ${p.message}`), p.message);
+    return true;
+  });
+  assert.ok(!existsSync(join(root, SNAPSHOT_FILE)), 'no snapshot: nothing to publish');
+  assert.ok(!existsSync(join(root, '.zurp-catalog')), 'nothing written');
+
+  // Strict and without a problem: the build goes on.
+  const clean = makeSim({ alpha: gizmo() });
+  const { snapshot } = await build(clean, strict);
+  assert.deepEqual(snapshot.products.map((p) => p.slug), ['alpha']);
+});
+
+// 7 -------------------------------------------------------------------------------------------------
+test('7. the report is rendered from the one list, the comparison\'s problems included, and is the same text for the same catalog: no date, so a deployment that changes nothing commits nothing', async () => {
+  const sim = makeSim(
+    { alpha: gizmo(), bravo: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: beta') }) },
+    { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z')] } },
+  );
+  publish(sim, JSON.stringify({ contract: SNAPSHOT_CONTRACT, products: [{ slug: 'alpha', release: { tag: 'v2', publishedAt: '2026-10-01T00:00:00.000Z' } }, { slug: 'zulu', release: null }] }));
+  const one = await build(sim);
+  const two = await build(sim);
+  assert.equal(readFileSync(join(one.root, SNAPSHOT_FILE), 'utf8'), readFileSync(join(two.root, SNAPSHOT_FILE), 'utf8'), 'the same snapshot, byte for byte');
+
+  const reportOf = async (root) => catalogReport(await loadBuiltCatalog({ root, config, snapshotFile: join(root, SNAPSHOT_FILE) }));
+  const report = await reportOf(one.root);
+  assert.equal(report.markdown, (await reportOf(two.root)).markdown, 'the same text');
+  assert.doesNotMatch(report.markdown, /\b20\d\d-\d\d-\d\dT\d\d:\d\d(?!:00\.000Z\))/, 'no date but those of the releases it names');
+  assert.deepEqual(report.warnings, [
+    `product skipped — ${one.snapshot.problems[0].message}`,
+    `product gone since the last deployment — ${one.snapshot.problems[2].message}`,
+    `release receded since the last deployment — ${one.snapshot.problems[1].message}`,
+  ]);
+  assert.match(report.lines[1], /^problems: 2 unpublished \(a product not published\), 0 partial \(a product published without one of its parts\), 1 notice \(nothing left out\)$/);
+  assert.match(report.markdown, /\nProblems: 2 unpublished \(a product not published\), 0 partial .*, 1 notice \(nothing left out\)\.\n/);
+  assert.match(report.markdown, /### Products skipped \(not published\)\n\n- repository bravo \(9_Assets\/zurp\.yml\): field `status`/);
+  assert.match(report.markdown, /### Products gone since the last deployment \(not published\)\n\n- product zulu: published by the last deployment/);
+  assert.match(report.markdown, /### Releases receded since the last deployment\n\n- product alpha: its latest release is v1 .*, the last deployment published v2/);
+
+  // The build writes the Markdown where a deployment takes it (REPORT_FILE), the same text.
+  const file = join(one.root, REPORT_FILE);
+  publishCatalogReport(report, { env: {}, log: () => {}, file });
+  assert.equal(readFileSync(file, 'utf8'), report.markdown);
+  assert.equal(REPORT_FILE, '.zurp-catalog/report.md');
+});
+
+// 8 -------------------------------------------------------------------------------------------------
+test('8. deploy.yml pushes the snapshot and the report of the build with the kit, where the engine reads them back, and commits only a difference', () => {
+  const workflow = yaml.load(readFileSync(join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8'));
+  const build = workflow.jobs.build.steps;
+  const at = (match) => build.findIndex(match);
+  const gateAt = at((s) => /^node zurp-o-matic\/publish-gate\.mjs\s*$/.test(s.run ?? ''));
+  const uploadAt = at((s) => (s.uses ?? '').startsWith('actions/upload-artifact@') && s.with?.name === 'catalog');
+  assert.ok(uploadAt > gateAt && gateAt > -1, 'sent after the publication gate');
+  assert.deepEqual(build[uploadAt].with.path.trim().split('\n'), [SNAPSHOT_FILE, REPORT_FILE], 'the snapshot and the report of the build');
+  assert.equal(build[uploadAt].with['if-no-files-found'], 'error');
+
+  const job = workflow.jobs['org-readme'];
+  const steps = job.steps;
+  const download = steps.findIndex((s) => (s.uses ?? '').startsWith('actions/download-artifact@') && s.with?.name === 'catalog');
+  const checkout = steps.findIndex((s) => (s.uses ?? '').startsWith('actions/checkout@'));
+  assert.equal(steps[checkout].with.repository, '${{ needs.build.outputs.org-readme-repo }}', 'the repository of the organisation README, the only one written');
+  const copy = steps.find((s) => /cp catalog\/remote\.json /.test(s.run ?? ''));
+  assert.ok(download > -1 && copy, 'downloaded and copied');
+  assert.ok(copy.run.includes(`cp catalog/remote.json org/${PUBLISHED_SNAPSHOT}\n`), `the snapshot at ${PUBLISHED_SNAPSHOT}, where compare.mjs reads it`);
+  assert.ok(copy.run.includes(`cp catalog/report.md org/${PUBLISHED_REPORT}\n`), `the report at ${PUBLISHED_REPORT}`);
+  const commit = steps.find((s) => s.name === 'Commit if changed');
+  const dir = PUBLISHED_SNAPSHOT.split('/')[0];
+  assert.match(commit.run, new RegExp(`^git add -A profile/README\\.md readme-kit ${dir}\\n`, 'm'), 'added with the kit');
+  assert.match(commit.run, /if git diff --cached --quiet; then .*exit 0; fi/, 'a commit only when something changed');
+  assert.equal(PUBLISHED_REPORT.split('/')[0], dir);
+});
