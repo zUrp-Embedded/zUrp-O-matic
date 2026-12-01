@@ -36,6 +36,7 @@ import { githubBackend, simulatorBackend } from '../catalog/source.mjs';
 import { BASE_SHEET_FIELDS, DEDUCED } from '../catalog/fields.mjs';
 import { readRepoProducts } from '../catalog/read.mjs';
 import { KINDS, failsStrict, problem } from '../catalog/problems.mjs';
+import { REPORT_FILE } from '../catalog/report.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
 import {
   CHECK_CONFIG,
@@ -580,7 +581,7 @@ test(`8. the signal workflow: written from the engine's template when the site's
 });
 
 // 9 ------------------------------------------------------------------------------------------------
-test('9. the members against the kit, after it: a signal workflow absent or different, a README absent, without a block or with a block edited — each a notice naming the repository and the file or the block; as is, nothing; in the log and the job summary; never a failure, strict included', async () => {
+test('9. the members against the kit, after it: a signal workflow absent or different, a README absent, without a block or with a block edited — each a notice naming the repository and the file or the block; as is, nothing; in the log, the job summary and at the end of the build\'s report, which the deployment publishes — all of them, past the annotations GitHub shows for a step, the last annotation counting the others and naming that report; never a failure, strict included', async () => {
   const root = await gizmoRoot((c) => ((c.site = 'https://gizmo-works.github.io'), (c.strict = true)));
   const sim = join(root, 'sim', 'repos');
   const summary = join(root, 'summary.md');
@@ -589,9 +590,16 @@ test('9. the members against the kit, after it: a signal workflow absent or diff
       encoding: 'utf8',
       env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary },
     });
-  const said = (stdout) => stdout.split('\n').filter((l) => l.startsWith('  member out of step with the README kit (product published) — ')).map((l) => l.slice(l.indexOf(' — ') + 3));
+  const LABEL = 'member out of step with the README kit (product published) — ';
+  const said = (stdout) => stdout.split('\n').filter((l) => l.startsWith(`  ${LABEL}`)).map((l) => l.slice(l.indexOf(' — ') + 3));
+  const annotations = (stdout) => stdout.split('\n').filter((l) => l.startsWith('::warning ')).map((l) => l.slice('::warning title=catalog::'.length));
+  const reportFile = join(root, REPORT_FILE);
+  const published = `https://github.com/${readConfig(root).orgReadmeRepo}/blob/HEAD/zurp-o-matic/report.md`;
+  assert.equal(published, 'https://github.com/Gizmo-Works/.github/blob/HEAD/zurp-o-matic/report.md');
+  const sectionOf = (notices) => `## Members against the README kit\n\n3 member(s) checked against the README kit — the header and the footer blocks of their README.md, their signal workflow against readme-kit/${FILE}, and their CI for the line of the check of ${CHECK_STEP}: ${notices.length} notice(s), nothing left out of the publication.\n\n### Members out of step with the README kit (the product is published)\n\n${notices.map((m) => `- ${m}`).join('\n')}\n\n`;
 
   // No member holds anything yet: every one said, four times; the kit written, exit 0 (strict).
+  // No report of the build beside the snapshot: the notices are written in none, and it is said.
   let run = kitRun();
   assert.equal(run.status, 0, run.stderr);
   assert.ok(
@@ -600,12 +608,29 @@ test('9. the members against the kit, after it: a signal workflow absent or diff
     ),
     run.stdout,
   );
-  assert.deepEqual(said(run.stdout), ['Anvil', 'Sprocket', 'Widget'].flatMap((r) => [
+  const all = ['Anvil', 'Sprocket', 'Widget'].flatMap((r) => [
     `repository ${r}: no ${WORKFLOW} — the site is not signalled when the repository changes; copy readme-kit/${FILE} of the README kit there, as is`,
     `repository ${r}: no ${MEMBER_CI} — the check of the organisation does not run in its CI; paste the line of ${CHECK_STEP} of the README kit in it, once, as is`,
     `repository ${r}: no README.md — its header block (readme-kit/repos/${r.toLowerCase()}.md of the README kit) is not pasted`,
     `repository ${r}: no README.md — its footer block (readme-kit/footer.md of the README kit) is not pasted`,
-  ]));
+  ]);
+  assert.deepEqual(said(run.stdout), all, 'the log: every notice, in full');
+  assert.ok(run.stdout.includes(`README kit: the notices of the members are written in no report — no ${SNAPSHOT_DIR}/report.md (written by the build, beside its snapshot)\n`), run.stdout);
+  assert.ok(!existsSync(reportFile), 'no report made up');
+  // 12 notices, 10 annotations: the first 9, then the count of the 3 others — the log and the job summary hold them.
+  const capped = (where) => [...all.slice(0, 9).map((m) => `${LABEL}${m}`), `3 more warning(s) not annotated — GitHub shows 10 per step; all 12, each in full, are ${where}`];
+  assert.deepEqual(annotations(run.stdout), capped('in the log of this step and the job summary'));
+
+  // The build's report beside the snapshot: the notices at its end, all 12, member by member; the last
+  // annotation names it, published. The kit run once more replaces them, never adds them twice.
+  const BUILT = '## Catalog of this build\n\nThe report of the build, as it wrote it.\n\n';
+  writeFileSync(reportFile, BUILT);
+  for (let i = 0; i < 2; i++) {
+    run = kitRun();
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(readFileSync(reportFile, 'utf8'), BUILT + sectionOf(all), 'the report: every notice, in full');
+    assert.deepEqual(annotations(run.stdout), capped(`in the report the deployment publishes, ${published}`));
+  }
   const ref = readKit(join(root, KIT_DIR));
   const workflow = ref.get(`readme-kit/${FILE}`);
   const footer = ref.get('readme-kit/footer.md');
@@ -636,6 +661,9 @@ test('9. the members against the kit, after it: a signal workflow absent or diff
   assert.ok(!readFileSync(join(root, SNAPSHOT_FILE), 'utf8').includes('Written by hand'), 'the READMEs are not in the snapshot');
   assert.deepEqual(memberFiles.members.map((m) => [m.repo, m.files['README.md'] !== null, m.files[WORKFLOW] !== null, m.files[MEMBER_CI] !== null]), [['Anvil', true, true, true], ['Sprocket', true, true, true], ['Widget', true, false, false]]);
   assert.deepEqual(JSON.parse(readFileSync(join(root, SNAPSHOT_DIR, MEMBER_FILES_NAME), 'utf8')), memberFiles, 'kept beside the snapshot');
+  // The build writes its report again, beside the snapshot (a site's astro.config.mjs).
+  assert.ok(!existsSync(reportFile), 'the build starts its folder anew');
+  writeFileSync(reportFile, BUILT);
   rmSync(summary, { force: true });
   run = kitRun();
   assert.equal(run.status, 0, run.stderr);
@@ -649,17 +677,36 @@ test('9. the members against the kit, after it: a signal workflow absent or diff
     'repository Widget, README.md: no header block — paste readme-kit/repos/widget.md of the README kit once, as is',
     'repository Widget, README.md: its footer block differs from readme-kit/footer.md of the README kit — paste it again, as is',
   ];
-  // The log: the count, a line per notice, a `::warning::` annotation each; Anvil, as is, says nothing.
+  // The log: the count, a line per notice, a `::warning::` annotation each (8, under the cap: no
+  // count); Anvil, as is, says nothing.
   assert.match(run.stdout, /\n3 member\(s\) checked against the README kit — .*: 8 notice\(s\), nothing left out of the publication\n/);
   assert.deepEqual(said(run.stdout), expected);
   for (const m of expected) assert.ok(run.stdout.includes(`::warning title=catalog::member out of step with the README kit (product published) — ${m}\n`), m);
+  assert.deepEqual(annotations(run.stdout), expected.map((m) => `${LABEL}${m}`));
   assert.ok(!run.stdout.includes('repository Anvil'), 'Anvil holds the kit as is');
+  // The report: the 8 in place of the 12.
+  assert.equal(readFileSync(reportFile, 'utf8'), BUILT + sectionOf(expected));
   // The job summary: the section, a line per notice.
   const md = readFileSync(summary, 'utf8');
   assert.ok(md.startsWith('## Members against the README kit\n\n3 member(s) checked against the README kit'), md);
   assert.ok(md.includes(`### Members out of step with the README kit (the product is published)\n\n${expected.map((m) => `- ${m}`).join('\n')}\n`), md);
   // The engine wrote nothing in the members.
   assert.equal(JSON.stringify([...readKit(sim)]), before, 'the member repositories unchanged');
+
+  // Every member as the kit gives it: no notice — the build's report left as it wrote it, byte for
+  // byte, no annotation.
+  for (const [repo, slug] of [['Sprocket', 'sprocket'], ['Widget', 'widget']]) {
+    write(repo, 'README.md', `${header(slug)}\n# ${repo}\n\n${footer}`);
+    write(repo, WORKFLOW, workflow);
+    write(repo, MEMBER_CI, `jobs:\n  test:\n    steps:\n      - run: ${line}\n`);
+  }
+  await readAndSnapshot({ root, env: SIMULATOR });
+  writeFileSync(reportFile, BUILT);
+  run = kitRun();
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /\n3 member\(s\) checked against the README kit — .*: 0 notice\(s\), nothing left out of the publication\n/);
+  assert.deepEqual(annotations(run.stdout), []);
+  assert.equal(readFileSync(reportFile, 'utf8'), BUILT, 'the build\'s report, as it wrote it');
 
   // A notice: nothing left out, never in the strict mode's kinds.
   assert.equal(KINDS['member-kit'], 'notice');

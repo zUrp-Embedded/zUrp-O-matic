@@ -437,7 +437,10 @@ your configuration: `readme-kit/README.md` of `Acme-Tools/.github`. Send the mem
   check from `Acme-Tools/.github` at each run (§ 7.2);
 - the header and the footer of its README, pasted once.
 
-At each build, the report says each member out of step with the kit — never a failure.
+At each build, the report says each member out of step with the kit — never a failure. Every one
+of these notices is in `zurp-o-matic/report.md` of `Acme-Tools/.github`, at its end, which anyone
+reads without being signed in. The annotations of the run show only 10 warnings per step (GitHub's
+cap); past it, the last annotation counts the others and points to that file.
 
 ## 10. Updating the engine
 

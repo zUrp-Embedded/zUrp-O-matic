@@ -50,7 +50,11 @@
 // is compared with what the kit gives it — the header block of its product, the footer block, the
 // signal workflow, the line of the check in its CI —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
 // Actions, in the job summary (catalog/report.mjs, memberKitReport). Never a failure: the kit is
-// written, the exit status is 0, the strict mode included.
+// written, the exit status is 0, the strict mode included. Every notice is also written at the end
+// of the build's report, report.md beside the snapshot, which the deployment publishes after the
+// kit in the repository of the organisation README (catalog/compare.mjs, PUBLISHED_REPORT): the
+// annotations of a step are capped by GitHub, that file holds them all. Without a notice, the
+// report is left as the build wrote it.
 //
 // WHY NOT COMMITTED. Part of the catalog is read on GitHub at build time (the product
 // repositories' sheets and releases): a committed file could not be the truth of the org README, it
@@ -145,7 +149,7 @@ import {
   memberKitProblems,
   parseMemberFiles,
 } from './catalog/member-kit.mjs';
-import { memberKitReport, publishCatalogReport } from './catalog/report.mjs';
+import { REPORT_FILE, memberKitReport, publishCatalogReport, publishedReportUrl, withMemberKitReport } from './catalog/report.mjs';
 
 /** The engine's folder. */
 const ENGINE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -717,5 +721,17 @@ if (!existsSync(memberFilesFile)) {
     workflow: signalWorkflow === null ? null : { file: SIGNAL_FILE, text: signalWorkflow },
     check: { file: CHECK_STEP, line: check.line },
   });
-  publishCatalogReport(memberKitReport({ members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, check: CHECK_STEP, problems }));
+  const checked = { members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, check: CHECK_STEP, problems };
+  // The notices at the end of the build's report, beside the snapshot: what the deployment publishes.
+  const reportFile = join(dirname(memberFilesFile), basename(REPORT_FILE));
+  let published = null;
+  if (existsSync(reportFile)) {
+    const text = readFileSync(reportFile, 'utf8');
+    const next = withMemberKitReport(text, memberKitReport(checked));
+    if (next !== text) writeFileSync(reportFile, next);
+    if (problems.length) published = publishedReportUrl(config.orgReadmeRepo);
+  } else if (problems.length) {
+    console.log(`README kit: the notices of the members are written in no report — no ${fileLabel(reportFile)} (written by the build, beside its snapshot)`);
+  }
+  publishCatalogReport(memberKitReport({ ...checked, published }));
 }

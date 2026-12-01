@@ -52,7 +52,8 @@
 //   nature-notice          notice       reported  its sheet declares its natures wrong — unknown, listed twice, `custom` and its label at odds (natures.mjs, read.mjs)
 //
 // A `member-kit` is found AFTER the kit, which renders what a member should hold (../readme-kit.mjs,
-// member-kit.mjs): it is in the kit's log and the job summary, never in the snapshot — the strict
+// member-kit.mjs): it is in the kit's log, the job summary and the report the deployment publishes
+// (report.mjs, withMemberKitReport: the kit writes it at the end), never in the snapshot — the strict
 // mode, which reads the snapshot's, never sees one, and it is no reason to fail anyway: a member's
 // README is not the catalog's, its product is published.
 
