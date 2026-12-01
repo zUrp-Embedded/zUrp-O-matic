@@ -6,6 +6,8 @@ slogan: Your repositories are the catalog.
 category: Tool
 section: tools
 status: wip
+kinds: [software]
+docs: https://github.com/zUrp-Embedded/zUrp-O-matic/blob/main/zurp-o-matic/setup/README.md
 
 description:
   - >-
@@ -59,11 +61,13 @@ fileStatus:
     text: "The pack: the engine's folder, its own test suite, its manifest, its update rule"
   - state: done
     text: The member's contract generated from the schema
-  - state: in-progress
-    text: The GitHub setup guide and the member template
-  - state: in-progress
+  - state: done
+    text: The GitHub setup guide
+  - state: done
+    text: The member template
+  - state: done
     text: Two sites on one engine
-  - state: in-progress
+  - state: done
     text: A project's kinds, and the upstream check in its CI
   - state: out-of-scope
     text: "Rendering pages: Astro does it"

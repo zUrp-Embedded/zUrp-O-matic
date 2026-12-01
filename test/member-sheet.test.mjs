@@ -29,6 +29,7 @@ import yaml from 'js-yaml';
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
+import { evaluateNatures } from '../zurp-o-matic/catalog/natures.mjs';
 import { readSheetData } from '../sites/zurp-embedded/src/lib/sheet-data.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -119,7 +120,12 @@ test('4. every entry of the file status is kept, as written', async () => {
 
 test('5. a field zUrp Embedded’s contract does not know skips the product — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
   // `kinds` and `docs` are fields of the engine's base (zurp-o-matic/catalog/natures.mjs): read, the product published.
-  const natures = await readAsEmbedded((t) => `${t}\nkinds: [software]\ndocs: https://example.org\n`);
+  // The sheet's own `kinds` and `docs` are taken out first: written twice, the YAML would be refused.
+  const natures = await readAsEmbedded((t) => {
+    const without = t.replace(/^(kinds|docs):.*\n/gm, '');
+    assert.doesNotMatch(without, /^(kinds|docs):/m);
+    return `${without}\nkinds: [software]\ndocs: https://example.org\n`;
+  });
   assert.ok(natures.product, `kinds and docs: the product is read: ${JSON.stringify(natures.problems)}`);
   assert.deepEqual([natures.product.kinds, natures.product.docs], [['software'], 'https://example.org']);
   assert.deepEqual(natures.problems, [], 'kinds and docs: nothing skipped nor reported');
@@ -135,4 +141,12 @@ test('5. a field zUrp Embedded’s contract does not know skips the product — 
   const { data } = await readAsEmbedded((t) => t.replace(/better: higher/, 'better: louder'));
   assert.equal(data.measurements, null, 'a wrong reference leaves its only result out');
   assert.ok(data.problems.some((p) => /reference\.better/.test(p)), JSON.stringify(data.problems));
+});
+
+test('6. the sheet declares its natures, and the check of zUrp Embedded finds nothing to say of them: software, its docs the setup guide on GitHub', async () => {
+  const { config, product } = await readAsEmbedded();
+  assert.deepEqual(product.kinds, ['software']);
+  assert.match(product.docs, /^https:\/\/github\.com\/zUrp-Embedded\/zurp-o-matic\/blob\/main\/zurp-o-matic\/setup\/README\.md$/i);
+  assert.ok(existsSync(join(ROOT, 'zurp-o-matic', 'setup', 'README.md')), 'the guide docs points to is a file of this repository');
+  assert.deepEqual(evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null), [], 'no fault of declaration, no requirement unmet');
 });
