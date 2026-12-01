@@ -104,53 +104,64 @@ test('1. the four fields of the base: `kinds` a list of texts (empty included), 
 });
 
 // 2 -------------------------------------------------------------------------------------------------
-test('2. the engine\'s natures: hardware a file of the manual `assembly`, firmware `flash`, software `docs` or the field `docs`, web the field `url`, custom nothing — a file of the manual counts delivered and not empty without its front matter, in one language', async () => {
+test('2. the engine\'s natures: hardware a file of the manual `assembly`, firmware `setup`, software `docs` or the field `docs`, web the field `url`, custom nothing — a file of the manual counts delivered and not empty without its front matter, in one language', async () => {
   assert.deepEqual(DEFAULT_NATURES, {
     hardware: { requires: [{ manual: 'assembly' }] },
-    firmware: { requires: [{ manual: 'flash' }] },
+    firmware: { requires: [{ manual: 'setup' }] },
     software: { requires: [{ anyOf: [{ manual: 'docs' }, { field: 'docs' }] }] },
     web: { requires: [{ field: 'url' }] },
     custom: { requires: [] },
   });
-  assert.deepEqual(manualNamesRequired(DEFAULT_NATURES), ['assembly', 'flash', 'docs']);
+  assert.deepEqual(manualNamesRequired(DEFAULT_NATURES), ['assembly', 'setup', 'docs']);
   assert.ok(Object.isFrozen(DEFAULT_NATURES.software.requires[0].anyOf[0]), 'the engine\'s natures are never changed by a caller');
   assert.deepEqual([...REQUIREMENT_FORMS], ['manual', 'field', 'repoFile', 'anyOf']);
 
   // Through the read: what the snapshot carries is what the requirements see.
   const all = 'kinds: [hardware, firmware, software, web]\n';
   const sim = makeSim({
-    // Every requirement met: each manual in one language (French for flash), docs by its file.
+    // Every requirement met: each manual in one language (French for setup), docs by its file.
     met: acmeRepo(sheet(`${all}url: https://met.example.org/\n`), {
       'hardware/manual/assembly.en.md': md('## Build it'),
-      'hardware/manual/flash.fr.md': md('## Flasher'),
+      'hardware/manual/setup.fr.md': md('## Flasher'),
       'hardware/manual/docs.en.md': md('## Docs'),
     }),
     // software by its field `docs`, no file.
     linked: acmeRepo(sheet('kinds: [software]\ndocs: https://docs.example.org/linked\n')),
-    // Nothing met: an assembly that is only a front matter, a flash not UTF-8 (not delivered), docs blank.
+    // Nothing met: an assembly that is only a front matter, a setup not UTF-8 (not delivered), docs blank.
     hollow: acmeRepo(sheet(all), {
       'hardware/manual/assembly.en.md': md(''),
-      'hardware/manual/flash.en.md': Buffer.from([0x23, 0x20, 0xff, 0xfe]),
+      'hardware/manual/setup.en.md': Buffer.from([0x23, 0x20, 0xff, 0xfe]),
       'hardware/manual/docs.en.md': '   \n\n',
     }),
     custom: acmeRepo(sheet('kinds: [custom]\ncustom: lens kit\n')),
+    // firmware alone: a setup in one language meets it; without a setup it is not met, a file of
+    // another name (the flash it once was) counting for nothing.
+    flashed: acmeRepo(sheet('kinds: [firmware]\n'), { 'hardware/manual/setup.en.md': md('## Flash it') }),
+    unset: acmeRepo(sheet('kinds: [firmware]\n'), { 'hardware/manual/flash.en.md': md('## Flash it') }),
   });
   const { snapshot, root } = await buildSim(sim);
   const by = Object.fromEntries(snapshot.products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['custom', 'hollow', 'linked', 'met']);
+  assert.deepEqual(Object.keys(by).sort(), ['custom', 'flashed', 'hollow', 'linked', 'met', 'unset']);
   assert.deepEqual(evaluated(by.met), []);
   assert.deepEqual(evaluated(by.linked), []);
   assert.deepEqual(evaluated(by.custom), [], 'custom requires nothing');
+  assert.deepEqual(evaluated(by.flashed), [], 'firmware met by its setup');
+  assert.deepEqual(
+    evaluateNatures(by.unset, DEFAULT_NATURES, 'done').map((f) => [f.nature, f.requirement]),
+    [['firmware', { manual: 'setup' }]],
+    'firmware without a setup: not met, its flash file delivered and counting for nothing',
+  );
+  assert.ok(by.unset.manual.tabs.some((t) => t.id === 'flash'), 'the flash file is delivered');
   assert.deepEqual(
     evaluateNatures(by.hollow, DEFAULT_NATURES, 'done').map((f) => [f.nature, f.requirement]),
     [
       ['hardware', { manual: 'assembly' }],
-      ['firmware', { manual: 'flash' }],
+      ['firmware', { manual: 'setup' }],
       ['software', { anyOf: [{ manual: 'docs' }, { field: 'docs' }] }],
       ['web', { field: 'url' }],
     ],
   );
-  assert.ok(!by.hollow.manual.tabs.some((t) => t.id === 'flash'), 'the unreadable flash is not delivered');
+  assert.ok(!by.hollow.manual.tabs.some((t) => t.id === 'setup'), 'the unreadable setup is not delivered');
   // Neither a missing requirement nor a declaration that is right is a problem of the build.
   assert.deepEqual(of(snapshot, 'nature-notice'), []);
   rmSync(root, { recursive: true, force: true });

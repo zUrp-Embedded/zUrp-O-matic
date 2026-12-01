@@ -47,7 +47,7 @@ export const REQUIREMENT_FORMS = /** @type {const} */ (['manual', 'field', 'repo
  */
 export const DEFAULT_NATURES = deepFreeze({
   hardware: { requires: [{ manual: 'assembly' }] },
-  firmware: { requires: [{ manual: 'flash' }] },
+  firmware: { requires: [{ manual: 'setup' }] },
   software: { requires: [{ anyOf: [{ manual: 'docs' }, { field: 'docs' }] }] },
   web: { requires: [{ field: 'url' }] },
   [CUSTOM_NATURE]: { requires: [] },
