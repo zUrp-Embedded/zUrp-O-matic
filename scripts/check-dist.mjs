@@ -40,6 +40,7 @@
 // not cite is no contract). Nor is the structure of dist/ (which pages it holds): the site's.
 //
 // Fails (exit 1) when:
+//   - the built catalog cannot be read, or holds no product (the checks that do not need it still run);
 //   - an image file in dist/ weighs more than 600 KB (614 400 bytes);
 //   - for a product whose built catalog holds an ESP Web Tools publication (ticket #101,
 //     src/lib/install.mjs): its manifest <slug>/firmware/<id>/manifest.json is missing, not of the
@@ -63,6 +64,8 @@
 //     every image of the panels a file of dist/, those of the texts the site's WebP variants at
 //     most 1600 px wide; a file of dist/ is the original of an image of the manual, byte for byte
 //     (the site serves its own variants only), or dist/<slug>/manual/ exists;
+//   - (scripts/lib/check-manual.mjs) a text file of dist/ holds ZURP-NOT-PUBLISHED, the marker of
+//     the simulator's manual files the site must not show: each such file is named;
 //   - for EVERY product (ticket #117, scripts/lib/check-manual.mjs): its page has not exactly one
 //     GitHub link to its repository, « GitHub ↗ » (content/site.yml) in a new tab, on the row of the
 //     manual's tabs after the tab list — without a manual, under the pitch, before « About »;
@@ -80,7 +83,7 @@ import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { benchDirProblems, espDirProblems, installBlockProblems, strayBenchProblems } from './lib/check-install.mjs';
-import { manualOriginalProblems, manualPageProblems, repoLinkProblems } from './lib/check-manual.mjs';
+import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
 import { siteContent } from '../src/lib/content.mjs';
@@ -119,8 +122,15 @@ console.log(`Images in dist/: ${images.length} (ceiling ${MAX_IMAGE_BYTES} bytes
 
 // --- 2. The catalog the site was built with ---------------------------------------------------------
 // What the pages read: each product with the site's interpretation (src/data/catalog.ts does the same).
-const built = await loadBuiltCatalog();
-const catalog = { ...built, products: built.products.map((p) => withInterpretation(p, (sha256) => readFileSync(artifactFile(repoRoot, sha256)))) };
+// A catalog that cannot be read is a problem of the verdict, not a crash: the checks of dist/ alone
+// (1., 4.'s marker, 6.) still say theirs.
+let catalog = { read: 'unread', products: [] };
+try {
+  const built = await loadBuiltCatalog();
+  catalog = { ...built, products: built.products.map((p) => withInterpretation(p, (sha256) => readFileSync(artifactFile(repoRoot, sha256)))) };
+} catch (e) {
+  errors.push(`the built catalog cannot be read (run the build first): ${e.message}`);
+}
 const slugs = catalog.products.map((p) => p.slug);
 if (slugs.length === 0) errors.push('the built catalog holds no product');
 console.log(`Catalog source of the build: ${catalog.read} — ${slugs.length} product(s): ${slugs.join(', ')}`);
@@ -154,6 +164,11 @@ console.log(
   `Manual: ${catalog.products.filter((p) => manualTabs(p)).map((p) => `${p.slug} (${manualTabs(p).map((t) => t.id).join(', ')})`).join(', ') || 'none'}; ` +
     `${catalog.products.reduce((n, p) => n + (p.manual?.images.length ?? 0), 0)} image(s) of manuals`,
 );
+// Every file the engine delivers reaches the site, whatever its name (ticket #66): one it does not
+// show — outside the vocabulary of its tabs — carries, in the simulator, a marker no file of dist/ holds.
+const unpublished = unpublishedProblems(files);
+errors.push(...unpublished);
+console.log(`Manual files not published: ${unpublished.length ? `${unpublished.length} file(s) of dist/` : 'no file of dist/'} hold ${UNPUBLISHED_MARKER}`);
 
 // --- 5. The GitHub link of each product page, on the row of its tabs ------------------------------
 const productTexts = siteContent(repoRoot).product;
@@ -180,4 +195,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, every GitHub link on its row, every style straight and still but for the chosen exceptions.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, every style straight and still but for the chosen exceptions.');

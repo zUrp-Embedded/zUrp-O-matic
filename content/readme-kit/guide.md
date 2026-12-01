@@ -462,10 +462,12 @@ de `9_Assets/manual/`, au nom fixe :
 | {{{title}}} | `{{{id}}}.en.md` | {{{holds}}} |
 {{/manualTabs}}
 
-- **Aucun autre nom n'est publié.** Un fichier `.md` de `9_Assets/manual/` dont le nom n'est pas
-  `<onglet>.<langue>.md`, avec un onglet de ce vocabulaire et une langue parmi {{{manualLangs}}}
-  (`api.en.md`, `Overview.md`, `setup.md`, `notes.en.md`…), n'est pas publié, et il est **signalé
-  au build** (voir plus bas). Les images du manuel, et ce qui est rangé dans un sous-dossier, ne
+- **Tout fichier est livré, seuls ces onglets sont affichés.** Chaque fichier `<nom>.<langue>.md`
+  de `9_Assets/manual/` est lu et livré au site, quel que soit son nom ; la page n'en montre que les
+  onglets de ce vocabulaire, dans une langue parmi {{{manualLangs}}}. Un fichier d'un autre nom
+  (`api.en.md`, `notes.en.md`…) n'est affiché nulle part, et il est **signalé au build** (voir plus
+  bas) ; un `.md` qui n'est pas nommé `<nom>.<langue>.md` (`Overview.md`, `setup.md`…) n'est pas
+  lu, et il est signalé de même. Les images du manuel, et ce qui est rangé dans un sous-dossier, ne
   sont pas concernés.
 - **Les titres des onglets sont ceux du site**, pas ceux du projet : le fichier n'en porte pas.
 - **Un onglet sans fichier n'apparaît pas.** Un produit sans aucun fichier de manuel garde sa page
@@ -517,8 +519,8 @@ s'il n'existe pas déjà sous un autre nom, et s'il peut servir à d'autres prod
 demande. L'onglet sert alors à tous les produits, avec le même titre sur toutes les pages : le
 projet écrit son fichier, et le site le publie au build suivant.
 
-Tant que l'onglet n'existe pas, son fichier est signalé au build et n'est pas publié : le reste
-du manuel l'est.
+Tant que l'onglet n'existe pas, son fichier est livré mais signalé au build, et la page ne
+l'affiche pas : le reste du manuel l'est.
 
 ### Ce que le site signale
 
@@ -527,7 +529,7 @@ produit, quels onglets ont été publiés et dans quelle langue, puis chaque pro
 nommant le dépôt et le fichier :
 
 - un fichier hors vocabulaire : un `.md` de `9_Assets/manual/` dont le nom n'est pas celui d'un
-  onglet (voir « Demander un onglet ») ;
+  onglet (voir « Demander un onglet »), ou qui n'est pas nommé `<nom>.<langue>.md` ;
 - une image écartée : absente, hors de `9_Assets/`, d'un autre format ou illisible ;
 - un titre de niveau 1 (`# …`) ;
 - un fichier illisible (pas du texte UTF-8).

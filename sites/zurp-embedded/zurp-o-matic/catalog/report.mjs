@@ -43,9 +43,9 @@
 // These are build messages, for the maintainer: not a text of the site (content/ holds those).
 //
 // Per product, what the engine READ of its manual, never what a page of the site shows of it: each
-// tab with a file read, in the order of the configuration's vocabulary (`vocabulary.manualTabs`),
-// with the languages of its files (manual.mjs) — the site chooses which one it shows, and the report
-// does not guess it.
+// name with a file read, in the order the engine delivered them (the names of their files), with the
+// languages of its files (manual.mjs) — the site chooses which names and which language it shows,
+// and the report does not guess it.
 //
 // Per product, the artifacts of its release: those published, then those its organisation does not
 // publish (artifacts.mjs, interpretation.mjs) — by name, the engine knows no format.
@@ -89,8 +89,8 @@ function artifactsState(product, problems) {
 }
 
 /**
- * What the report says the engine read of a product's manual: each tab read and the languages of its
- * files (`overview en/fr`), or « no manual »; and whether its organisation left a part of it out.
+ * What the report says the engine read of a product's manual: each name read and the languages of
+ * its files (`intro en/fr`), or « no manual »; and whether its organisation left a part of it out.
  * @param {{ slug: string, manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string }> }> } }} product
  * @param {Array<{ kind: string, repo: string, file: string | null }>} problems
  */

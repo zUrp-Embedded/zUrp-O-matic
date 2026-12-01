@@ -102,6 +102,12 @@ jobs:
           node-version: 24
           cache: npm
 
+      # The engine's folder is the version installed, untouched (zurp-o-matic/integrity.mjs, against
+      # its manifest zurp-o-matic/SHA256SUMS): an engine edited in place, or a file added to it, stops
+      # here, before anything is built or deployed — the engine is updated by replacing its folder.
+      - name: Engine integrity (zurp-o-matic/ as installed)
+        run: node zurp-o-matic/integrity.mjs
+
       - name: Install dependencies
         run: npm ci
 

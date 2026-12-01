@@ -330,37 +330,6 @@ test('3. an invalid manifest, or a file it names that is not delivered — not a
   assert.match(report.lines.find((l) => l.includes('repository delta')), /artifacts v2: published gizmo_2\.0\.0_stm32f411\.hex; not published manifest\.json; a part LEFT OUT \(problems below\)$/);
 });
 
-// 3b ------------------------------------------------------------------------------------------------
-test('3b. the catalog report says, per product, the artifacts of its release — those the site publishes, those it does not —, « no release artifact », or that the site left a part out', () => {
-  const file = (name, published = true) => ({ kind: 'x', name, size: 1, url: null, sha256: null, published });
-  const product = (slug, artifacts) => ({ slug, name: slug, origin: `repository ${slug}`, repo: `https://github.com/zUrp-Astronomics/${slug}`, artifacts });
-  const products = [
-    product('esp', { tag: 'v1.0.0', files: [file('esp_1.0.0_esp32s3.bin'), file('manifest.json')] }),
-    product('files', { tag: 'v2.0.0', files: [file('files_2.0.0_rpi4.img.xz'), file('files_2.0.0_stm32f411.hex')] }),
-    product('both', { tag: 'v3.0.0', files: [file('both_3.0.0_stm32f103.hex'), file('both_3.0.0_x.bin', false)] }),
-    product('none', null),
-    product('refused', { tag: 'v1', files: [file('manifest.json', false)] }),
-  ];
-  const problems = [problem(LEFT_OUT, { repo: 'refused', release: 'v1', file: 'manifest.json', field: 'builds', message: 'repository refused, release "v1" (manifest.json): ESP manifest rejected, the ESP install not published — field `builds`: missing' })];
-  const report = catalogReport({ read: 'test', products, problems });
-  const line = (slug) => report.lines.find((l) => l.startsWith(`  ${slug} `));
-
-  assert.match(line('esp'), /  artifacts v1\.0\.0: published esp_1\.0\.0_esp32s3\.bin, manifest\.json$/, 'the release and the files published');
-  assert.match(line('files'), /  artifacts v2\.0\.0: published files_2\.0\.0_rpi4\.img\.xz, files_2\.0\.0_stm32f411\.hex$/);
-  assert.match(line('both'), /  artifacts v3\.0\.0: published both_3\.0\.0_stm32f103\.hex; not published both_3\.0\.0_x\.bin$/, 'a file the site does not publish');
-  assert.match(line('none'), /  no release artifact$/, 'a product without a release carrying an artifact');
-  assert.match(line('refused'), /  artifacts v1: not published manifest\.json; a part LEFT OUT \(problems below\)$/, 'a product whose manifest was rejected');
-  assert.match(report.lines[0], /5 product\(s\) published, .* 4 with release artifacts, 3 publishing some, 1 part\(s\) left out and 0 notice\(s\) of the organisation$/);
-  assert.deepEqual(report.warnings, ['left out by the organisation (product published) — repository refused, release "v1" (manifest.json): ESP manifest rejected, the ESP install not published — field `builds`: missing'], 'only the rejected manifest warns');
-
-  // The same in the job summary (GITHUB_STEP_SUMMARY): one row per product, its « Artifacts » cell.
-  assert.match(report.markdown, /\| Product \| Slug \| Origin \| Source link \| Artifacts \|/);
-  assert.match(report.markdown, /\| `esp` \| .* \| artifacts v1\.0\.0: published esp_1\.0\.0_esp32s3\.bin, manifest\.json \|/);
-  assert.match(report.markdown, /\| `none` \| .* \| no release artifact \|/);
-  assert.match(report.markdown, /\| `refused` \| .* \| artifacts v1: not published manifest\.json; a part LEFT OUT \(problems below\) \|/);
-  assert.match(report.markdown, /### Parts left out by the organisation \(the product is published\)\n\n- repository refused, release "v1" \(manifest\.json\): ESP manifest rejected/);
-});
-
 // 3c ------------------------------------------------------------------------------------------------
 test('3c. the strict mode on an invalid ESP manifest, through the real chain (readAndSnapshot, the configuration of zUrp Astronomics): strict, the build fails naming the repository, the release and manifest.json, nothing written; not strict, the product is published without its ESP', async () => {
   const sim = makeSim(

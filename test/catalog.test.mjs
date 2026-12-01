@@ -40,7 +40,7 @@ import yaml from 'js-yaml';
 import Mustache from 'mustache';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
-import { catalogSource, githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
@@ -128,67 +128,6 @@ async function built(root) {
   const snapshotFile = join(root, '.zurp-catalog', 'remote.json');
   return { snapshotFile, ...(await loadBuiltCatalog({ snapshotFile, root })) };
 }
-
-// 1 -------------------------------------------------------------------------------------------------
-// What may be published is the publication gate's (test/publish.test.mjs): the source is read anywhere.
-test('1. the build fails without a named catalog source; `simulator` is built on GitHub Actions too', async () => {
-  assert.throws(() => catalogSource({}), (e) => /no source named/.test(e.message) && /in the environment of the site's build/.test(e.message) && !/npm run/.test(e.message));
-  await assert.rejects(readAndSnapshot({ root: tempRoot(), env: {} }), /no source named/);
-  assert.throws(() => catalogSource({ ZURP_CATALOG: 'offline' }), /unknown source/);
-  const onActions = { ZURP_CATALOG: 'simulator', GITHUB_SERVER_URL: 'https://github.com' };
-  assert.equal(catalogSource(onActions), 'simulator');
-  const { snapshot } = await readAndSnapshot({ root: tempRoot(), env: onActions });
-  assert.equal(snapshot.source, 'simulator');
-  assert.ok(snapshot.products.length > 0, 'the simulator read on GitHub Actions');
-  assert.equal(catalogSource({ ZURP_CATALOG: 'github', GITHUB_SERVER_URL: 'https://github.com' }), 'github');
-});
-
-// 2 -------------------------------------------------------------------------------------------------
-test('2. an invalid repository sheet or an unreadable poster skips that product, the others are read', async () => {
-  const sim = makeSim({
-    alpha: gizmo(VALID_SHEET.replace('name: Gizmo\n', '')),
-    bravo: { ...gizmo(), '9_Assets/poster.png': 'not an image' },
-    charlie: gizmo(),
-  });
-  const { products, problems } = await readSim(sim);
-  const skipped = kindByRepo(problems, 'product-skipped');
-  assert.deepEqual(products.map((p) => p.slug), ['charlie']);
-  assert.deepEqual(skipped.map((s) => s.repo), ['alpha', 'bravo']);
-  assert.match(skipped[0].problems.join('\n'), /repository alpha .*field `name`: missing/);
-  assert.match(skipped[1].problems.join('\n'), /repository bravo .*field `poster`/);
-});
-
-// 3 -------------------------------------------------------------------------------------------------
-test('3. a repository without 9_Assets/zurp.yml is not in the catalog, without an error', async () => {
-  const sim = makeSim({ '.github': { 'profile/README.md': '# org\n' }, docs: { 'README.md': '# docs\n', '9_Assets/notes.txt': 'x' }, charlie: gizmo() });
-  const { products, problems } = await readSim(sim);
-  const skipped = kindByRepo(problems, 'product-skipped');
-  assert.deepEqual(products.map((p) => p.slug), ['charlie']);
-  assert.deepEqual(skipped, []);
-});
-
-// 4 -------------------------------------------------------------------------------------------------
-test('4. the status is the sheet’s, the version is the tag of the latest release; an unknown status skips the product', async () => {
-  const sheet = (status) => VALID_SHEET.replace('status: wip', `status: ${status}`);
-  const rel = (tag, at, more = {}) => ({ tag_name: tag, published_at: at, draft: false, prerelease: false, ...more });
-  const sim = makeSim(
-    { alpha: gizmo(sheet('released')), bravo: gizmo(sheet('wip')), charlie: gizmo(sheet('future')), delta: gizmo(sheet('beta')) },
-    {
-      releases: {
-        bravo: [rel('v1.0', '2026-09-01T00:00:00Z'), rel('v2.0-rc1', '2026-10-01T00:00:00Z', { prerelease: true }), rel('v3', '2026-10-05T00:00:00Z', { draft: true })],
-        delta: [rel('v1.0', '2026-09-01T00:00:00Z')],
-      },
-    },
-  );
-  const { products, problems } = await readSim(sim);
-  const skipped = kindByRepo(problems, 'product-skipped');
-  const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual([by.alpha.status, by.alpha.release], ['released', null], 'released by its sheet, without any release');
-  assert.deepEqual([by.bravo.status, by.bravo.release?.tag], ['wip', 'v2.0-rc1'], 'a release does not change the status');
-  assert.equal(by.charlie.status, 'future');
-  assert.deepEqual(skipped.map((s) => s.repo), ['delta']);
-  assert.match(skipped[0].problems.join('\n'), /field `status`: "beta" is not one of/);
-});
 
 // 5 -------------------------------------------------------------------------------------------------
 test('5. licences: a recognised spdx_id gives its stamp, NOASSERTION the generic one, null none; the hardware licence is the first line of LICENSE-HARDWARE, none without the file', async () => {
@@ -366,8 +305,13 @@ test('7. the README kit is generated from the built catalog: one header per prod
   assert.ok(guide.includes('### Demander un onglet') && guide.includes("à l'architecte du site"), 'how to ask for a tab');
   // The languages of § 7 are those the site shows (src/lib/manual.mjs), given by its interpretation: the engine has none.
   assert.equal(readmeKitValues.manualLangs, MANUAL_LANGS_SHOWN.map((l) => `\`${l}\``).join(', '));
-  assert.ok(guide.includes(`une langue parmi ${readmeKitValues.manualLangs}\n`), 'the languages of § 7, the site\'s');
-  assert.ok(guide.includes('**signalé\n  au build**'), 'a name outside the vocabulary is reported');
+  assert.ok(guide.includes(`  onglets de ce vocabulaire, dans une langue parmi ${readmeKitValues.manualLangs}. `), 'the languages of § 7, the site\'s');
+  // Every file is delivered by the engine; the site shows its tabs only, and reports the others.
+  assert.ok(guide.includes('**Tout fichier est livré, seuls ces onglets sont affichés.**'), 'every file delivered, the tabs shown');
+  assert.ok(guide.includes("de `9_Assets/manual/` est lu et livré au site, quel que soit son nom ; la page n'en montre que les\n"), 'whatever its name');
+  assert.ok(guide.includes("n'est affiché nulle part, et il est **signalé au build**"), 'a name outside the vocabulary is shown nowhere, and reported');
+  assert.ok(!guide.includes("Aucun autre nom n'est publié"), 'no file of another name is said to be left out by the engine');
+  assert.ok(guide.includes("son fichier est livré mais signalé au build, et la page ne\nl'affiche pas"), 'asking for a tab: the file of a tab that does not exist, delivered, reported, not shown');
   const template = readFileSync(join(ROOT, 'content', 'readme-kit', 'guide.md'), 'utf8');
   for (const t of tabs) assert.ok(!template.includes(`\`${t.id}.en.md\``) && !template.includes(`#${t.id}\``), `${t.id}: not written by hand in the template`);
   const org = readFileSync(join(out, 'profile', 'README.md'), 'utf8');
@@ -420,63 +364,6 @@ test('9. the signature image of the README footer is drawn from content/site.yml
   ]) {
     assert.ok(!original.equals(await image(editedSite(from, to))), `${to}: the image changes`);
   }
-});
-
-// 10 ------------------------------------------------------------------------------------------------
-test('10. every fault of a sheet skips its product, each problem naming the repository, the sheet and the field: missing, of the wrong type, out of the vocabulary, poster absent, refused or undecodable, unreadable YAML, reserved slug; a typo is an unknown field, a deduced field is refused as such', async () => {
-  const edit = (from, to) => {
-    assert.ok(VALID_SHEET.includes(from), from);
-    return VALID_SHEET.replace(from, to);
-  };
-  const sim = makeSim({
-    alpha: gizmo(edit('name: Gizmo\n', '')),
-    bravo: gizmo(edit('tagline: A gizmo.', 'tagline: 12')),
-    charlie: gizmo(edit('description:\n  - First paragraph.', 'description: One paragraph.')),
-    delta: gizmo(edit('section: gadgets', 'section: optics')),
-    echo: gizmo(edit('status: wip', 'status: beta')),
-    foxtrot: gizmo(edit('poster: poster.png', 'poster: gone.png')),
-    golf: gizmo(edit('poster: poster.png', 'poster: poster.gif')),
-    hotel: { ...gizmo(), '9_Assets/poster.png': 'not an image' },
-    india: gizmo('name: [\n'),
-    juliet: gizmo(''),
-    brand: gizmo(),
-    kilo: gizmo(`${VALID_SHEET}taglin: A typo.\n`),
-    lima: gizmo(`${VALID_SHEET}slug: gizmo\nrelease: v1\n`),
-    mike: gizmo(edit("accent: '#123456'", "accent: '#12345'")),
-    november: gizmo(`${VALID_SHEET}basedOn: ''\n`),
-    oscar: gizmo(edit('poster: poster.png', 'poster: ../poster.png')),
-    papa: gizmo(edit('description:\n  - First paragraph.', 'description: []')),
-    zulu: gizmo(`${VALID_SHEET}basedOn: '  The Gizmo of old.  '\n`),
-  });
-  const { products, problems: all } = await readSim(sim);
-  const skipped = kindByRepo(all, 'product-skipped');
-  assert.deepEqual(products.map((p) => [p.slug, p.basedOn]), [['zulu', 'The Gizmo of old.']], 'only the valid sheet is read, its texts trimmed');
-  const problems = Object.fromEntries(skipped.map((s) => [s.repo, s.problems]));
-  const at = (repo, ...list) => list.map((p) => `repository ${repo} (9_Assets/zurp.yml): ${p}`);
-  assert.deepEqual(problems.alpha, at('alpha', 'field `name`: missing'));
-  assert.deepEqual(problems.bravo, at('bravo', 'field `tagline`: must be a non-empty text'));
-  assert.deepEqual(problems.charlie, at('charlie', 'field `description`: must be a list'));
-  assert.deepEqual(problems.delta, at('delta', 'field `section`: unknown section "optics" (expected one of: mounts, cameras, gadgets, future)'));
-  assert.deepEqual(problems.echo, at('echo', 'field `status`: "beta" is not one of: wip, future, released'));
-  assert.deepEqual(problems.foxtrot, at('foxtrot', 'field `poster`: 9_Assets/gone.png does not exist in the repository'));
-  assert.deepEqual(problems.golf, at('golf', 'field `poster`: "poster.gif" is not a PNG, JPEG, WebP or AVIF file'));
-  assert.equal(problems.hotel.length, 1);
-  assert.match(problems.hotel[0], /^repository hotel \(9_Assets\/zurp\.yml\): field `poster`: 9_Assets\/poster\.png does not decode as an image/);
-  assert.equal(problems.india.length, 1);
-  assert.match(problems.india[0], /^repository india \(9_Assets\/zurp\.yml\): not valid YAML — /);
-  assert.deepEqual(problems.juliet, at('juliet', 'the sheet is not a YAML mapping of fields'));
-  assert.deepEqual(problems.brand, at('brand', 'repository name: slug "brand" cannot be a page of the site (lower-case letters, digits, - and _ only; not brand)'));
-  assert.deepEqual(problems.kilo, at('kilo', 'field `taglin`: unknown field'), 'a typo: unknown, the product skipped');
-  assert.deepEqual(
-    problems.lima,
-    at('lima', 'field `slug`: not allowed in the sheet (the slug is the repository name in lower case)', 'field `release`: not allowed in the sheet (the release comes from the GitHub releases)'),
-    'a deduced field: refused, and said so — not an unknown field',
-  );
-  assert.deepEqual(problems.mike, at('mike', 'field `accent`: "#12345" is not a #rrggbb colour'));
-  assert.deepEqual(problems.november, at('november', 'field `basedOn`: must be a non-empty text'));
-  assert.deepEqual(problems.oscar, at('oscar', 'field `poster`: "../poster.png" must be a path inside 9_Assets/ (no leading /, no ..)'));
-  assert.deepEqual(problems.papa, at('papa', 'field `description`: must hold at least one item'));
-  assert.deepEqual(Object.keys(problems).sort(), ['alpha', 'brand', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa']);
 });
 
 // 11 ------------------------------------------------------------------------------------------------

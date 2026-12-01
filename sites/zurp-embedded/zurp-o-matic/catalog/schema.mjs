@@ -134,7 +134,7 @@ export function readSheet(sheet, config) {
 /**
  * The fields of a product, in their order: its slug and origin, the sheet's fields but the poster,
  * what the engine reads of its repository, the path of its poster there and the file of its poster.
- * @param {Parameters<typeof sheetShape>[0] & { vocabulary: { manualTabs: readonly string[] }, artifacts: { kinds: Record<string, unknown> }, repoFiles: readonly string[] }} config
+ * @param {Parameters<typeof sheetShape>[0] & { artifacts: { kinds: Record<string, unknown> }, repoFiles: readonly string[] }} config
  * @param {import('astro/zod').ZodType} [image] the content collection's schema of a local image
  *   (Astro's image()), for the images of the manual
  */
@@ -160,7 +160,7 @@ function productShape(config, image) {
     artifacts: kinds.length ? z.object({ tag: z.string(), publishedAt: z.string(), files: z.array(artifact) }).nullable() : z.null(),
     // Each file of the root the organisation reads, its text or null (read.mjs).
     repoFiles: z.strictObject(Object.fromEntries(config.repoFiles.map((path) => [path, z.string().nullable()]))),
-    manual: manualSchema(z, config.vocabulary.manualTabs, image),
+    manual: manualSchema(z, image),
     posterPath: z.string(),
     posterFile: z.string(),
   };

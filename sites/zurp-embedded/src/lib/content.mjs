@@ -137,9 +137,9 @@ const MANUAL_RESERVED_IDS = new Set(['install']);
  * tab marked `replacesAbout: true` (at most one; null when none), which replaces the « About »
  * section of a page that has it. The ONE source of the tabs:
  * the order and titles of the tabs (src/lib/manual.mjs) and the table of § 7 of the README kit guide
- * (zurp-o-matic/readme-kit.mjs reads its titles here) come from it; its ids are also the engine's
- * vocabulary (zurp-o-matic.yml `vocabulary.manualTabs`: the files read in 9_Assets/manual/, the
- * schema of the catalog) — the two change together.
+ * (zurp-o-matic/readme-kit.mjs reads its titles here) come from it; its ids are also in
+ * zurp-o-matic.yml (`vocabulary.manualTabs`: the tabs the README kit's guide lists — the engine
+ * delivers every file of 9_Assets/manual/, whatever its name) — the two change together.
  * A malformed vocabulary is the site's fault, not a project's: it fails, with the key named.
  * @param {unknown} site content/site.yml, parsed
  * @returns {{ label: string, tabs: Array<{ id: string, title: string, holds: string }>, aboutTab: string | null }}

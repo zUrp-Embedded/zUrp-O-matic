@@ -46,7 +46,8 @@ npm ci
 ZURP_CATALOG=simulator npm run build   # builds the zUrp Astronomics site into dist/
 npm run readme-kit                     # writes the README kit into .zurp-catalog/readme-kit/
 node zurp-o-matic/kit-urls.mjs         # every URL of the site the kit cites is a file of dist/
-npm test
+npm test                               # the site's tests (test/): its pages, interpretation, kit
+node --test zurp-o-matic/test/*.test.mjs  # the engine's own suite, on its fictitious organisation
 ```
 
 `ZURP_CATALOG` has no default: a build without it fails. Before anything is published,

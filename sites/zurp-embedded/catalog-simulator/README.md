@@ -45,9 +45,10 @@ démonstration, pas ceux des produits :
   problèmes du moteur (`manual-left-out`) ; le titre, une remarque de l'interprétation du site
   (`org-notice`, `src/lib/manual.mjs` : le moteur n'examine pas les titres).
   Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
-  `api.en.md` (un onglet qui n'existe pas), `Overview.md` (un nom d'onglet, mais avec une majuscule
-  et sans langue) et `notes.en.md` — un avertissement du moteur chacun (`manual-left-out`), et
-  aucun n'est publié ;
+  `api.en.md` (un onglet qui n'existe pas) et `notes.en.md`, livrés par le moteur et signalés par
+  l'interprétation du site (`org-notice`), et `Overview.md` (un nom d'onglet, mais avec une
+  majuscule et sans langue), qui n'est pas nommé `<nom>.<langue>.md` : un avertissement du moteur
+  (`manual-left-out`) — aucun n'est publié ;
   `wiring-diagram.png`, une image à la racine de `manual/` qu'aucun fichier ne montre, et
   `drafts/assembly.en.md`, dans un sous-dossier : ni signalés, ni publiés. Chacun de ces `.md` porte
   le marqueur `ZURP-NOT-PUBLISHED`, que `scripts/check-dist.mjs` ne doit trouver dans aucun fichier

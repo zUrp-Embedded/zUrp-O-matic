@@ -3,11 +3,12 @@
 // variant of each image it shows, the tab titles of content/site.yml.
 //
 // The engine (zurp-o-matic/catalog/manual.mjs) reads the manual of a member and delivers it as
-// written: every file of each tab, in every language it is written in, the images in their original
-// bytes, and the problems it reports. Choosing the file a tab shows and rendering it are the site's:
-// the rules below are zUrp Astronomics'. Plain JavaScript, so that the page
-// (src/pages/[slug]/index.astro), the post-build guard (scripts/check-dist.mjs), the site's
-// interpretation (src/lib/catalog-interpretation.mjs, for the problems below) and the tests share it.
+// written: every file `<name>.<lang>.md`, whatever its name, in every language it is written in, the
+// images in their original bytes, and the problems it reports. Choosing the names shown as tabs, the
+// file a tab shows and rendering it are the site's: the rules below are zUrp Astronomics'. Plain
+// JavaScript, so that the page (src/pages/[slug]/index.astro), the post-build guard
+// (scripts/check-dist.mjs), the site's interpretation (src/lib/catalog-interpretation.mjs, for the
+// problems below) and the tests share it.
 //
 // THE LANGUAGE SHOWN (zUrp Astronomics' choice, MANUAL_LANGS_SHOWN): for each tab, its `.en.md`;
 // without it (absent, or unreadable: the engine did not deliver it), its `.fr.md`, with its language.
@@ -19,8 +20,14 @@
 // file the site shows is rendered as written, and reported by the site's interpretation
 // (`org-notice`: nothing is left out). The engine examines no heading.
 //
+// THE NAMES SHOWN: those of the vocabulary of the tabs (content/site.yml, `product.manual.tabs`), and
+// no other. A file the engine delivers under another name (`api.en.md`, `notes.en.md`) is shown
+// nowhere, and the site's interpretation reports it (`org-notice`: the page loses nothing it showed),
+// as the guide promises (§ 7 of content/readme-kit/guide.md, « Demander un onglet »); a link to it is
+// a link to the file on GitHub, like a link to any file of the repository.
+//
 // THE TABS OF A PAGE (the agency's, with the human's decision of 2026-10-20 on the Install block):
-//   - a product WITHOUT a manual (no manual file read) has no tabs: its page is the page it had
+//   - a product WITHOUT a manual (no manual file shown) has no tabs: its page is the page it had
 //     before ticket #111, its #install block in its place;
 //   - a product WITH a manual has one tab per manual file shown, in the order of the vocabulary; the
 //     Install block (#install) is in the Setup tab and in no other. A product with a manual and
@@ -108,15 +115,24 @@ const markdown = new MarkdownIt({ html: false, linkify: false, typographer: fals
 
 /**
  * What the site reports of a product's manual (the rules above), as problems of its interpretation
- * (zurp-o-matic/catalog/interpretation.mjs), in the order of the manual: a file in a language the
+ * (zurp-o-matic/catalog/interpretation.mjs), in the order of the manual: a file whose name is no tab
+ * of the vocabulary (`org-notice`: shown nowhere, the page loses nothing), a file in a language the
  * site does not show (`org-left-out`), an H1 of a file it shows (`org-notice`, one per heading, as
  * markdown-it — the site's renderer — reads it).
  * @param {{ origin: string, manual?: Parameters<typeof manualFileShown>[0] }} product
+ * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
  * @returns {Array<{ kind: 'org-left-out' | 'org-notice', release: null, file: string, field: null, message: string }>}
  */
-export function manualProblems(product) {
+export function manualProblems(product, order) {
+  const tabIds = order ?? manualTabIds();
   const problems = [];
   for (const tab of product.manual?.tabs ?? []) {
+    if (!tabIds.includes(tab.id)) {
+      for (const f of tab.files) {
+        problems.push({ kind: 'org-notice', release: null, file: f.file, field: null, message: `${product.origin}, ${f.file}: ${JSON.stringify(tab.id)} is no tab of the site (${tabIds.join(', ')}) — not shown` });
+      }
+      continue;
+    }
     const shown = manualFileShown(product.manual, tab.id);
     for (const f of tab.files) {
       if (!MANUAL_LANGS_SHOWN.includes(f.lang)) {
@@ -159,7 +175,7 @@ function parsed(product, tab, order) {
   const manualDir = posix.dirname(tab.file);
   const read = product.manual.tabs.find((t) => t.id === tab.id)?.files.find((f) => f.file === tab.file);
   if (!read) throw new Error(`manual of ${product.origin}: ${tab.file} is no file of its ${tab.id} tab the engine delivered`);
-  const tabsShown = new Set(product.manual.tabs.filter((t) => manualFileShown(product.manual, t.id)).map((t) => t.id));
+  const tabsShown = new Set(tabIds.filter((id) => manualFileShown(product.manual, id)));
   const repoUrl = product.repo.replace(/\/+$/, '');
   const blob = (path) => `${repoUrl}${path ? `/blob/HEAD/${path.split('/').map(encodeURIComponent).join('/')}` : ''}`;
   const env = {};
@@ -172,7 +188,7 @@ function parsed(product, tab, order) {
       const { path, suffix } = splitRef(href);
       const target = resolveInRepo(path, manualDir);
       const name = target !== null && target.startsWith(`${manualDir}/`) ? target.slice(manualDir.length + 1) : null;
-      const toTab = name !== null && manualFileOf(name, tabIds)?.tab;
+      const toTab = name !== null && manualFileOf(name)?.name;
       if (toTab && tabsShown.has(toTab)) token.attrSet('href', `#${toTab}`);
       else token.attrSet('href', target === null ? repoUrl : `${blob(target)}${suffix.startsWith('#') ? suffix : ''}`);
     } else if (token.type === 'image') {

@@ -7,8 +7,9 @@
 //                    and .img.xz links, its web bench (src/lib/install.mjs);
 //   hardwareLicense  its hardware licence, the first line of LICENSE-HARDWARE
 //                    (src/lib/license-stamp.mjs).
-// And what the site says of a product's manual, which the engine delivers in every language it is
-// written in (src/lib/manual.mjs, manualProblems): a file in a language the site does not show,
+// And what the site says of a product's manual, which the engine delivers whatever the name of each
+// file and in every language it is written in (src/lib/manual.mjs, manualProblems): a file whose
+// name is no tab of the site, not shown (a notice); a file in a language the site does not show,
 // left out; an H1 of a file it shows, against the norm of § 7 of the guide.
 // The engine calls `interpret` during the read of the catalog, for its problems (they join the
 // catalog's list: the report, the strict mode for what it leaves out) and for the artifacts it publishes; the site calls it

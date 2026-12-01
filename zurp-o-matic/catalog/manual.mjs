@@ -1,22 +1,25 @@
-// Reads the manual of a member repository — <manual>/<tab>.<lang>.md, <tab> a tab of the
-// vocabulary, <lang> the language it is written in, and the images they show — and delivers it AS
-// WRITTEN: every file of the manual it reads, each with its language, its Markdown and its images in
-// their original bytes. It renders nothing and chooses nothing: which file of a tab the page shows, in
-// which language, and how it is rendered, is the site's (for zUrp Astronomics, src/lib/manual.mjs).
-// What is wrong in a manual is reported — a file outside the vocabulary included.
+// Reads the manual of a member repository — every <manual>/<name>.<lang>.md, <lang> the language it
+// is written in, and the images they show — and delivers it AS WRITTEN: every file of the manual it
+// reads, each with its name, its language, its Markdown and its images in their original bytes. It
+// renders nothing and chooses nothing: which names a site shows (as tabs, for zUrp Astronomics), which
+// file of a name, in which language, and how it is rendered, is the site's (for zUrp Astronomics,
+// src/lib/manual.mjs). The engine names no file of a manual and knows no tab: it takes every name and
+// delivers it (the human's decision of 2026-11-30, « the engine takes and publishes »). What is wrong
+// in a manual is reported.
 //
 // THE CONVENTION. What the engine reads and reports of it:
-//   - optional files with FIXED names: <manual>/<tab>.<lang>.md, <tab> an id of the vocabulary
-//     (`vocabulary.manualTabs`, in that order: the order of the tabs), <lang> a language tag
-//     (MANUAL_LANG_TAG: a language subtag in lower case, then optionally a script and a region —
-//     the engine knows no language and prefers none). The folder is listed through the backend's
-//     listDir (one request on GitHub; a repository without the folder: no manual, nothing
-//     reported), and only those names are read, through readFile;
-//   - every other `.md` file right under <manual>/ (`api.en.md`, `Overview.md`, `setup.md`,
-//     `notes.en.md`) is REPORTED, never read nor published. A file that is not a `.md` (the
-//     manual's images) and a sub-folder are neither reported nor walked;
-//   - every file of the vocabulary is delivered, in every language it is written in; one that is
-//     unreadable (not UTF-8) is reported, and not delivered;
+//   - optional files named <manual>/<name>.<lang>.md: <name> any name without a `.` (MANUAL_FILE_NAME:
+//     `overview`, `flash`, `docs`, `Notes` — the engine has no list of them), <lang> a language tag
+//     (MANUAL_LANG_TAG: a language subtag in lower case, then optionally a script and a region — the
+//     engine knows no language and prefers none). The folder is listed through the backend's listDir
+//     (one request on GitHub; a repository without the folder: no manual, nothing reported), and
+//     every file of that form is read, through readFile;
+//   - every other `.md` file right under <manual>/ (`Overview.md`, `setup.md`, `notes.EN.md`) is
+//     REPORTED, never read nor published. A file that is not a `.md` (the manual's images) and a
+//     sub-folder are neither reported nor walked;
+//   - every file of that form is delivered, grouped by its name (`tabs[].id` of the snapshot — the
+//     word is the snapshot's, the choice of tabs is a site's), in every language it is written in;
+//     one that is unreadable (not UTF-8) is reported, and not delivered;
 //   - the Markdown is delivered as written, without its byte order mark and its optional front
 //     matter (`---` … `---` at the top). Its headings are not examined: a norm of writing is the
 //     organisation's (its interpretation, interpretation.mjs);
@@ -42,9 +45,9 @@
 // Only <assets>/ is read (the human's rule, at the top of read.mjs): <manual>/ is in it, and an
 // image that resolves outside it is never asked for.
 //
-// The folders and the tabs are the organisation's configuration (zurp-o-matic.yml, ../config.mjs):
-// <assets> is `members.assets`, <manual> `members.manual`, the vocabulary `vocabulary.manualTabs`.
-// readManual is given it.
+// The folders are the organisation's configuration (zurp-o-matic.yml, ../config.mjs): <assets> is
+// `members.assets`, <manual> `members.manual`. readManual is given it. Its `vocabulary.manualTabs`
+// is not read here: it tells the README kit which tabs the organisation's site shows (readme-kit.mjs).
 
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
@@ -52,13 +55,20 @@ import sharp from 'sharp';
 import { problem } from './problems.mjs';
 
 /**
- * The form of the language of a manual file, `<lang>` of `<tab>.<lang>.md`: a language tag — its
+ * The form of the language of a manual file, `<lang>` of `<name>.<lang>.md`: a language tag — its
  * language subtag in lower case (two or three letters), then optionally its script (`-Hant`) and its
  * region (`-BR`, `-419`), as they are conventionally written. Any language of that form is read.
  */
 export const MANUAL_LANG_TAG = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
+/**
+ * The form of the name of a file of the manual: `<name>.<lang>.md`, <name> and <lang> without a `.`
+ * or a `/` (<lang> then a language tag, MANUAL_LANG_TAG); `.md` in lower case.
+ */
+export const MANUAL_FILE_NAME = /^([^./]+)\.([^./]+)\.md$/;
+/** The form of `<name>` alone: what a name of the snapshot's manual (`tabs[].id`) is. */
+export const MANUAL_NAME = /^[^./]+$/;
 /** The path of one manual file in its repository (`manualDir`: the configuration's `members.manual`). */
-export const manualPath = (manualDir, tab, lang) => `${manualDir}/${tab}.${lang}.md`;
+export const manualPath = (manualDir, name, lang) => `${manualDir}/${name}.${lang}.md`;
 
 /** The image formats a manual may show, as their extension and as sharp reports them (AVIF is a HEIF container). */
 const IMAGE_EXT = /\.(png|jpe?g|webp|avif)$/i;
@@ -117,20 +127,20 @@ export const isAbsoluteRef = (ref) => ref.startsWith('//') || SCHEME.test(ref);
 export const imageTarget = (src, manualDir) => (isAbsoluteRef(src) ? null : resolveInRepo(splitRef(src).path, manualDir));
 
 /**
- * The file of the manual a name of <manual>/ is, as { tab, lang }, or null when the name is not
- * `<tab>.<lang>.md` with <tab> in `tabIds` and <lang> a language tag (MANUAL_LANG_TAG; case counts).
- * @param {string} name
- * @param {readonly string[]} tabIds the ids of the vocabulary
+ * The file of the manual a name of <manual>/ is, as { name, lang }, or null when the name is not
+ * `<name>.<lang>.md` (MANUAL_FILE_NAME) with <lang> a language tag (MANUAL_LANG_TAG; case counts).
+ * Any <name>: the engine has no list of them.
+ * @param {string} file the name of the file
  */
-export function manualFileOf(name, tabIds) {
-  const m = name.match(/^([^./]+)\.([^./]+)\.md$/);
-  return m && tabIds.includes(m[1]) && MANUAL_LANG_TAG.test(m[2]) ? { tab: m[1], lang: m[2] } : null;
+export function manualFileOf(file) {
+  const m = file.match(MANUAL_FILE_NAME);
+  return m && MANUAL_LANG_TAG.test(m[2]) ? { name: m[1], lang: m[2] } : null;
 }
 
-/** What the report says of a .md of <manual>/ outside the vocabulary. */
-const unknownFileText = (origin, name, tabIds, manualDir) =>
-  `${origin}, ${manualDir}/${name}: not a file of the manual — its name is not <tab>.<lang>.md with <tab> one of ` +
-  `${tabIds.join(', ')} and <lang> a language tag (a language in lower case, then optionally -Script and -REGION); not published`;
+/** What the report says of a .md of <manual>/ that is not a file of the manual. */
+const unknownFileText = (origin, file, manualDir) =>
+  `${origin}, ${manualDir}/${file}: not a file of the manual — its name is not <name>.<lang>.md with <lang> a language tag ` +
+  '(a language in lower case, then optionally -Script and -REGION); not published';
 
 /**
  * Why `bytes` cannot be an image of a manual, or null when they decode as a PNG, JPEG, WebP or AVIF
@@ -338,55 +348,53 @@ export function markdownImages(text) {
 }
 
 /**
- * Reads the manual of repository `repo` (the listing of <manual>/, its files of the vocabulary, then
- * the images they name) and delivers it as written: every file read, in every language. Never throws
- * for something wrong in the manual: it is in `problems` (problems.mjs), each with the repository and
- * the file, its message prefixed by them — a file outside the vocabulary first. A failed read of the
- * backend (anything but a 404) throws.
+ * Reads the manual of repository `repo` (the listing of <manual>/, its files `<name>.<lang>.md`,
+ * then the images they name) and delivers it as written: every file read, of every name, in every
+ * language. Never throws for something wrong in the manual: it is in `problems` (problems.mjs), each
+ * with the repository and the file, its message prefixed by them — a .md that is not a file of the
+ * manual first. A failed read of the backend (anything but a 404) throws.
  * @param {{ readFile(repo: string, path: string): Promise<Buffer | null>, listDir(repo: string, path: string): Promise<null | Array<{ name: string, type: string }>> }} backend
  * @param {string} repo the repository's name
  * @param {{ origin: string }} product
- * @param {{ members: { assets: string, manual: string }, vocabulary: { manualTabs: readonly string[] } }} config
- *   the engine's configuration (../config.mjs): the folders of a member repository, the ids of the
- *   vocabulary
+ * @param {{ members: { assets: string, manual: string } }} config the engine's configuration
+ *   (../config.mjs): the folders of a member repository
  * @returns {Promise<{ manual: null | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string, markdown: string, images: Array<{ src: string, target: string | null }> }> }>, images: Array<{ source: string, file: string, size: number, sha256: string, width: number, height: number }> }, problems: Array<ReturnType<typeof problem>>, files: Map<string, Buffer> }>}
- *   `tabs`: each tab with a file read, in the order of the vocabulary; its `files`, one per language
- *   read, in the order of their names; `files[].images`: every image the file shows, as written and
- *   where it resolves in the repository; `images`: those delivered, each once, by their path in the
- *   repository; `files`: the local file name → original bytes of each image delivered, written
- *   beside the snapshot (never in it)
+ *   `tabs`: each name with a file read (its `id`), in the order of the names of their files; its
+ *   `files`, one per language read, in the order of their names; `files[].images`: every image the
+ *   file shows, as written and where it resolves in the repository; `images`: those delivered, each
+ *   once, by their path in the repository; `files`: the local file name → original bytes of each
+ *   image delivered, written beside the snapshot (never in it)
  */
-export async function readManual(backend, repo, { origin }, { members: { assets: assetsDir, manual: manualDir }, vocabulary: { manualTabs: tabIds } }) {
+export async function readManual(backend, repo, { origin }, { members: { assets: assetsDir, manual: manualDir } }) {
   const problems = [];
   const entries = await backend.listDir(repo, manualDir);
   if (entries === null) return { manual: null, problems, files: new Map() };
   const present = [];
-  for (const name of entries.filter((e) => e.type === 'file').map((e) => e.name).sort()) {
-    if (!/\.md$/i.test(name)) continue;
-    const of = manualFileOf(name, tabIds);
+  for (const file of entries.filter((e) => e.type === 'file').map((e) => e.name).sort()) {
+    if (!/\.md$/i.test(file)) continue;
+    const of = manualFileOf(file);
     if (of) present.push(of);
-    else problems.push(problem('manual-left-out', { repo, file: `${manualDir}/${name}`, message: unknownFileText(origin, name, tabIds, manualDir) }));
+    else problems.push(problem('manual-left-out', { repo, file: `${manualDir}/${file}`, message: unknownFileText(origin, file, manualDir) }));
   }
   const read = [];
-  for (const tab of tabIds) {
-    for (const { lang } of present.filter((f) => f.tab === tab)) {
-      const file = manualPath(manualDir, tab, lang);
-      const bytes = await backend.readFile(repo, file);
-      if (bytes === null) continue;
-      const text = manualText(bytes);
-      if (text === null) {
-        problems.push(problem('manual-left-out', { repo, file, message: `${origin}, ${file}: unreadable — not UTF-8 text; not published` }));
-        continue;
-      }
-      read.push({ tab, lang, file, text });
+  // In the order of the names of the files: the files of one name are next to each other (no `.` in a name).
+  for (const { name, lang } of present) {
+    const file = manualPath(manualDir, name, lang);
+    const bytes = await backend.readFile(repo, file);
+    if (bytes === null) continue;
+    const text = manualText(bytes);
+    if (text === null) {
+      problems.push(problem('manual-left-out', { repo, file, message: `${origin}, ${file}: unreadable — not UTF-8 text; not published` }));
+      continue;
     }
+    read.push({ name, lang, file, text });
   }
   if (!read.length) return { manual: null, problems, files: new Map() };
 
   const images = new Map(); // repository path → { source, file, … } | { problem }
   const files = new Map();
   const tabs = [];
-  for (const { tab, lang, file, text } of read) {
+  for (const { name, lang, file, text } of read) {
     const refs = [];
     for (const src of markdownImages(text)) {
       const quoted = JSON.stringify(src);
@@ -418,8 +426,8 @@ export async function readManual(backend, repo, { origin }, { members: { assets:
     }
     const entry = { lang, file, markdown: text, images: refs };
     const last = tabs.at(-1);
-    if (last?.id === tab) last.files.push(entry);
-    else tabs.push({ id: tab, files: [entry] });
+    if (last?.id === name) last.files.push(entry);
+    else tabs.push({ id: name, files: [entry] });
   }
   const delivered = [...images.values()].filter((i) => !i.problem);
   return { manual: { tabs, images: delivered }, problems, files };

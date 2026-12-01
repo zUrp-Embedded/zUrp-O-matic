@@ -42,13 +42,15 @@ démonstration, pas ceux des produits :
   d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché en repli, marqué `lang="fr"`, avec le
   bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
   hors de `9_Assets/` : trois avertissements du rapport du catalogue.
-  Les fichiers hors du vocabulaire des onglets (`zurp-o-matic.yml`, `vocabulary.manualTabs`) :
-  `api.en.md` (un onglet qui n'existe pas), `Overview.md` (un nom d'onglet, mais avec une majuscule
-  et sans langue) et `notes.en.md` — un avertissement chacun, et aucun n'est publié ;
+  Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
+  `api.en.md` (un onglet qui n'existe pas) et `notes.en.md`, livrés par le moteur, affichés nulle
+  part et signalés par l'interprétation du site (`org-notice`) ; `Overview.md` (un nom d'onglet,
+  mais avec une majuscule et sans langue), qui n'est pas nommé `<nom>.<langue>.md` : signalé par le
+  moteur (`manual-left-out`), jamais lu — un avertissement chacun, et aucun n'est publié ;
   `wiring-diagram.png`, une image à la racine de `manual/` qu'aucun fichier ne montre, et
   `drafts/assembly.en.md`, dans un sous-dossier : ni signalés, ni publiés. Chacun de ces `.md` porte
-  le marqueur `ZURP-NOT-PUBLISHED`, qu'aucun onglet du manuel livré par le catalogue ne doit
-  contenir (`test/manual.test.mjs`, test 7).
+  le marqueur `ZURP-NOT-PUBLISHED`, qu'aucun onglet de la page ne doit contenir
+  (`test/manual.test.mjs`, test 7).
 - **Cyclops** (`repos/cyclops/9_Assets/manual/`) a un manuel sans `setup.*.md` et une installation
   (son `.img.xz`) : sa page a un onglet Setup qui ne porte que le bloc Install.
 - Les autres produits n'ont pas de manuel : leur page est sans onglets (Maelstrom, par exemple, garde

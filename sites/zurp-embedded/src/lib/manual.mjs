@@ -2,18 +2,23 @@
 // manual, the images it serves and their paths in dist/, the tabs and their titles of content/site.yml.
 //
 // The engine (zurp-o-matic/catalog/manual.mjs) reads the manual of a member and delivers it as
-// written: every file of each tab of the vocabulary, in every language it is written in, the images
-// they show in their original bytes (beside the snapshot, zurp-o-matic/catalog/loader.mjs
-// manualFile), and the problems it finds (a file outside the vocabulary, an image absent or outside
-// 9_Assets/: `manual-left-out`). Choosing the file a tab shows, judging its writing and serving its
-// images are the site's: the rules below are zUrp Embedded's. Plain JavaScript, so that the route of
-// the images (src/pages/[slug]/manual/[file].ts), the site's interpretation
-// (src/lib/interpretation.mjs, for the problems below), the post-build guard
+// written: every file `<name>.<lang>.md`, whatever its name, in every language it is written in, the
+// images they show in their original bytes (beside the snapshot, zurp-o-matic/catalog/loader.mjs
+// manualFile), and the problems it finds (a `.md` not named `<name>.<lang>.md`, an image absent or
+// outside 9_Assets/: `manual-left-out`). Choosing the names that are tabs, the file a tab shows,
+// judging its writing and serving its images are the site's: the rules below are zUrp Embedded's.
+// Plain JavaScript, so that the route of the images (src/pages/[slug]/manual/[file].ts), the site's
+// interpretation (src/lib/interpretation.mjs, for the problems below), the post-build guard
 // (scripts/check-dist.mjs) and the tests share it.
 //
 // THE PAGE DOES NOT SHOW THE MANUAL (the « Bureau of Measures » template, ticket #10): the catalog
 // still reads it, the site still serves its images at their route, and the rules of § 7 of the guide
 // still hold for what a member writes.
+//
+// THE NAMES (the vocabulary of the tabs, content/site.yml `product.manual.tabs`): a file the engine
+// delivers under a name that is no tab of the vocabulary (`api.en.md`, `notes.en.md`) is no file of
+// the manual for the site: never published, nor its images, and reported by the site
+// (`org-notice`), as § 7 of the guide promises (« signalé au build »).
 //
 // THE LANGUAGE SHOWN (MANUAL_LANGS_SHOWN): for each tab, its `.en.md`; without it (absent, or
 // unreadable: the engine did not deliver it), its `.fr.md`. A file in any other language is shown
@@ -29,11 +34,12 @@
 // no tab without a file shown. Their titles are the site's (content/site.yml,
 // `product.manual.tabs[].title`), never the product's.
 //
-// THE IMAGES SERVED (manualImages): each image a file shown shows, that the engine delivered,
-// decoded and re-encoded as WebP under the 600 KB ceiling of scripts/check-dist.mjs
-// (encodeManualImage: never wider than MANUAL_IMAGE_WIDTH, never enlarged, orientation applied — an
-// original is never served as is). PATHS IN dist/: <slug>/manual/<id>.webp, <id> the start of the
-// SHA-256 of the original: it changes as soon as the image does (Pages caches 10 minutes).
+// THE IMAGES SERVED (manualImages): each image a file shown of a tab of the vocabulary shows, that
+// the engine delivered, decoded and re-encoded as WebP under the 600 KB ceiling of
+// scripts/check-dist.mjs (encodeManualImage: never wider than MANUAL_IMAGE_WIDTH, never enlarged,
+// orientation applied — an original is never served as is). PATHS IN dist/:
+// <slug>/manual/<id>.webp, <id> the start of the SHA-256 of the original: it changes as soon as the
+// image does (Pages caches 10 minutes).
 
 import MarkdownIt from 'markdown-it';
 import sharp from 'sharp';
@@ -93,14 +99,23 @@ const markdown = new MarkdownIt({ html: false, linkify: false, typographer: fals
 
 /**
  * What the site reports of a product's manual (the rules above), as problems of its interpretation
- * (zurp-o-matic/catalog/interpretation.mjs), in the order of the manual: a file in a language the
- * site does not show (`org-left-out`), an H1 of a file it shows (`org-notice`, one per heading).
+ * (zurp-o-matic/catalog/interpretation.mjs), in the order of the manual: a file whose name is no tab
+ * of the vocabulary (`org-notice`: never published), a file in a language the site does not show
+ * (`org-left-out`), an H1 of a file it shows (`org-notice`, one per heading).
  * @param {{ origin: string, manual?: Parameters<typeof manualFileShown>[0] }} product
+ * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
  * @returns {Array<{ kind: 'org-left-out' | 'org-notice', release: null, file: string, field: null, message: string }>}
  */
-export function manualProblems(product) {
+export function manualProblems(product, order) {
+  const tabIds = order ?? manualTabIds();
   const problems = [];
   for (const tab of product.manual?.tabs ?? []) {
+    if (!tabIds.includes(tab.id)) {
+      for (const f of tab.files) {
+        problems.push({ kind: 'org-notice', release: null, file: f.file, field: null, message: `${product.origin}, ${f.file}: ${JSON.stringify(tab.id)} is no tab of the manual (${tabIds.join(', ')}) — not published` });
+      }
+      continue;
+    }
     const shown = manualFileShown(product.manual, tab.id);
     for (const f of tab.files) {
       if (!MANUAL_LANGS_SHOWN.includes(f.lang)) {
@@ -123,15 +138,17 @@ export const manualImageName = (sha256) => `${sha256.slice(0, 16)}.webp`;
 
 /**
  * The images of a product's manual the site serves, in the order the engine delivered them: each
- * image a file shown shows that the engine delivered — its published `name`, its path in the
- * repository (`source`), the file and SHA-256 of its original beside the snapshot (`file`, `sha256`).
+ * image a file shown of a tab of the vocabulary shows that the engine delivered — its published
+ * `name`, its path in the repository (`source`), the file and SHA-256 of its original beside the
+ * snapshot (`file`, `sha256`).
  * @param {{ manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, images: Array<{ target: string | null }> }> }>, images: Array<{ source: string, file: string, sha256: string }> } }} product
+ * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
  * @returns {Array<{ name: string, source: string, file: string, sha256: string }>}
  */
-export function manualImages(product) {
+export function manualImages(product, order) {
   const manual = product.manual;
   if (!manual) return [];
-  const shown = new Set(manual.tabs.flatMap((t) => manualFileShown(manual, t.id)?.images.map((i) => i.target) ?? []));
+  const shown = new Set((order ?? manualTabIds()).flatMap((id) => manualFileShown(manual, id)?.images.map((i) => i.target) ?? []));
   return manual.images.filter((i) => shown.has(i.source)).map((i) => ({ name: manualImageName(i.sha256), source: i.source, file: i.file, sha256: i.sha256 }));
 }
 

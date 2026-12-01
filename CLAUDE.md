@@ -50,13 +50,15 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
   GitHub les sert, jamais téléchargés (norme au § 6 de `content/readme-kit/guide.md`). La licence
   matérielle est la première ligne de `LICENSE-HARDWARE`, lu par le moteur et interprété par le site
   (`src/lib/license-stamp.mjs`). Une page par produit ; le lien « Source » d'un produit est son
-  dépôt. Le manuel d'un produit, `9_Assets/manual/<onglet>.<langue>.md` et les images qu'il montre
-  (`zurp-o-matic/catalog/manual.mjs`, toutes les langues livrées ; le site montre `en`, sinon `fr`),
-  fait de sa page des onglets, le bloc Install dans Setup (norme au
+  dépôt. Le manuel d'un produit, `9_Assets/manual/<nom>.<langue>.md` et les images qu'il montre
+  (`zurp-o-matic/catalog/manual.mjs`, tous les noms et toutes les langues livrés ; le site montre
+  `en`, sinon `fr`), fait de sa page des onglets, le bloc Install dans Setup (norme au
   § 7 du guide) ; les onglets possibles sont le vocabulaire, leurs identifiants dans
-  `zurp-o-matic.yml` (`vocabulary.manualTabs`) et leurs titres dans `content/site.yml`
-  (`product.manual.tabs`), et un `.md` hors vocabulaire est signalé au rapport du
-  catalogue, jamais publié. Le moteur le livre tel qu'écrit : le Markdown de chaque onglet, ses
+  `zurp-o-matic.yml` (`vocabulary.manualTabs`, que seul le kit README lit) et leurs titres dans
+  `content/site.yml` (`product.manual.tabs`), et un fichier livré hors vocabulaire est signalé par
+  l'interprétation du site (`org-notice`), jamais affiché ; un `.md` qui n'est pas nommé
+  `<nom>.<langue>.md` est signalé au rapport du catalogue, jamais lu. Le moteur le livre tel
+  qu'écrit : le Markdown de chaque fichier, ses
   images dans leurs octets d'origine (`.zurp-catalog/manual/<sha256>.<ext>`) ; le site le rend
   (`src/lib/manual.mjs`, markdown-it, sur la page produit) et sert de chaque image une variante
   WebP d'Astro (`getImage`, `_astro/`, 1600 px de large au plus), sous le plafond de 600 Ko de
@@ -87,10 +89,20 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
 - `node zurp-o-matic/publish-gate.mjs` — après un build, avant toute publication (`deploy.yml`) :
   échoue si le snapshot du build n'a pas été lu sur GitHub (simulateur, absent, illisible, d'un
   autre contrat).
-- `npm test` — tests du moteur, de sa frontière et de sa configuration, et de `content/` (`test/`) ;
-  un seul test : `node --test --test-name-pattern='<motif>' test/catalog.test.mjs`.
+- `npm test` — tests du site (`test/`) : son interprétation, ses pages, sa configuration, son kit,
+  sa frontière avec le moteur et `content/` ; un seul test :
+  `node --test --test-name-pattern='<motif>' test/catalog.test.mjs`.
+- `node --test zurp-o-matic/test/*.test.mjs` — la suite du moteur, sur son jeu de données générique
+  (`zurp-o-matic/test/data/`, une org fictive) : elle part avec le moteur et ne lit rien du site ;
+  la même commande depuis la racine de chaque site qui porte le moteur.
 - `node zurp-o-matic/config.mjs <org | site | org-readme-repo>` — imprime une valeur de
   `zurp-o-matic.yml` (pour un workflow).
+- `node zurp-o-matic/integrity.mjs` — le dossier du moteur contre son manifeste
+  (`zurp-o-matic/SHA256SUMS`, le SHA-256 de chacun de ses fichiers) : échoue sur un fichier modifié,
+  ajouté ou manquant, chacun nommé. Joué par une étape du job `test` de la CI (après la suite, hors de
+  `## Test`, pour les deux sites) et avant le build de chaque `deploy.yml`.
+- `node zurp-o-matic/integrity.mjs --write` — après une modification du moteur : regénère son
+  manifeste ; puis remplacer `sites/zurp-embedded/zurp-o-matic/` par `zurp-o-matic/` entier.
 
 ## Conventions
 
@@ -141,6 +153,7 @@ node scripts/check-dist.mjs
 node zurp-o-matic/readme-kit.mjs
 node zurp-o-matic/kit-urls.mjs
 node --test test/*.test.mjs
+node --test zurp-o-matic/test/*.test.mjs
 (
 cd sites/zurp-embedded
 command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
@@ -150,11 +163,12 @@ node scripts/check-dist.mjs
 node zurp-o-matic/readme-kit.mjs
 node zurp-o-matic/kit-urls.mjs
 node --test test/*.test.mjs
+node --test zurp-o-matic/test/*.test.mjs
 )
 ```
 
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/embedded-engine.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs sites/zurp-embedded/scripts/check-dist.mjs sites/zurp-embedded/scripts/lib/check-a11y.mjs sites/zurp-embedded/scripts/lib/check-block.mjs sites/zurp-embedded/scripts/lib/check-charte.mjs sites/zurp-embedded/scripts/lib/check-home.mjs sites/zurp-embedded/scripts/lib/check-manual.mjs sites/zurp-embedded/scripts/lib/check-page.mjs sites/zurp-embedded/scripts/lib/check-shell.mjs sites/zurp-embedded/scripts/lib/check-slip.mjs sites/zurp-embedded/scripts/lib/check-style.mjs sites/zurp-embedded/scripts/lib/check-texture.mjs sites/zurp-embedded/test/a11y.test.mjs sites/zurp-embedded/test/block.test.mjs sites/zurp-embedded/test/catalog.test.mjs sites/zurp-embedded/test/charte.test.mjs sites/zurp-embedded/test/home.test.mjs sites/zurp-embedded/test/install.test.mjs sites/zurp-embedded/test/manual.test.mjs sites/zurp-embedded/test/page.test.mjs sites/zurp-embedded/test/placeholders.test.mjs sites/zurp-embedded/test/shell.test.mjs sites/zurp-embedded/test/slip.test.mjs sites/zurp-embedded/test/style.test.mjs sites/zurp-embedded/test/texture.test.mjs
+scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/embedded-engine.test.mjs test/engine-suite.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual.test.mjs test/member-sheet.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs sites/zurp-embedded/scripts/check-dist.mjs sites/zurp-embedded/scripts/lib/check-a11y.mjs sites/zurp-embedded/scripts/lib/check-block.mjs sites/zurp-embedded/scripts/lib/check-charte.mjs sites/zurp-embedded/scripts/lib/check-home.mjs sites/zurp-embedded/scripts/lib/check-manual.mjs sites/zurp-embedded/scripts/lib/check-page.mjs sites/zurp-embedded/scripts/lib/check-shell.mjs sites/zurp-embedded/scripts/lib/check-slip.mjs sites/zurp-embedded/scripts/lib/check-style.mjs sites/zurp-embedded/scripts/lib/check-texture.mjs sites/zurp-embedded/test/a11y.test.mjs sites/zurp-embedded/test/block.test.mjs sites/zurp-embedded/test/catalog.test.mjs sites/zurp-embedded/test/charte.test.mjs sites/zurp-embedded/test/home.test.mjs sites/zurp-embedded/test/install.test.mjs sites/zurp-embedded/test/manual.test.mjs sites/zurp-embedded/test/page.test.mjs sites/zurp-embedded/test/placeholders.test.mjs sites/zurp-embedded/test/shell.test.mjs sites/zurp-embedded/test/slip.test.mjs sites/zurp-embedded/test/style.test.mjs sites/zurp-embedded/test/texture.test.mjs sites/zurp-embedded/zurp-o-matic/test/artifacts.test.mjs sites/zurp-embedded/zurp-o-matic/test/catalog.test.mjs sites/zurp-embedded/zurp-o-matic/test/config.test.mjs sites/zurp-embedded/zurp-o-matic/test/frontier.test.mjs sites/zurp-embedded/zurp-o-matic/test/integrity.test.mjs sites/zurp-embedded/zurp-o-matic/test/kit.test.mjs sites/zurp-embedded/zurp-o-matic/test/manual.test.mjs sites/zurp-embedded/zurp-o-matic/test/problems.test.mjs sites/zurp-embedded/zurp-o-matic/test/publish.test.mjs sites/zurp-embedded/zurp-o-matic/test/snapshot.test.mjs sites/zurp-embedded/zurp-o-matic/test/support.mjs sites/zurp-embedded/zurp-o-matic/test/data/lib/reading.mjs
 ```

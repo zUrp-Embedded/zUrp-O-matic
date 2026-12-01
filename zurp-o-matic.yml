@@ -41,7 +41,8 @@ vocabulary:
   sections: [mounts, cameras, gadgets, future]
   # The statuses a sheet may declare.
   statuses: [wip, future, released]
-  # The tabs a manual may have, in the order of a product page.
+  # The tabs a product page shows, in their order: for the README kit's guide (the engine delivers
+  # every file of a manual, whatever its name; the site chooses what it shows).
   manualTabs: [overview, assembly, setup, usage]
 
 # How the README kit groups the organisation README: the released products in a list of their own,

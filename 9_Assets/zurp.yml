@@ -23,6 +23,23 @@ posterAlt: >-
   by a pump and captioned "Coolant loop, fully closed".
 accent: '#e8641b'
 
+measurements:
+  conditions:
+    machine: The zurp-o-matic repository and its fleet, against one lazy human
+    runs: 28
+    statistic: median
+    date: 2026-12-01
+    commit: '5a1a1143912df75e710cb958b986beb75ebdd8e3'
+  results:
+    - quantity: Documentation kept up to date
+      value: 100
+      unit: '%'
+      protocol: 9_Assets/MEASUREMENTS.md#documentation-kept-up-to-date
+      reference:
+        name: Lazy human
+        value: 0.2
+        better: higher
+
 fileStatus:
   - state: done
     text: One configuration file per organisation (zurp-o-matic.yml)
@@ -36,11 +53,17 @@ fileStatus:
     text: One model of problem, a strict mode, a comparison with the last deployment
   - state: done
     text: "Manual languages, the H1 rule and the report: moved out of the engine"
-  - state: not-started
-    text: "Propagation: a scheduled rebuild, a reference member workflow"
-  - state: not-started
-    text: The member's contract generated from the schema; the GitHub setup guide
-  - state: not-started
-    text: "The pack: the engine's folder, its manifest, its update rule"
+  - state: done
+    text: "Propagation: a daily rebuild, a reference member workflow"
+  - state: done
+    text: "The pack: the engine's folder, its own test suite, its manifest, its update rule"
+  - state: done
+    text: The member's contract generated from the schema
+  - state: in-progress
+    text: The GitHub setup guide and the member template
+  - state: in-progress
+    text: Two sites on one engine
+  - state: in-progress
+    text: A project's kinds, and the upstream check in its CI
   - state: out-of-scope
     text: "Rendering pages: Astro does it"

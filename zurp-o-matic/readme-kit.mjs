@@ -188,7 +188,8 @@ const sections = config.vocabulary.sections.map((id) => {
 });
 
 /**
- * The manual's tabs in the configuration's order, each with its title and what it holds: the
+ * The manual's tabs in the configuration's order (`vocabulary.manualTabs`: the names of the manual
+ * the organisation's site shows, the only use of that key), each with its title and what it holds: the
  * site's (`product.manual.tabs` of its texts, when it has them: then every tab must be there), or
  * its identifier and nothing (`titled` says which).
  */
@@ -503,9 +504,10 @@ function guide() {
     sections: withLast(sections),
     statuses: withLast(config.vocabulary.statuses.map((id) => ({ id }))),
     posterFormats: withLast(posterFormats.map((ext) => ({ ext }))),
-    // The vocabulary of the manual's tabs, in the order of the page, each with its file.
+    // The vocabulary of the manual's tabs: the names the organisation's site shows, in the order of
+    // its page, each with its file (`vocabulary.manualTabs`; the engine delivers every name).
     manualTabs: withLast(manualTabs.map((t) => ({ ...t, file: manualPath(config.members.manual, t.id, '<lang>') }))),
-    manualFile: manualPath(config.members.manual, '<tab>', '<lang>'),
+    manualFile: manualPath(config.members.manual, '<name>', '<lang>'),
     manualLangTag: MANUAL_LANG_TAG.source,
     // The files attached to a release the engine reads (`artifacts`), null when none; the files of
     // a member's root it reads (`repoFiles`), null when none.

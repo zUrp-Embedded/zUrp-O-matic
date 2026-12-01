@@ -260,7 +260,7 @@ jobs:
   # >>> projet : steps mesurés
   #     `checkout`, `garde-des-actions`, `portee-du-diff`, `deja-vert`, `posture`,
   #     `documentation-seule`, `node`, `astro-deps`, `embedded-deps`, `suite`, `astro-inchangees`,
-  #     `embedded-inchangees`, `job`.
+  #     `embedded-inchangees`, `moteur-manifeste`, `job`.
   # <<< projet : steps mesurés
   #   · Les grandeurs, chacune avec son unité dans son nom :
   #       ecrits_octets     octets écrits sur le disque (`write_bytes`, pages salies ; tmpfs exclu)
@@ -712,6 +712,7 @@ jobs:
           node zurp-o-matic/readme-kit.mjs
           node zurp-o-matic/kit-urls.mjs
           node --test test/*.test.mjs
+          node --test zurp-o-matic/test/*.test.mjs
           (
           cd sites/zurp-embedded
           command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
@@ -721,6 +722,7 @@ jobs:
           node zurp-o-matic/readme-kit.mjs
           node zurp-o-matic/kit-urls.mjs
           node --test test/*.test.mjs
+          node --test zurp-o-matic/test/*.test.mjs
           )
         # <<< projet : suite
       # Les steps du projet qui suivent sa suite (une vérification d'après la suite, un build, un
@@ -740,6 +742,17 @@ jobs:
         shell: bash scripts/ci/mesure.sh run embedded-inchangees {0}
         run: |
           bash scripts/ci/recettes/node.sh node-deps sites/zurp-embedded || { e=$(dirname "$(readlink -f sites/zurp-embedded/node_modules)"); echo "Écrit dans $e depuis sa publication :"; find "$e" -newer "$e/.contenu" -printf '  %P\n' | head -n 50; exit 1; }
+      # Le dossier du moteur livré contre son manifeste (`zurp-o-matic/integrity.mjs`,
+      # `zurp-o-matic/SHA256SUMS`), dans les deux sites : un moteur modifié sans regénérer son
+      # manifeste rend la CI rouge, chaque fichier nommé. Hors de `## Test`, à dessein : la sonde
+      # `test-relevance` rejoue `## Test` sur l'arbre de base avec le harnais de la tête, et y
+      # comparer le dossier livré rendrait rouge la base de toute PR qui touche un test du moteur.
+      - name: Moteur — dossier conforme à son manifeste
+        if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
+        shell: bash scripts/ci/mesure.sh run moteur-manifeste {0}
+        run: |
+          node zurp-o-matic/integrity.mjs
+          (cd sites/zurp-embedded && node zurp-o-matic/integrity.mjs)
       # <<< projet : après la suite
       - name: Mesure — job
         if: always()
