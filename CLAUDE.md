@@ -74,10 +74,14 @@ Astro, publié sur GitHub Pages par `.github/workflows/deploy.yml`.
   (`zurp-o-matic/readme-kit.mjs`), par des gabarits Mustache : ceux du moteur, en anglais
   (`zurp-o-matic/readme-kit/`, dont le guide du membre généré depuis la configuration), chacun
   remplacé par le fichier de même nom du dossier que nomme `files.readmeKitTemplates` (pour
-  Astronomics, `content/readme-kit/`, qui les remplace tous sauf `signal-workflow.md` : le workflow
-  de signal des membres d'Astronomics est celui du moteur, en anglais). `readme-kit/README.md` dit quels
-  gabarits existent, ce que reçoit chacun, comment les remplacer (une autre langue comprise) et où
-  le kit est publié.
+  Astronomics, `content/readme-kit/`, qui les remplace tous sauf `signal-workflow.md` et
+  `member-check.md` : le workflow de signal et l'étape de CI du contrôle des membres d'Astronomics
+  sont ceux du moteur, en anglais). Le kit publie aussi le contrôle d'un membre, emballé par
+  `member-check/bundle.mjs`, et la configuration de l'org telle quelle (`readme-kit/check/`), que la
+  ligne de CI de `readme-kit/member-check.yml` récupère sur `raw.githubusercontent.com` à chaque run
+  d'un membre ; le build signale en avis un membre dont `.gitea/workflows/ci.yml` n'a pas cette
+  ligne. `readme-kit/README.md` dit quels gabarits existent, ce que reçoit chacun, comment les
+  remplacer (une autre langue comprise) et où le kit est publié.
 
 ## Commands
 

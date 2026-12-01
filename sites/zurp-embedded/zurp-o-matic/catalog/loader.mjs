@@ -32,8 +32,8 @@
 //      before anything is written: nothing to publish. What the comparison finds never fails it,
 //      only goes to the snapshot and the report: a failed build would never replace the snapshot it
 //      is compared with;
-//   2c. reads the README.md and the signal workflow of each product's repository (member-kit.mjs:
-//      two requests per member);
+//   2c. reads the README.md, the signal workflow and the CI of each product's repository
+//      (member-kit.mjs: three requests per member);
 //   3. EMPTIES .zurp-catalog/ (git-ignored) and writes there:
 //        posters/<slug>.<ext>   each poster, named after the SLUG (Astro names the optimised
 //                               variants after the source file: _astro/<slug>.<hash>.webp, the

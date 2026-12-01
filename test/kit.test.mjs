@@ -58,12 +58,19 @@ test('2. the kit of the simulator, through the command: every file it writes cit
   assert.equal(run.status, 1);
   assert.match(run.stderr, /no built site at .*\/dist — run the build first/);
 
-  // Every file the kit writes cites the site; dist/ gets a file at each path cited.
+  // Every file the kit writes cites the site, but the check of a member (the engine's code,
+  // bundled: it names no site); dist/ gets a file at each path cited.
   const kit = readKit(join(root, KIT_DIR));
-  assert.ok(kit.size >= 11 && kit.has('profile/README.md') && kit.has('readme-kit/README.md') && kit.has('readme-kit/footer.md') && kit.has('readme-kit/repos/kraken.md'));
+  const SCRIPT = 'readme-kit/check/member-check.mjs';
+  assert.ok(kit.size >= 14 && kit.has('profile/README.md') && kit.has('readme-kit/README.md') && kit.has('readme-kit/footer.md') && kit.has('readme-kit/repos/kraken.md'));
+  assert.ok(kit.has(SCRIPT) && kit.has('readme-kit/check/zurp-o-matic.yml') && kit.has('readme-kit/member-check.yml'), 'the check, the configuration and the step of CI');
   const cited = new Set();
   for (const [name, text] of kit) {
     const urls = siteUrlsIn(text, config.site).filter((u) => !u.example);
+    if (name === SCRIPT) {
+      assert.deepEqual(urls, [], `${name} cites no site`);
+      continue;
+    }
     assert.ok(urls.length > 0, `${name} cites the site`);
     for (const u of urls) cited.add(u.path);
   }
@@ -78,7 +85,7 @@ test('2. the kit of the simulator, through the command: every file it writes cit
   run = check();
   assert.equal(run.status, 0, run.stderr);
   const { checked } = kitUrlProblems(kit, { site: config.site, distDir: dist });
-  assert.ok(run.stdout.startsWith(`OK: ${checked} URL(s) of https://zurp-astronomics.github.io cited by ${kit.size} of the ${kit.size} file(s) of the README kit, every one a file of dist`), run.stdout);
+  assert.ok(run.stdout.startsWith(`OK: ${checked} URL(s) of https://zurp-astronomics.github.io cited by ${kit.size - 1} of the ${kit.size} file(s) of the README kit, every one a file of dist`), run.stdout);
 
   // A file gone from dist/: every file of the kit citing it says so.
   rmSync(join(dist, 'brand', 'signature.png'));
@@ -195,7 +202,7 @@ test('3. a template naming a value its view does not have fails the kit, nothing
 test('7. the engine\'s templates are neutral: no text of an organisation — no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of the simulator nor of the test organisation', () => {
   const dir = join(ENGINE, 'readme-kit');
   const templates = readdirSync(dir).sort();
-  assert.deepEqual(templates, ['guide.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
+  assert.deepEqual(templates, ['guide.md', 'member-check.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
   const products = readdirSync(join(ROOT, 'catalog-simulator', 'repos'));
   assert.ok(products.length >= 8);
   const names = [...products, 'Widget', 'Sprocket', 'Anvil', 'Gizmo'];

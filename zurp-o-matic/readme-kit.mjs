@@ -25,11 +25,20 @@
 //                                      .github/workflows/zurp-site.yml, written here under its name);
 //                                      only when the site's repository is known (`siteRepo` of the
 //                                      configuration, or deduced), else not written, and the kit says so
+//   readme-kit/member-check.yml        the step of CI each product repository pastes ONCE in its CI
+//                                      (catalog/member-kit.mjs: .gitea/workflows/ci.yml): its line
+//                                      fetches the two files below at each run and checks the
+//                                      repository with them — the same line for every member
+//   readme-kit/check/member-check.mjs  the check of a member, the one file member-check/bundle.mjs
+//                                      makes of it (run by that command, from the folder holding the
+//                                      engine), byte for byte
+//   readme-kit/check/zurp-o-matic.yml  the organisation's configuration, its file as is: what the
+//                                      check reads (`--config`)
 //
 // THEN, THE MEMBERS AGAINST THE KIT (catalog/member-kit.mjs). The build kept, beside its snapshot,
-// the README.md and the signal workflow of each published member; once the kit is written, each one
+// the README.md, the signal workflow and the CI of each published member; once the kit is written, each one
 // is compared with what the kit gives it — the header block of its product, the footer block, the
-// signal workflow —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
+// signal workflow, the line of the check in its CI —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
 // Actions, in the job summary (catalog/report.mjs, memberKitReport). Never a failure: the kit is
 // written, the exit status is 0, the strict mode included.
 //
@@ -42,7 +51,8 @@
 // TEMPLATES. Every word and the whole layout of the kit are logic-less Mustache templates, which
 // the organisation edits without touching this script: `org-readme.md` (with its partial
 // `projects-table.md`, `{{> projects}}`), `product-header.md`, `product-footer.md`, `guide.md`,
-// `signal-workflow.md` (a workflow in YAML: its delimiters are `<% %>`, GitHub's `${{ }}` kept). The
+// `signal-workflow.md` (a workflow in YAML: its delimiters are `<% %>`, GitHub's `${{ }}` kept),
+// `member-check.md` (the step of CI of the check, YAML too, the same delimiters). The
 // engine ships its own, in English, in its folder (readme-kit/ beside this script): an organisation
 // that gives none gets a complete kit. An organisation replaces one by writing a file of the same
 // name in the folder `files.readmeKitTemplates` of its configuration names — that template, and
@@ -61,7 +71,8 @@
 //
 // DETERMINISTIC. The output depends only on the catalog, the files of the site the configuration
 // names, the configuration (zurp-o-matic.yml: the site's URL, the organisation's folders and
-// vocabulary), the engine's templates and this script: no date, no hash, no build stamp — so the
+// vocabulary), the engine's templates and this script — and, for the check it publishes, the
+// engine's code and the esbuild of the site's lockfile: no date, no hash, no build stamp — so the
 // sync only commits in the organisation README's repository when something really changed.
 //
 // WHAT IT READS OF THE SITE: only the files zurp-o-matic.yml names (`files.readmeKit*`), each
@@ -92,7 +103,9 @@
 // has. What keeps them true is kit-urls.mjs: after the kit, every URL of the site it cites must be
 // a file of the built site (dist/), or the deployment stops.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
@@ -106,7 +119,21 @@ import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './catalog/natures.mjs'
 import { POSTER_EXT } from './catalog/schema.mjs';
 import { MANUAL_LANG_TAG, manualPath } from './catalog/manual.mjs';
 import { SNAPSHOT_FILE } from './catalog/loader.mjs';
-import { MEMBER_FILES_NAME, SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW, memberKitProblems, parseMemberFiles } from './catalog/member-kit.mjs';
+import {
+  CHECK_CONFIG,
+  CHECK_DIR,
+  CHECK_SCRIPT,
+  CHECK_STEP,
+  MEMBER_CI,
+  MEMBER_FILES_NAME,
+  SIGNAL_EVENT,
+  SIGNAL_SECRET,
+  SIGNAL_WORKFLOW,
+  checkLine,
+  checkSource,
+  memberKitProblems,
+  parseMemberFiles,
+} from './catalog/member-kit.mjs';
 import { memberKitReport, publishCatalogReport } from './catalog/report.mjs';
 
 /** The engine's folder. */
@@ -433,6 +460,47 @@ const signalWorkflow =
     watched: withLast([`${config.members.assets}/**`, ...config.repoFiles, SIGNAL_WORKFLOW].map((path) => ({ path }))),
   });
 
+// --- 2d. The check of a member, and the line of CI that runs it -------------------------------------
+//
+// PUBLISHED AT EACH DEPLOYMENT, FETCHED AT EACH CI (the human's decision of 2026-11-30): nothing of it
+// is copied into a member. The kit writes the check, bundled by member-check/bundle.mjs — that
+// command, run from the folder holding the engine, as a site runs it: the file is the one it makes,
+// byte for byte (esbuild names each module in a comment, by its path from there) —, and the
+// organisation's configuration, its file as is: the check reads the file, not the configuration
+// resolved. Both go to CHECK_DIR, beside the rest of the kit, where the deployment copies the kit.
+// The step a member pastes once (`member-check.md`) shows the line (catalog/member-kit.mjs,
+// checkLine): the organisation's address in it, nothing of a member; the kit refuses a template that
+// does not show it as is, since the build looks for it in the members' CI.
+
+/** The check of a member, one file, as member-check/bundle.mjs writes it. */
+function bundledCheck() {
+  const box = mkdtempSync(join(tmpdir(), 'readme-kit-check-'));
+  const out = join(box, CHECK_SCRIPT);
+  try {
+    execFileSync(process.execPath, [join(ENGINE_DIR, 'member-check', 'bundle.mjs'), '--out', out], { cwd: dirname(ENGINE_DIR), stdio: 'pipe' });
+    return readFileSync(out);
+  } catch (e) {
+    throw new Error(`readme-kit: the check of a member could not be bundled (member-check/bundle.mjs) — ${String(e.stderr || e.message).trim()}`);
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+}
+
+const CHECK_SOURCE = checkSource(config.orgReadmeRepo);
+/** What the step's template and the guide are given of the check. */
+const check = {
+  file: basename(CHECK_STEP),
+  ci: MEMBER_CI,
+  source: CHECK_SOURCE,
+  script: CHECK_SCRIPT,
+  config: CHECK_CONFIG,
+  line: checkLine(CHECK_SOURCE),
+};
+const checkStep = render('member-check', { ...common, orgReadmeRepo: config.orgReadmeRepo, ...check });
+if (!checkStep.includes(check.line)) {
+  throw new Error(`readme-kit: ${fileLabel(templateFile('member-check'))} does not show the line of the check as is (\`line\`, with <% %> delimiters: <%&line%>) — the build looks for that line in the members' CI`);
+}
+
 // --- 3. The guide of the members ---------------------------------------------------------------------
 
 // The values of the organisation's domain its guide shows: its interpretation's (`readmeKitValues`,
@@ -507,6 +575,8 @@ function guide() {
     siteRepo: config.siteRepo,
     // The signal workflow a member copies (2c), null when the kit writes none.
     signal,
+    // The check of a member and the step of CI that runs it (2d), the step as the kit writes it.
+    check: { ...check, step: checkStep.trim() },
     // The contract of a member, from the configuration: where it keeps what the engine reads, the
     // fields of its sheet, the identifiers it may write, its poster, its manual, its releases.
     members: { ...config.members },
@@ -546,6 +616,9 @@ const files = new Map([
   ['readme-kit/README.md', guide()],
   ['readme-kit/footer.md', footerBlock],
   ...(signalWorkflow === null ? [] : [[SIGNAL_FILE, signalWorkflow]]),
+  [CHECK_STEP, checkStep],
+  [`${CHECK_DIR}/${CHECK_SCRIPT}`, bundledCheck()],
+  [`${CHECK_DIR}/${CHECK_CONFIG}`, readFileSync(config.file)],
   ...products.map((p) => [`readme-kit/repos/${p.slug}.md`, repoHeader(p)]),
 ]);
 
@@ -586,6 +659,7 @@ if (!existsSync(memberFilesFile)) {
     header: headerOf,
     footer: { file: 'readme-kit/footer.md', text: footerBlock },
     workflow: signalWorkflow === null ? null : { file: SIGNAL_FILE, text: signalWorkflow },
+    check: { file: CHECK_STEP, line: check.line },
   });
-  publishCatalogReport(memberKitReport({ members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, problems }));
+  publishCatalogReport(memberKitReport({ members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, check: CHECK_STEP, problems }));
 }

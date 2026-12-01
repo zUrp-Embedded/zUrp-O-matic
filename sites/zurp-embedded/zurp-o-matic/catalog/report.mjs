@@ -204,17 +204,23 @@ export function catalogReport({ read, products, problems = [], comparison = null
  * The report of the members against the README kit (member-kit.mjs), rendered after the kit: the
  * members checked, what was compared, and one warning per `member-kit` notice — in the same form as
  * the catalog's (a line per warning, a section of the Markdown), for the same log and job summary.
- * @param {{ members: number, workflow: string | null, problems: Array<{ kind: string, message: string }> }} checked
+ * @param {{ members: number, workflow: string | null, check?: string | null, problems: Array<{ kind: string, message: string }> }} checked
  *   `workflow`: the kit's file of the signal workflow compared, or null when none (the site's
- *   repository unknown)
+ *   repository unknown); `check`: the kit's file of the step of CI whose line is looked for in their
+ *   CI, or null when none
  * @returns {{ lines: string[], warnings: string[], markdown: string }}
  */
-export function memberKitReport({ members, workflow, problems }) {
+export function memberKitReport({ members, workflow, check = null, problems }) {
   const label = labelOf('member-kit');
   const warnings = problems.filter((p) => p.kind === 'member-kit').map(problemWarning);
-  const compared = workflow
-    ? `the header and the footer blocks of their README.md, and their signal workflow against ${workflow}`
-    : "the header and the footer blocks of their README.md; no signal workflow (the site's repository is unknown)";
+  const parts = [
+    'the header and the footer blocks of their README.md',
+    ...(workflow ? [`their signal workflow against ${workflow}`] : []),
+    ...(check ? [`their CI for the line of the check of ${check}`] : []),
+  ];
+  const compared =
+    (parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}` : parts[0]) +
+    (workflow ? '' : "; no signal workflow (the site's repository is unknown)");
   const summary = `${members} member(s) checked against the README kit — ${compared}: ${warnings.length} notice(s), nothing left out of the publication`;
   const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
   const md = ['## Members against the README kit', '', `${summary[0].toUpperCase()}${cell(summary.slice(1))}.`, ''];

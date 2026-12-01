@@ -1,7 +1,7 @@
 # Kit README — où le trouver
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-11-30
+**Dernière révision** : 2026-12-01
 **Statut** : actif — page fixe, sans donnée du catalogue
 **Référencé par** : `zurp-o-matic/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
 
@@ -21,6 +21,8 @@ l'org »), et copié dans le dépôt [zUrp-Embedded/.github](https://github.com/
 | **En-tête de README de chaque produit**, à coller **une fois** en tête du README de son dépôt (que des URL : il se met à jour seul) | [`readme-kit/repos/<produit>.md`](https://github.com/zUrp-Embedded/.github/tree/main/readme-kit/repos) |
 | **Pied de page des README produit**, le même pour tous, à coller **une fois** à la fin du README de chaque dépôt, à la place de la signature écrite à la main (la plaque et la signature, servies par le site, et les liens vers le site et l'org : il se met à jour seul) | [`readme-kit/footer.md`](https://github.com/zUrp-Embedded/.github/blob/main/readme-kit/footer.md) |
 | Mode d'emploi complet (en-têtes, pied de page, cartes d'aperçu, avatar, liens) | [`readme-kit/README.md`](https://github.com/zUrp-Embedded/.github/blob/main/readme-kit/README.md) |
+| **Étape de CI du contrôle**, la même pour tous, à poser **une fois** dans `.gitea/workflows/ci.yml` de chaque dépôt produit : sa ligne récupère le contrôle et la configuration ci-dessous à chaque run, et contrôle le dépôt ; un changement de règles y arrive en 5 minutes au plus (le cache de `raw.githubusercontent.com`) | [`readme-kit/member-check.yml`](https://github.com/zUrp-Embedded/.github/blob/main/readme-kit/member-check.yml) |
+| **Le contrôle d'un membre** (un seul fichier, `node` le lance seul) et **la configuration de l'org** qu'il lit (`zurp-o-matic.yml`, tel quel) | [`readme-kit/check/`](https://github.com/zUrp-Embedded/.github/tree/main/readme-kit/check) |
 
 **Pour changer un texte ou la mise en page du kit**, édite ses gabarits, `content/readme-kit/`
 (README de l'org, en-tête produit, pied de page produit, mode d'emploi), et les textes qu'il partage avec le site dans

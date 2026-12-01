@@ -80,7 +80,9 @@ l'organisation GitHub **zUrp-Embedded** par `zurp-o-matic.yml` ; le site est en 
   `simulator` (`catalog-simulator/`, hors ligne — voir son `README.md`).
 - Le kit README de l'organisation est généré au déploiement depuis ce même catalogue, par le moteur
   (`zurp-o-matic/readme-kit.mjs`) et les gabarits de `content/readme-kit/` (qui remplacent tous ceux
-  du moteur sauf `signal-workflow.md` : le workflow de signal des membres est celui du moteur), et
+  du moteur sauf `signal-workflow.md` et `member-check.md` : le workflow de signal et l'étape de CI
+  du contrôle des membres sont ceux du moteur ; le kit publie aussi le contrôle d'un membre et la
+  configuration que cette étape récupère, `readme-kit/check/`), et
   poussé dans `zUrp-Embedded/.github` avec le snapshot du catalogue et son rapport ;
   `readme-kit/README.md` dit où il est publié. Ses URL du site s'écrivent dans les gabarits
   (`{{siteUrl}}`, `{{slug}}`), et `zurp-o-matic/kit-urls.mjs` vérifie que chacune est un fichier de
