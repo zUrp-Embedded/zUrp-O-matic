@@ -1,7 +1,9 @@
 // The check of a member (zurp-o-matic/member-check/) against the build, on the products of both
-// simulators — this site's catalog-simulator/ and sites/zurp-embedded/'s, each with its own
-// organisation's configuration: the one file the engine makes of the check, run by node in each
-// repository of the simulator, gives the verdict of the build's reading of it. A product the build
+// simulators — those of the two sites this repository carries, sites/zurp-astronomics/ and
+// sites/zurp-embedded/, each with its own organisation's configuration: the engine of this
+// repository (zurp-o-matic/, which each site carries a copy of), the one file it makes of the
+// check, run by node in each repository of the simulator, gives the verdict of the build's reading
+// of it. A product the build
 // publishes passes; a product it skips is red, each of its problems word for word.
 //
 // The exceptions the brief of the check admits, both of the upstream (the check reads no release, a
@@ -26,7 +28,7 @@ import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { bundleCheck } from '../zurp-o-matic/member-check/bundle.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SITES = [ROOT, join(ROOT, 'sites', 'zurp-embedded')];
+const SITES = [join(ROOT, 'sites', 'zurp-astronomics'), join(ROOT, 'sites', 'zurp-embedded')];
 
 /** The check, one file, outside the site: what a member's CI runs. */
 const CHECK = (await bundleCheck(join(mkdtempSync(join(tmpdir(), 'member-check-')), 'check.mjs'))).outfile;

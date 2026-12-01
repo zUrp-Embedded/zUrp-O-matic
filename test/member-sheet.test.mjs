@@ -3,7 +3,7 @@
 // tests read the sheet as that site does, in its two layers, and fail on what the site would skip or
 // leave out:
 //   1. the engine (this repository's zurp-o-matic/, the copy of sites/zurp-embedded/zurp-o-matic/
-//      byte for byte: test/embedded-engine.test.mjs) with zUrp Embedded's configuration
+//      byte for byte: test/engine-copies.test.mjs) with zUrp Embedded's configuration
 //      (sites/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one neither the engine's
 //      base nor the configuration declares skips the product; `kinds`, `custom`, `url` and `docs` are
 //      the base's (zurp-o-matic/catalog/natures.mjs) — and its poster;

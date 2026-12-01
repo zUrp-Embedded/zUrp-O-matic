@@ -1,9 +1,10 @@
-// The engine of zurp-embedded's site (sites/zurp-embedded/zurp-o-matic/) is a COPY of this one
-// (zurp-o-matic/), identical byte for byte: a copy, not a link (the engine finds its site's root from
-// its own place, zurp-o-matic/config.mjs `siteRoot`, and Node resolves a link to its real path), so
-// that the site can go back to a repository of its own with its engine in it. The engine changes
-// here, and the copy is replaced by this folder whole; it is never edited on one side. This test
-// fails as soon as one file differs, or exists on one side only, naming it.
+// The engine of each site this repository carries (sites/<site>/zurp-o-matic/, every folder of
+// sites/) is a COPY of this one (zurp-o-matic/), identical byte for byte: a copy, not a link (the
+// engine finds its site's root from its own place, zurp-o-matic/config.mjs `siteRoot`, and Node
+// resolves a link to its real path), so that each site can go back to a repository of its own with
+// its engine in it. The engine changes here, and each copy is replaced by this folder whole; it is
+// never edited on one side. This test fails as soon as one file differs, or exists on one side
+// only, naming the site and the file.
 //
 // Run with `npm test`.
 
@@ -16,7 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'zurp-o-matic');
-const COPY = join(ROOT, 'sites', 'zurp-embedded', 'zurp-o-matic');
+const SITES = join(ROOT, 'sites');
+/** The sites carried: the folders of sites/, each named. */
+const SITE_NAMES = readdirSync(SITES, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
 
 /** Every file under `dir`, as a path relative to it with `/`, sorted; a link or another entry is listed too, to be compared. */
 function filesOf(dir) {
@@ -52,9 +55,13 @@ function copyDifferences(engine, copy) {
   return out;
 }
 
-test('1. the engine of zurp-embedded’s site is this engine, byte for byte: every file of zurp-o-matic/ in sites/zurp-embedded/zurp-o-matic/, the same bytes, and no other', () => {
+test('1. the engine of each site carried is this engine, byte for byte: every file of zurp-o-matic/ in sites/<site>/zurp-o-matic/, the same bytes, and no other — for both sites', () => {
   assert.ok(filesOf(ENGINE).length > 10, 'the engine is read');
-  assert.deepEqual(copyDifferences(ENGINE, COPY), [], 'the copy differs from the engine (replace sites/zurp-embedded/zurp-o-matic/ by zurp-o-matic/ whole)');
+  assert.deepEqual(SITE_NAMES, ['zurp-astronomics', 'zurp-embedded'], 'the sites carried, each guarded');
+  for (const site of SITE_NAMES) {
+    const copy = join(SITES, site, 'zurp-o-matic');
+    assert.deepEqual(copyDifferences(ENGINE, copy), [], `${site}: the copy differs from the engine (replace sites/${site}/zurp-o-matic/ by zurp-o-matic/ whole)`);
+  }
 });
 
 test('2. the comparison fails on a file that differs, a file of one side only — in a sub-folder too — and names each', () => {

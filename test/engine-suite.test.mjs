@@ -2,16 +2,19 @@
 // (zurp-o-matic/test/data/) go with the engine, to any site: they read no site and name no
 // organisation. Two guards, each tried on a suite written for the occasion:
 //   - no reading of a site: no path of a site in the suite's code (catalog-simulator/, content/,
-//     src/, scripts/, dist/, astro.config, an organisation's zurp-o-matic.yml — the suite names the
-//     file of a configuration it writes by CONFIG_FILE, in a root of its own), no call of the engine
+//     src/, scripts/, dist/, astro.config, an organisation's zurp-o-matic.yml, sites/ where this
+//     repository carries its sites — the suite names the file of a configuration it writes by
+//     CONFIG_FILE, in a root of its own), no call of the engine
 //     that reads the site holding it by default (readConfig() without a root, siteRoot,
 //     process.cwd(), readSnapshot without a configuration, loadBuiltCatalog without a root, a
 //     command of the engine without --root), no way to the site holding the engine but the npm
 //     dependencies support.mjs names; the data set's configuration keeps its files in it, and is no
 //     real organisation's;
 //   - neutral: no zUrp but the engine's name, no Astronomics, no Embedded as a name, no product of
-//     either simulator (catalog-simulator/repos/ of this site and of sites/zurp-embedded/) — the rule
-//     of the engine's templates, test 7 of kit.test.mjs —, in the text of a file or in its path.
+//     either simulator (catalog-simulator/repos/ of each site this repository carries,
+//     sites/zurp-astronomics/ and sites/zurp-embedded/), in the text of a file or in its path.
+// The same rule holds for the engine's templates of the README kit (zurp-o-matic/readme-kit/), test
+// 3: no text of an organisation, nor a product of the test organisation of the sites' own tests.
 //
 // Run with `npm test` (needs `npm ci`).
 
@@ -27,8 +30,10 @@ import { CONFIG_FILE } from '../zurp-o-matic/config.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SUITE = join(ROOT, 'zurp-o-matic', 'test');
-const SIMULATORS = [join(ROOT, 'catalog-simulator'), join(ROOT, 'sites', 'zurp-embedded', 'catalog-simulator')];
-const SITE_CONFIGS = [join(ROOT, CONFIG_FILE), join(ROOT, 'sites', 'zurp-embedded', CONFIG_FILE)];
+/** The sites this repository carries, each in its folder of sites/ with its simulator and its organisation's configuration. */
+const SITES = ['zurp-astronomics', 'zurp-embedded'].map((site) => join(ROOT, 'sites', site));
+const SIMULATORS = SITES.map((site) => join(site, 'catalog-simulator'));
+const SITE_CONFIGS = SITES.map((site) => join(site, CONFIG_FILE));
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 const rel = (dir, file) => relative(dir, file).split(sep).join('/');
@@ -38,7 +43,7 @@ const isImage = (file) => /\.(png|jpe?g|webp|avif|gif)$/i.test(file);
 const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
 
 /** The folders and files of a site, as a part of a path: never named by the suite. */
-const SITE_PATHS = ['catalog-simulator', 'content', 'src', 'scripts', 'dist', '.astro', 'astro.config.mjs', 'astro.config.ts', CONFIG_FILE];
+const SITE_PATHS = ['catalog-simulator', 'content', 'src', 'scripts', 'dist', '.astro', 'astro.config.mjs', 'astro.config.ts', CONFIG_FILE, 'sites'];
 /** What the support module of the suite may read of the site holding the engine: its npm dependencies. */
 const SITE_DEPENDENCIES = ['package.json', 'package-lock.json', 'node_modules'];
 
@@ -174,6 +179,7 @@ test('1. the engine\'s suite and its data set read no site: no path of a site, n
     'const k = siteRoot;',
     "const l = spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs')]);",
     'const m = dirname(ENGINE);',
+    "const n = join(root, 'sites', 'zurp-embedded', 'package.json');",
   ].join('\n'));
   put('support.mjs', ["const SITE = dirname(ENGINE);", "export const P = join(SITE, 'package.json');", "export const A = join(SITE, 'astro.config.mjs');"].join('\n'));
   put('clean.test.mjs', [
@@ -191,7 +197,7 @@ test('1. the engine\'s suite and its data set read no site: no path of a site, n
   put('data/sim/repos/A/hardware/manual/intro.en.md', '![x](../photo.png) see the content of src/lib/x.mjs\n');
   assert.deepEqual(siteReadings(dir).map((f) => f.split(':').slice(0, 2).join(':').replace(/ .*/, '')).sort(), [
     'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:',
-    'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:',
+    'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:', 'caught.test.mjs:',
     'data/sim/repos/A/hardware/manual/intro.en.md:',
     'data/zurp-o-matic.yml:', 'data/zurp-o-matic.yml:',
     'support.mjs:', 'support.mjs:',
@@ -211,6 +217,7 @@ test('1. the engine\'s suite and its data set read no site: no path of a site, n
     ['siteRoot', 'siteRoot'],
     ['a command without --root', 'spawnSync('],
     ['dirname(ENGINE)', 'a way to the site holding the engine'],
+    ['sites/', "'sites'"],
   ]) assert.ok(caught.some((f) => f.includes(line)), `${what}: caught\n${caught.join('\n')}`);
   rmSync(dir, { recursive: true, force: true });
 });
@@ -246,4 +253,23 @@ test('2. the engine\'s suite and its data set are neutral: no zUrp but the engin
     'e.json (text): gremlin',
   ]);
   rmSync(dir, { recursive: true, force: true });
+});
+
+// 3 -------------------------------------------------------------------------------------------------
+/** The products of the test organisation the sites' own tests write (Gizmo-Works and the other one's): no template names them either. */
+const TEST_PRODUCTS = ['widget', 'sprocket', 'anvil', 'gizmo'];
+
+test('3. the engine\'s templates of the README kit are neutral: no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of either simulator nor of the test organisation — a template written for the occasion is caught', () => {
+  const dir = join(ROOT, 'zurp-o-matic', 'readme-kit');
+  const templates = readdirSync(dir).sort();
+  assert.deepEqual(templates, ['guide.md', 'member-check.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
+  const products = [...names(), ...TEST_PRODUCTS];
+  assert.deepEqual(neutralityProblems(dir, products), [], 'a name of an organisation or of a product in the engine\'s templates');
+
+  // The same templates, one of them given a product of the test organisation and of each simulator.
+  const copy = mkdtempSync(join(tmpdir(), 'engine-templates-'));
+  for (const f of templates) writeFileSync(join(copy, f), readFileSync(join(dir, f)));
+  writeFileSync(join(copy, 'guide.md'), `${readFileSync(join(dir, 'guide.md'), 'utf8')}\nSee Gizmo, Kraken and Gremlin.\n`);
+  assert.deepEqual(neutralityProblems(copy, products).sort(), ['guide.md (text): gizmo', 'guide.md (text): gremlin', 'guide.md (text): kraken']);
+  rmSync(copy, { recursive: true, force: true });
 });

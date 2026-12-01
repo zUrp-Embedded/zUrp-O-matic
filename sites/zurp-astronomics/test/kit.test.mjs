@@ -2,11 +2,12 @@
 // every URL of the site a file of the kit cites is a file of the built site, read in the kit's
 // output, never in a list; a URL added to one of the site's templates is checked, a file gone from
 // dist/ is caught —, the guard of zurp-o-matic/readme-kit.mjs on the site's templates (a name a
-// template shows that its view does not hold fails the kit), and the engine's templates neutral, no
-// text of this organisation in them.
+// template shows that its view does not hold fails the kit).
 // The engine's own properties of the kit — its templates, its guide, the signal workflow, the members
 // against the kit, the URLs in a text, the guard on any organisation's templates — are proved by
-// the engine's own suite (zurp-o-matic/test/, `node --test zurp-o-matic/test/*.test.mjs`).
+// the engine's own suite (zurp-o-matic/test/, `node --test zurp-o-matic/test/*.test.mjs`); its
+// templates neutral, no text of an organisation in them, by the repository of the engine, of which
+// zurp-o-matic/ is a copy.
 //
 // Run with `npm test` (needs `npm ci`). The kit is generated in a temporary site root (a copy of
 // zurp-o-matic.yml, content/ and the simulator); its dist/ is written by the test.
@@ -14,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -197,23 +198,3 @@ test('3. a template naming a value its view does not have fails the kit, nothing
   backValues();
   rmSync(root, { recursive: true, force: true });
 });
-
-// 7 -------------------------------------------------------------------------------------------------
-test('7. the engine\'s templates are neutral: no text of an organisation — no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of the simulator nor of the test organisation', () => {
-  const dir = join(ENGINE, 'readme-kit');
-  const templates = readdirSync(dir).sort();
-  assert.deepEqual(templates, ['guide.md', 'member-check.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
-  const products = readdirSync(join(ROOT, 'catalog-simulator', 'repos'));
-  assert.ok(products.length >= 8);
-  const names = [...products, 'Widget', 'Sprocket', 'Anvil', 'Gizmo'];
-  const found = [];
-  for (const f of templates) {
-    const text = readFileSync(join(dir, f), 'utf8');
-    if (/astronomics/i.test(text)) found.push(`${f}: Astronomics`);
-    if (/zurp(?!-o-matic)/i.test(text)) found.push(`${f}: zUrp`);
-    if (/zurp-embedded|\bEmbedded\b/.test(text)) found.push(`${f}: Embedded`);
-    for (const n of names) if (new RegExp(`\\b${n}\\b`, 'i').test(text)) found.push(`${f}: ${n}`);
-  }
-  assert.deepEqual(found, []);
-});
-

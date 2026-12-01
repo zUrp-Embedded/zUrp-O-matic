@@ -70,11 +70,10 @@ concurrency:
   cancel-in-progress: false
 
 # INERT OUTSIDE zUrp-Astronomics: every job runs only in a repository owned by the organisation
-# zUrp-Astronomics. This repository is also published as a brick of another organisation
-# (zUrp-Embedded); there, without this guard, the first push would build the site of Astronomics,
-# deploy it to that repository's Pages and push the README kit to zUrp-Astronomics/.github. The file is
-# kept: it is the reference deployment of the site of Astronomics, for when the site returns to a
-# repository of its own.
+# zUrp-Astronomics. A copy of this site in a repository of another owner (a fork, or a repository
+# that carries it as one of its folders and one day puts it at its root) would otherwise, at its
+# first push, build the site of Astronomics, deploy it to that repository's Pages and push the README
+# kit to zUrp-Astronomics/.github.
 # - The condition reads `github.repository_owner`, a value GitHub provides — never a secret or a
 #   variable, a guard that would depend on a setting someone has to remember.
 # - The organisation is written here as a literal although zurp-o-matic.yml (`org`) holds it: a job's

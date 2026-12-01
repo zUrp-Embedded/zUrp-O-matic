@@ -259,8 +259,9 @@ jobs:
   #   · `<step>`, ceux de ce job, dans l'ordre :
   # >>> projet : steps mesurés
   #     `checkout`, `garde-des-actions`, `portee-du-diff`, `deja-vert`, `posture`,
-  #     `documentation-seule`, `node`, `astro-deps`, `embedded-deps`, `suite`, `astro-inchangees`,
-  #     `embedded-inchangees`, `moteur-manifeste`, `job`.
+  #     `documentation-seule`, `node`, `moteur-deps`, `astronomics-deps`, `embedded-deps`, `suite`,
+  #     `moteur-inchangees`, `astronomics-inchangees`, `embedded-inchangees`, `moteur-manifeste`,
+  #     `harness`, `job`.
   # <<< projet : steps mesurés
   #   · Les grandeurs, chacune avec son unité dans son nom :
   #       ecrits_octets     octets écrits sur le disque (`write_bytes`, pages salies ; tmpfs exclu)
@@ -290,8 +291,9 @@ jobs:
   #     l'instrument a écrit, reçu et envoyé lui-même, hors de tous les autres totaux ; `exclut=`
   #     nomme ce que la ligne ne compte pas.
   # >>> projet : job
-  # Ce projet a posé sa suite (le site Astro, à la racine du dépôt, et le site de zurp-embedded,
-  # posé tel quel dans `sites/zurp-embedded/`, chacun avec sa commande) : le job s'appelle `test`.
+  # Ce projet a posé sa suite (le moteur et sa suite racine, puis les deux sites qu'il porte, posés
+  # tels quels dans `sites/zurp-astronomics/` et `sites/zurp-embedded/`, chacun avec sa commande) :
+  # le job s'appelle `test`.
   test:
     container: catthehacker/ubuntu:act-latest
   # <<< projet : job
@@ -676,15 +678,23 @@ jobs:
         if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
         shell: bash scripts/ci/mesure.sh run node {0}
         run: bash scripts/ci/recettes/node.sh node .
-      # Les dépendances npm du site Astro, `package-lock.json` (Astro et sharp) : la recette de
-      # Node, sur le node de « Outils — Node » (un seul node par job, celui de `.node-version`),
-      # `npm ci` une fois par verrou et par node, rangé de même, lié en `node_modules`. Astro et
-      # Vite n'y écrivent rien : leurs caches sont sous `.cache/` (`astro.config.mjs`), refaits à
-      # chaque job ; « Entrées — Astro inchangées » le vérifie.
-      - name: Dépendances — Astro
+      # Les dépendances npm du moteur et de la suite racine, `package-lock.json` (Astro pour
+      # `astro/zod`, sharp, esbuild…) : la recette de Node, sur le node de « Outils — Node » (un seul
+      # node par job, celui de `.node-version`), `npm ci` une fois par verrou et par node, rangé de
+      # même, lié en `node_modules` ; « Entrées — moteur inchangées » vérifie que rien n'y a écrit.
+      - name: Dépendances — moteur
         if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
-        shell: bash scripts/ci/mesure.sh run astro-deps {0}
+        shell: bash scripts/ci/mesure.sh run moteur-deps {0}
         run: bash scripts/ci/recettes/node.sh node-deps .
+      # Les dépendances npm du site de zUrp Astronomics, les siennes
+      # (`sites/zurp-astronomics/package-lock.json`), par la même recette, sur le même node (son
+      # `.node-version` est celui de la racine), liées en `sites/zurp-astronomics/node_modules`.
+      # Astro et Vite n'y écrivent rien : leurs caches sont sous son `.cache/` (son
+      # `astro.config.mjs`), refaits à chaque job.
+      - name: Dépendances — zurp-astronomics
+        if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
+        shell: bash scripts/ci/mesure.sh run astronomics-deps {0}
+        run: bash scripts/ci/recettes/node.sh node-deps sites/zurp-astronomics
       # Les dépendances npm du site de zurp-embedded, les siennes (`sites/zurp-embedded/package-lock.json`),
       # par la même recette, sur le même node (son `.node-version` est celui de la racine), liées en
       # `sites/zurp-embedded/node_modules`. Ses caches d'Astro et de Vite sont sous son `.cache/`.
@@ -707,12 +717,19 @@ jobs:
         run: |
           command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
           { node -v && cat package-lock.json; } | cmp -s - node_modules/.pret || { rm -rf node_modules && npm ci --no-audit --no-fund --no-update-notifier && { node -v && cat package-lock.json; } >node_modules/.pret; } || { echo "Prérequis absent : les dépendances npm de package-lock.json."; exit 75; }
+          node --test test/*.test.mjs
+          node --test zurp-o-matic/test/*.test.mjs
+          (
+          cd sites/zurp-astronomics
+          command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
+          { node -v && cat package-lock.json; } | cmp -s - node_modules/.pret || { rm -rf node_modules && npm ci --no-audit --no-fund --no-update-notifier && { node -v && cat package-lock.json; } >node_modules/.pret; } || { echo "Prérequis absent : les dépendances npm de package-lock.json."; exit 75; }
           ZURP_CATALOG=simulator ASTRO_TELEMETRY_DISABLED=1 node_modules/.bin/astro build
           node scripts/check-dist.mjs
           node zurp-o-matic/readme-kit.mjs
           node zurp-o-matic/kit-urls.mjs
           node --test test/*.test.mjs
           node --test zurp-o-matic/test/*.test.mjs
+          )
           (
           cd sites/zurp-embedded
           command -v node >/dev/null && command -v npm >/dev/null && [ "$(node -v)" = "v$(cat .node-version)" ] || { echo "Prérequis absent : node et npm (la version de .node-version)."; exit 75; }
@@ -728,14 +745,21 @@ jobs:
       # Les steps du projet qui suivent sa suite (une vérification d'après la suite, un build, un
       # artefact), entre les marques `projet : après la suite`, avec le `if:` de « Suite ».
       # >>> projet : après la suite
-      # L'entrée des dépendances du site que le job a lue, après sa construction : la recette la
-      # relit, et sa somme de contenu doit être celle de sa publication. Sinon rouge, avec ce qui y
-      # a été écrit depuis (le cache d'Astro ou de Vite, s'il est retourné dans `node_modules`).
-      - name: Entrées — Astro inchangées
+      # L'entrée des dépendances du moteur que le job a lue, après la suite : la recette la relit,
+      # et sa somme de contenu doit être celle de sa publication. Sinon rouge, avec ce qui y a été
+      # écrit depuis.
+      - name: Entrées — moteur inchangées
         if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
-        shell: bash scripts/ci/mesure.sh run astro-inchangees {0}
+        shell: bash scripts/ci/mesure.sh run moteur-inchangees {0}
         run: |
           bash scripts/ci/recettes/node.sh node-deps . || { e=$(dirname "$(readlink -f node_modules)"); echo "Écrit dans $e depuis sa publication :"; find "$e" -newer "$e/.contenu" -printf '  %P\n' | head -n 50; exit 1; }
+      # De même pour l'entrée des dépendances du site de zUrp Astronomics, après sa construction
+      # (le cache d'Astro ou de Vite, s'il est retourné dans `node_modules`).
+      - name: Entrées — zurp-astronomics inchangées
+        if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
+        shell: bash scripts/ci/mesure.sh run astronomics-inchangees {0}
+        run: |
+          bash scripts/ci/recettes/node.sh node-deps sites/zurp-astronomics || { e=$(dirname "$(readlink -f sites/zurp-astronomics/node_modules)"); echo "Écrit dans $e depuis sa publication :"; find "$e" -newer "$e/.contenu" -printf '  %P\n' | head -n 50; exit 1; }
       # De même pour l'entrée des dépendances du site de zurp-embedded.
       - name: Entrées — zurp-embedded inchangées
         if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
@@ -743,16 +767,28 @@ jobs:
         run: |
           bash scripts/ci/recettes/node.sh node-deps sites/zurp-embedded || { e=$(dirname "$(readlink -f sites/zurp-embedded/node_modules)"); echo "Écrit dans $e depuis sa publication :"; find "$e" -newer "$e/.contenu" -printf '  %P\n' | head -n 50; exit 1; }
       # Le dossier du moteur livré contre son manifeste (`zurp-o-matic/integrity.mjs`,
-      # `zurp-o-matic/SHA256SUMS`), dans les deux sites : un moteur modifié sans regénérer son
-      # manifeste rend la CI rouge, chaque fichier nommé. Hors de `## Test`, à dessein : la sonde
-      # `test-relevance` rejoue `## Test` sur l'arbre de base avec le harnais de la tête, et y
-      # comparer le dossier livré rendrait rouge la base de toute PR qui touche un test du moteur.
+      # `zurp-o-matic/SHA256SUMS`), à la racine et dans les deux sites : un moteur modifié sans
+      # regénérer son manifeste rend la CI rouge, chaque fichier nommé. Hors de `## Test`, à
+      # dessein : la sonde `test-relevance` rejoue `## Test` sur l'arbre de base avec le harnais de la
+      # tête, et y comparer le dossier livré rendrait rouge la base de toute PR qui touche un test du
+      # moteur.
       - name: Moteur — dossier conforme à son manifeste
         if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
         shell: bash scripts/ci/mesure.sh run moteur-manifeste {0}
         run: |
           node zurp-o-matic/integrity.mjs
+          (cd sites/zurp-astronomics && node zurp-o-matic/integrity.mjs)
           (cd sites/zurp-embedded && node zurp-o-matic/integrity.mjs)
+      # Chaque `## Harness` (celui du CLAUDE.md et celui du `CLAUDE.md.safety` de chaque site)
+      # contre les fichiers de sa suite (`scripts/harness.mjs`) : un fichier de suite absent d'une
+      # liste, ou un chemin listé qui n'existe pas, rend la CI rouge, nommé avec sa liste. Hors de
+      # `## Test`, à dessein : la sonde `test-relevance` y lit les CLAUDE.md de la base, et y
+      # comparer les listes rendrait rouge la base de toute PR qui ajoute un test.
+      - name: Harness — listes conformes aux suites
+        if: steps.scope.outputs.doc_only != 'true' && steps.green.outputs.already_green != 'true'
+        shell: bash scripts/ci/mesure.sh run harness {0}
+        run: |
+          node scripts/harness.mjs
       # <<< projet : après la suite
       - name: Mesure — job
         if: always()
