@@ -3,10 +3,10 @@
 // DATE: 2026-10-06
 // STATUS: active
 // REVISED: 2026-10-06 (ticket #66) — listRepos() also gives each repository's licence, as GitHub detects it
-// REVISED: 2026-10-12 (ticket #96) — downloadAsset(): a file attached to a release (the firmware
-//   manifest and the files it names, src/lib/catalog/firmware.mjs); the releases carry their `assets`
+// REVISED: 2026-10-12 (ticket #96) — downloadAsset(): a file attached to a release (those of the
+//   kinds the organisation downloads, artifacts.mjs); the releases carry their `assets`
 // REVISED: 2026-10-12 (ticket #101) — every asset carries `browser_download_url` in both backends
-//   (the page links the .hex and .img.xz there, src/lib/catalog/install.mjs); the simulator builds it
+//   (a site links the files of a `link` kind there, artifacts.mjs); the simulator builds it
 //   as GitHub does
 // REVISED: 2026-10-21 (ticket #119) — listDir(): the entries of a folder of the default branch (the
 //   manual's, 9_Assets/manual/: read.mjs reads the files of the vocabulary and reports the others)
@@ -95,6 +95,39 @@ export function repoLicense(raw, where = 'repository') {
   return { spdx_id: text(raw.spdx_id), name: text(raw.name) };
 }
 
+// --- A repository on disk -----------------------------------------------------------------------
+
+/**
+ * The tree of a repository on disk, its folder `base` (its default branch), as the interface above
+ * reads it: `readFile(path)` (a Buffer, null when absent) and `listDir(path)` (its entries by name,
+ * null when absent or not a folder), a path that leaves the repository refused. The simulator reads
+ * each of its repositories through it, and the check of a member reads its repository through it
+ * (../member-check/check.mjs): one way of reading a folder.
+ * @param {string} base the repository's folder
+ * @param {{ describe: string, repo: string }} where the reader and the repository, for the messages
+ */
+export function repoTree(base, { describe, repo }) {
+  const root = resolve(base);
+  const inside = (path) => {
+    const p = resolve(root, path);
+    if (!p.startsWith(root + sep)) throw new Error(`catalog (${describe}): path outside the repository: ${repo}/${path}`);
+    return p;
+  };
+  return {
+    readFile(path) {
+      const p = inside(path);
+      return existsSync(p) && statSync(p).isFile() ? readFileSync(p) : null;
+    },
+    listDir(path) {
+      const p = inside(path);
+      if (!existsSync(p) || !statSync(p).isDirectory()) return null;
+      return readdirSync(p, { withFileTypes: true })
+        .map((e) => ({ name: e.name, type: e.isFile() ? 'file' : e.isDirectory() ? 'dir' : 'other' }))
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    },
+  };
+}
+
 // --- Simulator ----------------------------------------------------------------------------------
 
 /**
@@ -142,19 +175,10 @@ export function simulatorBackend(dir, { org } = {}) {
         });
     },
     async readFile(repo, path) {
-      const base = repoDir(repo);
-      const p = resolve(base, path);
-      if (!p.startsWith(base + sep)) throw new Error(`catalog (simulator): path outside the repository: ${repo}/${path}`);
-      return existsSync(p) && statSync(p).isFile() ? readFileSync(p) : null;
+      return repoTree(repoDir(repo), { describe: 'simulator', repo }).readFile(path);
     },
     async listDir(repo, path) {
-      const base = repoDir(repo);
-      const p = resolve(base, path);
-      if (!p.startsWith(base + sep)) throw new Error(`catalog (simulator): path outside the repository: ${repo}/${path}`);
-      if (!existsSync(p) || !statSync(p).isDirectory()) return null;
-      return readdirSync(p, { withFileTypes: true })
-        .map((e) => ({ name: e.name, type: e.isFile() ? 'file' : e.isDirectory() ? 'dir' : 'other' }))
-        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      return repoTree(repoDir(repo), { describe: 'simulator', repo }).listDir(path);
     },
     async listReleases(repo) {
       repoDir(repo);

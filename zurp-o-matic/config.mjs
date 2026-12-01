@@ -407,9 +407,10 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
  * The configuration of the site at `root` (default: the site holding this engine): its
  * zurp-o-matic.yml, checked. Throws when it is missing or malformed — never a default.
  * @param {string} [root]
+ * @param {string} [file] the configuration's file, when it is not `root`'s zurp-o-matic.yml: the
+ *   check of a member is given the organisation's (member-check/check.mjs)
  */
-export function readConfig(root = siteRoot) {
-  const file = join(root, CONFIG_FILE);
+export function readConfig(root = siteRoot, file = join(root, CONFIG_FILE)) {
   if (!existsSync(file)) throw new Error(`zurp-o-matic: no configuration at ${file} — the organisation's ${CONFIG_FILE} sits at the site's root`);
   let raw;
   try {

@@ -182,6 +182,17 @@ l'organisation GitHub **zUrp-Embedded** par `zurp-o-matic.yml` ; le site est en 
 - `npm test` — tests de l'interprétation du site, du catalogue tel que le moteur le lit avec sa
   configuration, des pages et de `content/` (`test/`) ; un seul test :
   `node --test --test-name-pattern='<motif>' test/catalog.test.mjs`.
+- `node --test zurp-o-matic/test/*.test.mjs` — la suite du moteur embarqué, sur son jeu de données
+  générique (`zurp-o-matic/test/data/`, une org fictive) : elle part avec le moteur et ne lit rien
+  du site ; jouée par `## Test`.
+- `node zurp-o-matic/integrity.mjs` — le dossier du moteur contre son manifeste
+  (`zurp-o-matic/SHA256SUMS`, le SHA-256 de chacun de ses fichiers) : échoue sur un fichier modifié,
+  ajouté ou manquant, chacun nommé. Joué hors de `## Test`, à dessein : par une étape de la CI après
+  la suite, et avant le build dans `deploy.yml` (« Engine integrity »). La sonde `test-relevance`
+  rejoue `## Test` sur l'arbre de base avec le harnais de la tête ; y comparer le dossier livré
+  rendrait rouge la base de toute PR qui touche un test du moteur.
+- Mettre à jour le moteur : remplacer le dossier `zurp-o-matic/` entier par celui de zurp-o-matic
+  (son manifeste compris), jamais l'éditer ici ; puis `node zurp-o-matic/integrity.mjs` et `## Test`.
 
 ## Conventions
 
@@ -240,10 +251,11 @@ node scripts/check-dist.mjs
 node zurp-o-matic/readme-kit.mjs
 node zurp-o-matic/kit-urls.mjs
 node --test test/*.test.mjs
+node --test zurp-o-matic/test/*.test.mjs
 ```
 
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-a11y.mjs scripts/lib/check-block.mjs scripts/lib/check-charte.mjs scripts/lib/check-home.mjs scripts/lib/check-manual.mjs scripts/lib/check-page.mjs scripts/lib/check-shell.mjs scripts/lib/check-slip.mjs scripts/lib/check-style.mjs scripts/lib/check-texture.mjs test/a11y.test.mjs test/block.test.mjs test/catalog.test.mjs test/charte.test.mjs test/home.test.mjs test/install.test.mjs test/manual.test.mjs test/page.test.mjs test/placeholders.test.mjs test/shell.test.mjs test/slip.test.mjs test/style.test.mjs test/texture.test.mjs
+scripts/check-dist.mjs scripts/lib/check-a11y.mjs scripts/lib/check-block.mjs scripts/lib/check-charte.mjs scripts/lib/check-home.mjs scripts/lib/check-manual.mjs scripts/lib/check-page.mjs scripts/lib/check-shell.mjs scripts/lib/check-slip.mjs scripts/lib/check-style.mjs scripts/lib/check-texture.mjs test/a11y.test.mjs test/block.test.mjs test/catalog.test.mjs test/charte.test.mjs test/home.test.mjs test/install.test.mjs test/manual.test.mjs test/page.test.mjs test/placeholders.test.mjs test/shell.test.mjs test/slip.test.mjs test/style.test.mjs test/texture.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

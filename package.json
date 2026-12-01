@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "astro": "^7.3.5",
+    "esbuild": "0.28.2",
     "esp-web-tools": "10.4.0",
     "js-yaml": "^4.3.2",
     "markdown-it": "^14.3.2",
