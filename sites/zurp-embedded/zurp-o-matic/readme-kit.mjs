@@ -34,6 +34,16 @@
 //                                      engine), byte for byte
 //   readme-kit/check/zurp-o-matic.yml  the organisation's configuration, its file as is: what the
 //                                      check reads (`--config`)
+//   readme-kit/<assets>/<sheet>.example
+//                                      the sheet of a new member, to copy ONCE to <assets>/<sheet>
+//                                      (`members` of the configuration) and fill: every field of the
+//                                      organisation's sheet, each said by a comment (its type,
+//                                      whether it is required, what it must be), drawn from the
+//                                      schema — the required ones empty, so that a copy left unfilled
+//                                      is refused by the build and the check, naming each field; the
+//                                      optional ones commented out (see sheetExample below)
+//   readme-kit/member-readme.md        the skeleton of a member's README, to copy ONCE: where to
+//                                      paste the header block and the footer block, no licence
 //
 // THEN, THE MEMBERS AGAINST THE KIT (catalog/member-kit.mjs). The build kept, beside its snapshot,
 // the README.md, the signal workflow and the CI of each published member; once the kit is written, each one
@@ -52,7 +62,8 @@
 // the organisation edits without touching this script: `org-readme.md` (with its partial
 // `projects-table.md`, `{{> projects}}`), `product-header.md`, `product-footer.md`, `guide.md`,
 // `signal-workflow.md` (a workflow in YAML: its delimiters are `<% %>`, GitHub's `${{ }}` kept),
-// `member-check.md` (the step of CI of the check, YAML too, the same delimiters). The
+// `member-check.md` (the step of CI of the check, YAML too, the same delimiters), `member-sheet.md`
+// (the example of a sheet, YAML), `member-readme.md` (the skeleton of a member's README). The
 // engine ships its own, in English, in its folder (readme-kit/ beside this script): an organisation
 // that gives none gets a complete kit. An organisation replaces one by writing a file of the same
 // name in the folder `files.readmeKitTemplates` of its configuration names — that template, and
@@ -564,6 +575,45 @@ const fieldsOfSheet = [
   })),
 ];
 
+// --- 3b. The start of a project: the example of its sheet, the skeleton of its README ---------------
+//
+// COPIED ONCE by a new member, then its own: the kit writes nothing in a member. The example of the
+// sheet is drawn from the schema of the organisation — the fields of a sheet, the engine's base then
+// `sheetFields`, in their order (fieldsOfSheet above) —, each field under a comment that says its
+// rule: a field added to `sheetFields` is in it, with no change here. A required field is written
+// empty (`name:`, null), so that a copy left unfilled is refused — the build skips the product, the
+// check of a member fails —, each problem naming a field to fill (catalog/schema.mjs); an optional
+// field is commented out, absent until it is uncommented. The engine never reads the example: a
+// repository is a member when it holds `members.sheet`, and the example is named after it,
+// `.example` added. The skeleton of the README says where the header block and the footer block go,
+// and holds no licence: that is each project's choice.
+
+/** The example of a sheet and the skeleton of a README, in the kit. */
+const SHEET_EXAMPLE = `readme-kit/${config.members.sheet}.example`;
+const README_SKELETON = 'readme-kit/member-readme.md';
+
+const sheetExample = render('member-sheet', {
+  ...common,
+  orgReadmeRepo: config.orgReadmeRepo,
+  members: { ...config.members },
+  file: SHEET_EXAMPLE,
+  // A comment of YAML is one line: what a field means, on one line.
+  fields: withLast(fieldsOfSheet.map((f) => ({ ...f, means: f.means === null ? null : f.means.replace(/\s+/g, ' ').trim(), opaque: f.type === 'opaque' }))),
+  posterFormats: withLast(posterFormats.map((ext) => ({ ext }))),
+});
+try {
+  const parsed = yaml.load(sheetExample);
+  if (!isMapping(parsed)) throw new Error('not a mapping of fields');
+} catch (e) {
+  throw new Error(`readme-kit: ${fileLabel(templateFile('member-sheet'))} does not make a sheet in YAML (${String(e.message).split('\n')[0]}) — the example a member copies to ${config.members.sheet}`);
+}
+
+const readmeSkeleton = render('member-readme', {
+  ...common,
+  orgReadmeRepo: config.orgReadmeRepo,
+  kitUrl: `https://github.com/${config.orgReadmeRepo}/tree/HEAD/readme-kit`,
+});
+
 function guide() {
   const values = {
     ...common,
@@ -577,6 +627,10 @@ function guide() {
     signal,
     // The check of a member and the step of CI that runs it (2d), the step as the kit writes it.
     check: { ...check, step: checkStep.trim() },
+    // The start of a project (3b): the example of its sheet and the skeleton of its README, by
+    // their path in this folder.
+    sheetExample: SHEET_EXAMPLE.slice('readme-kit/'.length),
+    readmeSkeleton: README_SKELETON.slice('readme-kit/'.length),
     // The contract of a member, from the configuration: where it keeps what the engine reads, the
     // fields of its sheet, the identifiers it may write, its poster, its manual, its releases.
     members: { ...config.members },
@@ -619,6 +673,8 @@ const files = new Map([
   [CHECK_STEP, checkStep],
   [`${CHECK_DIR}/${CHECK_SCRIPT}`, bundledCheck()],
   [`${CHECK_DIR}/${CHECK_CONFIG}`, readFileSync(config.file)],
+  [SHEET_EXAMPLE, sheetExample],
+  [README_SKELETON, readmeSkeleton],
   ...products.map((p) => [`readme-kit/repos/${p.slug}.md`, repoHeader(p)]),
 ]);
 

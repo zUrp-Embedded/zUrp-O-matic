@@ -262,7 +262,7 @@ const TEST_PRODUCTS = ['widget', 'sprocket', 'anvil', 'gizmo'];
 test('3. the engine\'s templates of the README kit are neutral: no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of either simulator nor of the test organisation — a template written for the occasion is caught', () => {
   const dir = join(ROOT, 'zurp-o-matic', 'readme-kit');
   const templates = readdirSync(dir).sort();
-  assert.deepEqual(templates, ['guide.md', 'member-check.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
+  assert.deepEqual(templates, ['guide.md', 'member-check.md', 'member-readme.md', 'member-sheet.md', 'org-readme.md', 'product-footer.md', 'product-header.md', 'projects-table.md', 'signal-workflow.md']);
   const products = [...names(), ...TEST_PRODUCTS];
   assert.deepEqual(neutralityProblems(dir, products), [], 'a name of an organisation or of a product in the engine\'s templates');
 

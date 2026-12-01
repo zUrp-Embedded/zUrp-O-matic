@@ -44,7 +44,8 @@ Three kinds of repository of the organisation, each with its part:
 - **the repository of the organisation README**, `Acme-Tools/.github`, public — GitHub shows its
   `profile/README.md` on the page of the organisation. Each deployment writes in it, and only
   there: `profile/README.md`, `readme-kit/` (the guide of the members, the header of each member's
-  README, the common footer, the signal workflow, the step of CI of the check of a member, and in
+  README, the common footer, the signal workflow, the step of CI of the check of a member, the
+  example of a sheet and the skeleton of a README a new member starts from, and in
   `readme-kit/check/` that check and the configuration it reads), and `zurp-o-matic/snapshot.json`
   and `zurp-o-matic/report.md` (the catalog this deployment published, and the report of its build;
   the next build compares itself with that snapshot);
@@ -407,7 +408,9 @@ never a failure.
 - the site is online at its URL (the job `deploy` gives it);
 - `Acme-Tools/.github` holds a new commit of the deployment, with `profile/README.md`, `readme-kit/`
   (the guide `readme-kit/README.md`, `repos/`, `footer.md`, the signal workflow `zurp-site.yml`,
-  `member-check.yml`, and `check/`) and `zurp-o-matic/snapshot.json` and `zurp-o-matic/report.md`;
+  `member-check.yml`, `check/`, the example of a sheet `hardware/product.yml.example` and the
+  skeleton of a README `member-readme.md`) and `zurp-o-matic/snapshot.json` and
+  `zurp-o-matic/report.md`;
 - the organisation README shows on the page of the organisation;
 - `https://raw.githubusercontent.com/Acme-Tools/.github/HEAD/readme-kit/check/zurp-o-matic.yml` answers
   without being signed in.
@@ -422,6 +425,8 @@ date ».
 What each member repository does is in the guide the kit generates for them, at each deployment, from
 your configuration: `readme-kit/README.md` of `Acme-Tools/.github`. Send the members there. It covers:
 
+- **how to start a project**: the example of a sheet the kit draws from your configuration, to copy
+  and fill, and the skeleton of a README, to copy;
 - **its sheet**, in its assets folder, and its poster and manual: the fields of your configuration,
   required or not, the sections and statuses, the formats;
 - **its natures** — what the project says it is (`kinds` in its sheet) — and what each nature

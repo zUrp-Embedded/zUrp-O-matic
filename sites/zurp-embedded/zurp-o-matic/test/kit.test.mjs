@@ -7,7 +7,10 @@
 // configuration. The signal workflow of the kit, and its target (the site's repository: deduced,
 // declared or unknown); the members against the kit after it (catalog/member-kit.mjs): notices,
 // never a failure. The check of a member the kit publishes, with the configuration, and the line of
-// CI that fetches and runs them — played on member repositories, the kit served on 127.0.0.1.
+// CI that fetches and runs them — played on member repositories, the kit served on 127.0.0.1. The
+// start of a project: the example of a sheet, drawn from the schema of the organisation, refused by
+// the build and the check while it is not filled, published once it is, never read as it is; the
+// skeleton of a README, the organisation's when it gives one; the guide that says how to start.
 //
 // The kits are written in temporary site roots: Acme-Tools' (the data set) and Gizmo-Works'
 // (support.mjs); their dist/ is written by the test. The signal workflow's names are the engine's
@@ -29,7 +32,9 @@ import { SNAPSHOT_DIR, SNAPSHOT_FILE, readAndSnapshot } from '../catalog/loader.
 import { loadBuiltCatalog } from '../catalog/built.mjs';
 import { POSTER_EXT } from '../catalog/schema.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../kit-urls.mjs';
-import { githubBackend } from '../catalog/source.mjs';
+import { githubBackend, simulatorBackend } from '../catalog/source.mjs';
+import { BASE_SHEET_FIELDS, DEDUCED } from '../catalog/fields.mjs';
+import { readRepoProducts } from '../catalog/read.mjs';
 import { KINDS, failsStrict, problem } from '../catalog/problems.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
 import {
@@ -49,7 +54,7 @@ import {
   memberKitProblems,
   readMemberFiles,
 } from '../catalog/member-kit.mjs';
-import { ACME_SHEET, ENGINE, GIZMO, OTHER, SIMULATOR, acmeRepo, acmeRoot, built, kindByRepo, md, png, put } from './support.mjs';
+import { ACME_SHEET, ENGINE, GIZMO, OTHER, SIMULATOR, acmeConfig, acmeRepo, acmeRoot, built, kindByRepo, makeSim, md, png, put } from './support.mjs';
 
 /** The signal workflow's path in a member, its file in the kit, its event and its secret: the engine's names. */
 const WORKFLOW = SIGNAL_WORKFLOW;
@@ -60,6 +65,8 @@ const SECRET = SIGNAL_SECRET;
 const SCRIPT = `${CHECK_DIR}/${CHECK_SCRIPT}`;
 const PUBLISHED_CONFIG = `${CHECK_DIR}/${CHECK_CONFIG}`;
 const STEP = basename(CHECK_STEP);
+/** The skeleton of a member's README, in the kit. */
+const SKELETON = 'readme-kit/member-readme.md';
 
 /** A temporary dist/: a file at each path. */
 function makeDist(dir, paths) {
@@ -315,7 +322,7 @@ test('4. an organisation without a kit of its own (no `readmeKit`, no `files.rea
   const kit = readKit(join(root, KIT_DIR));
   const { products } = await loadBuiltCatalog({ root, config });
   assert.deepEqual(products.map((p) => p.slug), ['anvil', 'widget', 'sprocket'], 'the catalog: by section, then by name');
-  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/README.md', SCRIPT, PUBLISHED_CONFIG, 'readme-kit/footer.md', CHECK_STEP, 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md']);
+  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/Assets/card.yml.example', 'readme-kit/README.md', SCRIPT, PUBLISHED_CONFIG, 'readme-kit/footer.md', CHECK_STEP, SKELETON, 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md']);
 
   // The organisation README: its name, then each section and its products, in the catalog's order.
   const org = kit.get('profile/README.md');
@@ -510,7 +517,7 @@ test(`8. the signal workflow: written from the engine's template when the site's
   let run = kitOf(root);
   assert.equal(run.status, 0, run.stderr);
   let kit = readKit(join(root, KIT_DIR));
-  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/README.md', SCRIPT, PUBLISHED_CONFIG, 'readme-kit/footer.md', CHECK_STEP, 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md', `readme-kit/${FILE}`]);
+  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/Assets/card.yml.example', 'readme-kit/README.md', SCRIPT, PUBLISHED_CONFIG, 'readme-kit/footer.md', CHECK_STEP, SKELETON, 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md', `readme-kit/${FILE}`]);
   const workflow = kit.get(`readme-kit/${FILE}`);
   assert.ok(workflow.includes(`        run: gh api repos/Gizmo-Works/gizmo-works.github.io/dispatches -f event_type=${EVENT}\n`), workflow);
   assert.ok(workflow.includes(`          GH_TOKEN: \${{ secrets.${SECRET} }}\n`), 'GitHub\'s expression as written');
@@ -864,5 +871,211 @@ test('12. the line of CI, played as a member\'s CI plays it, the kit served on 1
   assert.match(r.stdout, /^::warning title=zurp-o-matic::NO CHECK RAN - the check of the organisation could not be fetched from http:\/\/127\.0\.0\.1:\d+\/Acme-Tools\/\.github\/HEAD\/readme-kit\/check\/ \(ECONNREFUSED\) - this step passes without it\n$/);
   assert.ok(!r.stdout.includes('error:'), 'no check ran');
   rmSync(box, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 13 -----------------------------------------------------------------------------------------------
+/** The example of a sheet in Acme-Tools' kit: its sheet, hardware/product.yml, `.example` added. */
+const EXAMPLE = 'readme-kit/hardware/product.yml.example';
+
+/** A site root of Acme-Tools, its configuration edited by `edit`, its catalog read and its kit written: the root and the kit. */
+async function acmeKit(edit = () => {}) {
+  const root = acmeRoot(edit);
+  await readAndSnapshot({ root, env: SIMULATOR });
+  const run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  return { root, kit: readKit(join(root, KIT_DIR)) };
+}
+
+test('13. the example of a sheet, drawn from the schema of the organisation: every field a sheet may hold — the engine\'s base, then `sheetFields`, in order —, each under a comment of its type, whether it is required, and its pattern or the values it may take; the required ones empty, the optional ones commented out, none the engine deduces; a field added to `sheetFields`, a nature added to `natures`, are in it with no change of code', async () => {
+  let { root, kit } = await acmeKit();
+  const example = kit.get(EXAMPLE);
+  assert.ok(example, `${EXAMPLE} in the kit`);
+  // Every field, in its order, each under its rule: a required one empty, an optional one commented out.
+  const fields = [
+    ['# name — required; text.', 'name:'],
+    ['# section — required; text: one of `tools`, `lamps`, `future`.', 'section:'],
+    ['# status — required; text: one of `draft`, `future`, `done`.', 'status:'],
+    ['# poster — required; text: the path of the poster in `hardware/`, a file of one of these formats: `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`.', 'poster:'],
+    ['# kinds — optional; list of text: the natures of the project, each one of `hardware`, `firmware`, `software`, `web`, `custom` — an empty list declares none.', '# kinds:'],
+    ['# custom — optional; text: what the project is, the label of the nature `custom`: written when `kinds` holds `custom`, and only then.', '# custom:'],
+    ['# url — optional; text: an https:// URL, the page of the project.', '# url:'],
+    ['# docs — optional; text: an https:// URL, the documentation of the project where it lives.', '# docs:'],
+    ['# tagline — required; text.', 'tagline:'],
+    ['# description — required; list of text.', 'description:'],
+    ['# basedOn — optional; text.', '# basedOn:'],
+    ['# accent — required; text: a #rrggbb colour — it matches the regular expression `^#[0-9a-fA-F]{6}$`.', 'accent:'],
+  ];
+  const body = (list) => list.map((f) => `\n${f.join('\n')}\n`).join('');
+  assert.ok(example.endsWith(body(fields)), example);
+  // Its head: what it is, where it is copied, the site that reads the copy.
+  assert.ok(example.startsWith('# The sheet of a project of Acme-Tools — readme-kit/hardware/product.yml.example of Acme-Tools/.github, regenerated at each\n# deployment of the site of Acme-Tools (https://acme-tools.github.io/) from its configuration.\n'), example);
+  assert.ok(example.includes('# Copy it ONCE to hardware/product.yml in the repository of the project, then fill it'), example);
+  // Each field of the schema once: the base's and the organisation's.
+  for (const name of [...BASE_SHEET_FIELDS, ...Object.keys(readConfig(root).sheetFields)]) {
+    assert.equal(example.split('\n').filter((l) => l.startsWith(`# ${name} — `)).length, 1, name);
+  }
+  // As YAML: the required fields, each empty; the optional ones absent; none the engine deduces.
+  assert.deepEqual(yaml.load(example), { name: null, section: null, status: null, poster: null, tagline: null, description: null, accent: null });
+  for (const name of Object.keys(DEDUCED)) assert.doesNotMatch(example, new RegExp(`^(# )?${name}( —|:)`, 'm'), `${name}: deduced, never in a sheet`);
+  // It cites the site: its root, a file of any built site.
+  assert.deepEqual(siteUrlsIn(example, 'https://acme-tools.github.io').map((u) => u.path), ['index.html']);
+  rmSync(root, { recursive: true, force: true });
+
+  // Fields added to `sheetFields` (optional: the products read stay valid) — a number, an opaque
+  // value, a list of lists —, a nature added to `natures`: in the example, with no change of code.
+  ({ root, kit } = await acmeKit((c) => {
+    c.sheetFields.weight = { type: 'number', optional: true };
+    c.sheetFields.extra = { type: 'opaque', optional: true };
+    c.sheetFields.sizes = { type: 'list', items: { type: 'list', items: { type: 'number' } }, optional: true };
+    c.natures = { robot: { requires: [{ manual: 'assembly' }] } };
+  }));
+  const after = kit.get(EXAMPLE);
+  const withRobot = fields.map(([rule, line]) => [rule.replace('`web`, `custom`', '`web`, `custom`, `robot`'), line]);
+  assert.notDeepEqual(withRobot, fields);
+  const added = [
+    ['# weight — optional; number.', '# weight:'],
+    ['# extra — optional; opaque: any YAML value, of the form the documentation of Acme-Tools gives.', '# extra:'],
+    ['# sizes — optional; list of list of number.', '# sizes:'],
+  ];
+  assert.ok(after.endsWith(body([...withRobot, ...added])), after);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 14 -----------------------------------------------------------------------------------------------
+test('14. the example of a sheet copied as is to the sheet is refused — the build skips the product, the check of a member fails, both naming each required field, word for word the same —; filled with valid values, nothing else changed, it is published and passes the check; an example in the assets of a repository is never read: alone, no member and no problem; beside a sheet, nothing more', async () => {
+  const { root, kit } = await acmeKit();
+  const example = kit.get(EXAMPLE);
+  /** `text`, each line `from` (as a whole line) replaced by `to`. */
+  const fill = (text, lines) =>
+    lines.reduce((t, [from, to]) => {
+      const line = new RegExp(`^${from}$`, 'm');
+      assert.match(t, line, from);
+      return t.replace(line, to);
+    }, text);
+  const filled = fill(example, [
+    ['name:', 'name: Gizmo'],
+    ['section:', 'section: tools'],
+    ['status:', 'status: draft'],
+    ['poster:', 'poster: poster.png'],
+    ['tagline:', 'tagline: A gizmo.'],
+    ['description:', 'description:\n  - First paragraph.'],
+    ['accent:', "accent: '#123456'"],
+  ]);
+  // Its optional fields too, uncommented and filled.
+  const fuller = fill(filled, [
+    ['# kinds:', 'kinds: [web]'],
+    ['# url:', 'url: https://example.org/gizmo'],
+    ['# basedOn:', 'basedOn: The gizmo of old.'],
+  ]);
+  const { 'hardware/product.yml': _, ...noSheet } = acmeRepo();
+  const sim = makeSim({
+    blank: acmeRepo(example),
+    filled: acmeRepo(filled),
+    fuller: acmeRepo(fuller),
+    starter: { ...noSheet, 'hardware/product.yml.example': example },
+    beside: acmeRepo(filled, { 'hardware/product.yml.example': example }),
+  });
+
+  // The build: the copy left unfilled skipped, each required field named; the filled ones published; the example never read.
+  const config = acmeConfig();
+  const { products, problems } = await readRepoProducts(simulatorBackend(sim, { org: config.org }), { config });
+  assert.deepEqual(products.map((p) => p.slug), ['beside', 'filled', 'fuller']);
+  const REQUIRED = ['name', 'section', 'status', 'poster', 'tagline', 'description', 'accent'];
+  const skipped = problems.filter((p) => p.repo === 'blank');
+  assert.deepEqual(skipped.map((p) => [p.kind, p.file, p.field]), REQUIRED.map((f) => ['product-skipped', 'hardware/product.yml', f]));
+  for (const p of skipped) assert.ok(p.message.startsWith(`repository blank (hardware/product.yml): field \`${p.field}\`: `), p.message);
+  assert.deepEqual(problems.filter((p) => p.repo !== 'blank'), [], 'filled, published without a problem; an example, never read');
+  const fullerProduct = products.find((p) => p.slug === 'fuller');
+  assert.deepEqual([fullerProduct.kinds, fullerProduct.url, fullerProduct.basedOn], [['web'], 'https://example.org/gizmo', 'The gizmo of old.']);
+
+  // The check of a member the kit publishes, with the configuration it publishes: the same verdicts.
+  const out = join(root, KIT_DIR);
+  const check = (name) => {
+    const r = spawnSync(process.execPath, [join(out, SCRIPT), '--config', join(out, PUBLISHED_CONFIG), '--root', join(sim, 'repos', name)], { encoding: 'utf8' });
+    const lines = r.stdout.split('\n').filter(Boolean);
+    return { code: r.status, lines, said: lines.filter((l) => /^(error|warning): /.test(l)), log: r.stdout + r.stderr };
+  };
+  let r = check('blank');
+  assert.equal(r.code, 1, r.log);
+  assert.deepEqual(r.said, skipped.map((p) => `error: ${p.message}`), 'the reason of the build, word for word');
+  r = check('filled');
+  assert.equal(r.code, 0, r.log);
+  assert.deepEqual(r.said, ['warning: repository filled (hardware/product.yml): field `kinds`: no nature declared']);
+  r = check('fuller');
+  assert.equal(r.code, 0, r.log);
+  assert.deepEqual(r.said, []);
+  r = check('beside');
+  assert.equal(r.code, 0, r.log);
+  assert.ok(!r.log.includes('.example'), r.log);
+  r = check('starter');
+  assert.equal(r.code, 0, r.log);
+  assert.deepEqual(r.lines, ['repository starter: no hardware/product.yml — not a member of Acme-Tools, nothing checked']);
+  rmSync(sim, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 15 -----------------------------------------------------------------------------------------------
+test('15. the skeleton of a member\'s README says where the header block of its product and the footer block go, in that order, holds no licence, cites the site; the organisation replaces it by a member-readme.md of its own, and the example of a sheet by a member-sheet.md — one that makes no YAML mapping fails the kit, nothing written —; the guide says how to start a project from the files of the kit', async () => {
+  const { root, kit } = await acmeKit();
+  const skeleton = kit.get(SKELETON);
+  const header = skeleton.indexOf('Paste here, once, the header block of the project: readme-kit/repos/<slug>.md of Acme-Tools/.github');
+  const footer = skeleton.indexOf('Paste here, once, at the very end of the README, the footer block: readme-kit/footer.md of Acme-Tools/.github');
+  assert.ok(header > -1 && footer > header, skeleton);
+  assert.doesNotMatch(skeleton, /licen[cs]e/i, 'no licence: each project chooses its own');
+  assert.ok(skeleton.includes('https://github.com/Acme-Tools/.github/tree/HEAD/readme-kit'), skeleton);
+  assert.deepEqual(siteUrlsIn(skeleton, 'https://acme-tools.github.io').map((u) => u.path), ['index.html']);
+
+  // The guide: the two files listed, and how to start a project, before § 1.
+  let guide = kit.get('readme-kit/README.md');
+  for (const said of [
+    '- [`hardware/product.yml.example`](hardware/product.yml.example) — the example of a sheet, every field said by a comment.\n',
+    "- [`member-readme.md`](member-readme.md) — the skeleton of a product's README.\n",
+    '## Starting a project\n',
+    '1. **Its sheet.** Copy [`hardware/product.yml.example`](hardware/product.yml.example) to `hardware/product.yml` in the\n   repository, then fill it',
+    'The site never\n   reads the `.example` file.',
+    '2. **Its README.** Copy [`member-readme.md`](member-readme.md) to `README.md`: it says where\n   to paste the header of the project',
+    `3. **Its signal workflow.** Copy [\`${FILE}\`](${FILE}), as is, to \`${WORKFLOW}\` (§ 7).\n`,
+    `4. **Its check in CI.** Paste the step of [\`${STEP}\`](${STEP}) in \`${MEMBER_CI}\`\n   (§ 8).\n`,
+  ]) assert.ok(guide.includes(said), `${said}\n---\n${guide}`);
+  assert.ok(guide.indexOf('## Starting a project\n') < guide.indexOf('## 1. A member repository\n'));
+  // Without a signal workflow (the site's repository unknown): the check is the third step.
+  const gizmo = await gizmoRoot();
+  assert.equal(kitOf(gizmo).status, 0);
+  guide = readFileSync(join(gizmo, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
+  assert.ok(guide.includes(`3. **Its check in CI.** Paste the step of [\`${STEP}\`](${STEP}) in \`${MEMBER_CI}\`\n   (§ 8).\n`), guide);
+  assert.ok(guide.includes('1. **Its sheet.** Copy [`Assets/card.yml.example`](Assets/card.yml.example) to `Assets/card.yml` in the'), guide);
+  assert.doesNotMatch(guide, /Its signal workflow/);
+  rmSync(gizmo, { recursive: true, force: true });
+
+  // The organisation's skeleton: its own, the rest of the kit the engine's.
+  const own = acmeRoot((c) => (c.files.readmeKitTemplates = 'kit'));
+  await readAndSnapshot({ root: own, env: SIMULATOR });
+  mkdirSync(join(own, 'kit'));
+  writeFileSync(join(own, 'kit', 'member-readme.md'), '---\nTemplate: ours\n---\n\n<!-- Le squelette de {{{org}}} ({{{siteUrl}}}/) -->\n');
+  let run = kitOf(own);
+  assert.equal(run.status, 0, run.stderr);
+  const ours = readKit(join(own, KIT_DIR));
+  assert.deepEqual([...ours.keys()], [...kit.keys()]);
+  assert.equal(ours.get(SKELETON), '<!-- Le squelette de Acme-Tools (https://acme-tools.github.io/) -->\n');
+  // (The configuration published is the file as is: this one names its folder of templates.)
+  for (const [name, text] of kit) if (name !== SKELETON && name !== PUBLISHED_CONFIG) assert.equal(ours.get(name), text, `${name}: the engine's`);
+
+  // The organisation's example of a sheet: its own, from the same fields.
+  writeFileSync(join(own, 'kit', 'member-sheet.md'), '---\nTemplate: ours\n---\n\n# La fiche de {{{org}}} ({{{siteUrl}}}/)\n{{#fields}}\n{{{name}}}:\n{{/fields}}\n');
+  run = kitOf(own);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(
+    readFileSync(join(own, KIT_DIR, EXAMPLE), 'utf8'),
+    '# La fiche de Acme-Tools (https://acme-tools.github.io/)\nname:\nsection:\nstatus:\nposter:\nkinds:\ncustom:\nurl:\ndocs:\ntagline:\ndescription:\nbasedOn:\naccent:\n',
+  );
+  // One that makes no YAML mapping: refused, naming it, nothing written.
+  writeFileSync(join(own, 'kit', 'member-sheet.md'), '---\nTemplate: ours\n---\n\n- {{{org}}} {{{siteUrl}}}/\n');
+  rmSync(join(own, KIT_DIR), { recursive: true, force: true });
+  run = kitOf(own);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: kit\/member-sheet\.md does not make a sheet in YAML \(not a mapping of fields\) — the example a member copies to hardware\/product\.yml/);
+  assert.ok(!existsSync(join(own, KIT_DIR)), 'nothing written');
+  rmSync(own, { recursive: true, force: true });
   rmSync(root, { recursive: true, force: true });
 });
