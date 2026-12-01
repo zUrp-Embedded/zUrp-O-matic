@@ -72,13 +72,18 @@ node zurp-o-matic/kit-urls.mjs            # every URL of the site the kit cites 
 - Astro and GitHub only: the catalog is an Astro content collection, read from a GitHub
   organisation (or from the offline simulator).
 - Only the organisation's public repositories are read.
-- The order of the projects inside a section is the engine's: the latest release first, then the
-  projects without a release, by name.
-- The README kit expects the shape of its first site's files. The texts it reads must carry given
-  keys, and each Markdown file a front matter. Its outputs are fixed: an organisation README, a
-  guide, one header per project and one common footer. The organisation README is grouped the
-  zUrp Astronomics way.
+- The repository of the organisation README, `<org>/.github`, must be public: GitHub shows the
+  organisation README only from a public `.github`, and the CI of each member fetches the check of a
+  member from it without a token.
 - Every project needs a poster. A poster and the images of a manual are PNG, JPEG, WebP or AVIF.
+- The README kit writes a fixed set of files: the organisation README, the guide of the members, one
+  header per project and one common footer, the signal workflow, the step of CI that checks a member,
+  the check itself and the configuration it reads, the example of a sheet and the skeleton of a member
+  README. The organisation rewrites all but the check and its configuration through its templates, and
+  adds no file.
+- The files of the site the README kit reads, when the configuration names them, have a given shape:
+  a title for every section, a title and a description for every tab of the manual when the texts
+  give tabs; a Markdown file it reads, the pitch or a template, carries a front matter.
 
 ## How this is made
 

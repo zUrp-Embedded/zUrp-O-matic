@@ -40,9 +40,10 @@ zUrp-Embedded : sa fiche est publiée par le site de cette organisation.
   moteur ou remplace (`natures`, facultatif : `zurp-o-matic/catalog/natures.mjs`), le mode strict et
   les fichiers du site que le moteur lit. Le moteur n'en connaît aucune valeur : sa suite les tire
   de son jeu de données, une org fictive (`zurp-o-matic/test/data/`).
-- **Les deux sites, `sites/zurp-astronomics/` et `sites/zurp-embedded/`**, sont posés tels que leur
-  dépôt les reprend : chacun a son `CLAUDE.md.safety` (le `CLAUDE.md` du site : sa stack, ses
-  commandes, sa commande de test, son harnais, depuis sa racine), son `package.json` et son verrou,
+- **Les deux sites, `sites/zurp-astronomics/` et `sites/zurp-embedded/`**, sont chacun le dernier
+  arbre livré au dépôt de son organisation, une référence figée (sa règle est dans `## Conventions`) :
+  chacun a son `CLAUDE.md.safety` (le `CLAUDE.md` du site : sa stack, ses commandes, sa commande de
+  test, son harnais, depuis sa racine), son `package.json` et son verrou,
   son `.node-version` et son `.gitignore`, sa configuration (`zurp-o-matic.yml`), son simulateur
   (`catalog-simulator/`), son `.github/workflows/deploy.yml` (inerte hors de son organisation, garde
   `repository_owner` sur chaque job ; GitHub ne lance pas un workflow d'un sous-dossier) et sa copie
@@ -54,7 +55,9 @@ zUrp-Embedded : sa fiche est publiée par le site de cette organisation.
   lit la fiche comme ce site la lit.
 - La CI (`.gitea/workflows/ci.yml`, ses recettes `scripts/ci/`, les sommes de node `sommes-ci`) joue
   `## Test` : la suite racine, la suite du moteur, puis la commande de test de chaque site depuis sa
-  racine ; après elle, le manifeste du moteur et de ses deux copies.
+  racine ; après elle, le manifeste du moteur et de ses deux copies (`integrity.mjs`), puis chaque
+  `## Harness` contre les fichiers de sa suite (`scripts/harness.mjs`, l'étape « Harness — listes
+  conformes aux suites »).
 
 ## Commands
 
@@ -105,9 +108,14 @@ zUrp-Embedded : sa fiche est publiée par le site de cette organisation.
 - Le moteur et sa suite ne nomment aucune organisation ni aucun produit d'un simulateur, et ne
   lisent aucun site (`test/engine-suite.test.mjs`) : ce qu'un test du moteur demande d'un site, il
   le fait lui-même, dans un dossier temporaire.
-- Un site sous `sites/` est le dépôt de son organisation tel qu'il le reprend : ce qui le touche
-  reste dans son dossier, lu et testé depuis sa racine ; seuls les tests racine lisent un site du
-  dehors (les copies du moteur, les simulateurs, la fiche de zurp-o-matic).
+- Un site sous `sites/` est une référence figée : le dernier arbre livré au dépôt de son
+  organisation, jamais un miroir de ce dépôt, qui évolue chez lui (le dossier du moteur est à
+  zurp-o-matic, le reste d'un site à son projet). Une copie qui diffère du dépôt du site ou du site
+  en ligne ne se resynchronise pas depuis lui. Elle change seulement pour prouver une livraison : le
+  dossier du moteur remplacé en entier, et ce que ce moteur exige d'un fichier du site, changé
+  d'abord dans la copie et prouvé par la CI, puis livré au site.
+- Ce qui touche un site reste dans son dossier, lu et testé depuis sa racine ; seuls les tests
+  racine lisent un site du dehors (les copies du moteur, les simulateurs, la fiche de zurp-o-matic).
 - Aucun texte destiné au lecteur d'un site dans le code : il est dans le `content/` du site.
 
 ## Gotchas
