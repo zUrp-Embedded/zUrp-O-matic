@@ -464,7 +464,12 @@ test('5. an organisation’s own fields (its `sheetFields`): a number, a list an
 // 6 ----------------------------------------------------------------------------------------------
 test('6. an organisation’s field that redeclares one of the engine’s — of its base, or deduced — is the organisation’s error: the build fails, naming the field', async () => {
   for (const [field, error] of [
-    ['name', /`sheetFields\.name`: a field of the engine's base \(name, section, status, poster\)/],
+    ['name', /`sheetFields\.name`: a field of the engine's base \(name, section, status, poster, kinds, custom, url, docs\)/],
+    // The natures of a project and what they require (catalog/natures.mjs): the engine's base too.
+    ['kinds', /`sheetFields\.kinds`: a field of the engine's base/],
+    ['custom', /`sheetFields\.custom`: a field of the engine's base/],
+    ['url', /`sheetFields\.url`: a field of the engine's base/],
+    ['docs', /`sheetFields\.docs`: a field of the engine's base/],
     ['poster', /`sheetFields\.poster`: a field of the engine's base/],
     ['status', /`sheetFields\.status`: a field of the engine's base/],
     ['slug', /`sheetFields\.slug`: a field the engine deduces \(the slug is the repository name in lower case\)/],

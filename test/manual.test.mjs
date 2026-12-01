@@ -39,6 +39,7 @@ import { manualContent, manualContentOf, manualTabIds, siteContent } from '../sr
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { manualOriginalProblems, manualPageProblems, repoLinkProblems, UNPUBLISHED_MARKER, unpublishedProblems } from '../scripts/lib/check-manual.mjs';
 import { manualSchema } from '../zurp-o-matic/catalog/manual-schema.mjs';
+import { DEFAULT_NATURES, manualNamesRequired } from '../zurp-o-matic/catalog/natures.mjs';
 import { productSchema } from '../zurp-o-matic/catalog/schema.mjs';
 import { z } from 'astro/zod';
 import MarkdownIt from 'markdown-it';
@@ -926,12 +927,18 @@ test('13. no tab of the vocabulary is named in the code (src/, scripts/, zurp-o-
   const code = [...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'scripts')), ...walk(join(ROOT, 'zurp-o-matic')).filter((f) => !f.startsWith(engineSuite))].filter((f) => /\.(mjs|js|ts|astro)$/.test(f));
   assert.ok(code.some((f) => f.endsWith(join('zurp-o-matic', 'catalog', 'manual.mjs'))), 'the engine is read too');
   assert.ok(code.length > 20, `${code.length} files of code read`);
+  // The names of a manual the engine's own natures require (a `hardware` project has an `assembly`
+  // file: zurp-o-matic/catalog/natures.mjs) are the engine's, for every organisation, not a tab of
+  // this site's: in that module only, read from its export, never copied here.
+  const naturesModule = join(ROOT, 'zurp-o-matic', 'catalog', 'natures.mjs');
+  const naturesNames = manualNamesRequired(DEFAULT_NATURES);
   const found = [];
   for (const file of code) {
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       for (const id of TABS) {
         if (!new RegExp(`(['"])${id}\\1`).test(line)) continue;
         if (file.endsWith(join('src', 'lib', 'content.mjs')) && line === `export const MANUAL_INSTALL_TAB = '${id}';`) continue;
+        if (file === naturesModule && naturesNames.includes(id)) continue;
         found.push(`${file.slice(ROOT.length + 1)}:${i + 1}: ${line.trim()}`);
       }
     });

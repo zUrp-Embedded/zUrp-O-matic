@@ -4,8 +4,9 @@
 // leave out:
 //   1. the engine (this repository's zurp-o-matic/, the copy of sites/zurp-embedded/zurp-o-matic/
 //      byte for byte: test/embedded-engine.test.mjs) with zUrp Embedded's configuration
-//      (sites/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one the configuration
-//      does not declare, `kinds` included, skips the product — and its poster;
+//      (sites/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one neither the engine's
+//      base nor the configuration declares skips the product; `kinds`, `custom`, `url` and `docs` are
+//      the base's (zurp-o-matic/catalog/natures.mjs) — and its poster;
 //   2. the site's judge of the three data of the « Bureau of Measures »
 //      (sites/zurp-embedded/src/lib/sheet-data.mjs, `readSheetData`, which its interpretation
 //      src/lib/interpretation.mjs wraps): a measurement or an entry of the file status that is wrong
@@ -116,8 +117,13 @@ test('4. every entry of the file status is kept, as written', async () => {
   assert.deepEqual(data.fileStatus, entries);
 });
 
-test('5. a field zUrp Embedded’s contract does not know skips the product — `kinds` among them — and a wrong datum is left out', async () => {
-  for (const field of ['kinds: [software]', 'docs: https://example.org']) {
+test('5. a field zUrp Embedded’s contract does not know skips the product — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
+  // `kinds` and `docs` are fields of the engine's base (zurp-o-matic/catalog/natures.mjs): read, the product published.
+  const natures = await readAsEmbedded((t) => `${t}\nkinds: [software]\ndocs: https://example.org\n`);
+  assert.ok(natures.product, `kinds and docs: the product is read: ${JSON.stringify(natures.problems)}`);
+  assert.deepEqual([natures.product.kinds, natures.product.docs], [['software'], 'https://example.org']);
+  assert.deepEqual(natures.problems, [], 'kinds and docs: nothing skipped nor reported');
+  for (const field of ['natures: [software]', 'homepage: https://example.org']) {
     const { product, problems } = await readAsEmbedded((t) => `${t}\n${field}\n`);
     const key = field.split(':')[0];
     assert.equal(product, null, `${key}: the product is skipped`);

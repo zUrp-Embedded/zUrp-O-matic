@@ -88,6 +88,9 @@
 //     with a warning (loader.mjs);
 //   - a release whose `published_at` cannot be read is IGNORED (`release-ignored`), the product is
 //     read with its other releases;
+//   - the natures a sheet declares (`kinds`, natures.mjs) are published as written: an unknown one,
+//     one listed twice, `custom` without its label or a label without `custom` is a notice
+//     (`nature-notice`), never a skip — only the types of `kinds` and `custom` are the sheet's;
 //   - what the organisation's interpretation finds wrong never skips the product: its problems are
 //     of the kinds the engine gives an organisation (`org-left-out`, `org-notice`: problems.mjs),
 //     each naming the repository and the place the organisation gives;
@@ -109,6 +112,7 @@ import sharp from 'sharp';
 import { readArtifacts } from './artifacts.mjs';
 import { interpretProduct, loadInterpretation } from './interpretation.mjs';
 import { readManual } from './manual.mjs';
+import { evaluateNatures } from './natures.mjs';
 import { fieldOf, problem } from './problems.mjs';
 import { POSTER_EXT, readSheet } from './schema.mjs';
 import { SLUG } from '../config.mjs';
@@ -310,6 +314,12 @@ export async function readRepoProducts(backend, { config }) {
       if (published) for (const file of artifacts?.files ?? []) file.published = published.has(file.name);
     }
     problems.push(...manualOwn);
+    // The natures it declares are published as written: what its declaration gets wrong (an unknown
+    // nature, one listed twice, `custom` and its label at odds) is a notice, never a skip, strict
+    // mode included (natures.mjs). What its natures require and it lacks is not said here.
+    for (const f of evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null)) {
+      if (f.reason === 'declaration') problems.push(problem('nature-notice', { repo: repoName, file: sheetPath, field: f.field, message: `${where}: ${f.message}` }));
+    }
     products.push({
       ...product,
       posterBytes,

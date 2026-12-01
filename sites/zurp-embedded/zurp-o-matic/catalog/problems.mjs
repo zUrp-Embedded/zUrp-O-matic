@@ -2,7 +2,8 @@
 // repository holds and what the catalog publishes — a product skipped, a release ignored, a part of
 // a manual not published, what the organisation's interpretation does not publish
 // (interpretation.mjs), and what the comparison with the snapshot published the time before finds
-// (compare.mjs). The snapshot keeps them in ONE list
+// (compare.mjs), and a declaration of natures the engine publishes as written (natures.mjs). The
+// snapshot keeps them in ONE list
 // (`problems`, loader.mjs), the report renders that list (report.mjs), whole; the strict mode of the
 // organisation (`strict` of zurp-o-matic.yml) fails the build on the kinds that say what THIS build
 // read (STRICT_KINDS below), never on those that compare it with the deployment before.
@@ -33,7 +34,9 @@
 //     contract would lock the site for good. A gap with the deployment before is said (the build's
 //     log, the report), never a reason to fail;
 //   - a notice of the organisation's interpretation (org-notice): nothing is left out of the
-//     publication.
+//     publication;
+//   - a fault of the declaration of a product's natures (nature-notice: natures.mjs): the product is
+//     published with its natures as written.
 //
 // THE TABLE of what each kind means, its severity, and whether it fails the strict mode (`fails`)
 // or is only reported (`reported`):
@@ -46,6 +49,7 @@
 //   release-receded        notice       reported  its latest release is older than the published one, or gone (compare.mjs)
 //   comparison-impossible  notice       reported  the published snapshot cannot be read (compare.mjs)
 //   member-kit             notice       reported  a published member's README or signal workflow out of step with the README kit (member-kit.mjs)
+//   nature-notice          notice       reported  its sheet declares its natures wrong — unknown, listed twice, `custom` and its label at odds (natures.mjs, read.mjs)
 //
 // A `member-kit` is found AFTER the kit, which renders what a member should hold (../readme-kit.mjs,
 // member-kit.mjs): it is in the kit's log and the job summary, never in the snapshot — the strict
@@ -66,6 +70,7 @@ export const KINDS = Object.freeze({
   'release-receded': 'notice',
   'comparison-impossible': 'notice',
   'member-kit': 'notice',
+  'nature-notice': 'notice',
 });
 
 /**

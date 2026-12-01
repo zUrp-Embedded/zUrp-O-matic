@@ -153,13 +153,14 @@ test('3. a template naming a value its view does not have fails the kit, nothing
     '</div>',
     '{{plateUrl}} {{{pageUrl}}} {{&posterUrl}} {{#statusBadgeUrl}}x{{/statusBadgeUrl}} {{^placeholders}}y{{/placeholders}} {{#header}}{{socialUrl}} {{slug}}{{/header}} {{header.avatarUrl}} {{plateUrl}} {{> placeholderSize}}\n</div>',
   );
-  const backTable = edit('projects-table.md', '</tr>', '<td>{{url}}</td>\n</tr>');
+  // `homepage`: no field of a product (`url` became one, of the engine's base: zurp-o-matic/catalog/natures.mjs).
+  const backTable = edit('projects-table.md', '</tr>', '<td>{{homepage}}</td>\n</tr>');
   run = kitCmd();
   assert.equal(run.status, 1, run.stdout);
   assert.ok(
     run.stderr.includes(
       'readme-kit: the templates name 9 value(s) their view does not have — Mustache would show them empty; nothing is written.\n' +
-        '  - content/readme-kit/projects-table.md: url\n' +
+        '  - content/readme-kit/projects-table.md: homepage\n' +
         '  - content/readme-kit/product-header.md: plateUrl, pageUrl, posterUrl, statusBadgeUrl, placeholders, socialUrl, header.avatarUrl, {{> placeholderSize}}\n',
     ),
     run.stderr,

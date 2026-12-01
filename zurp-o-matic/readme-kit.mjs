@@ -102,6 +102,7 @@ import { loadBuiltCatalog } from './catalog/built.mjs';
 import { KIT_DIR } from './kit-urls.mjs';
 import { BASE_PRODUCT_FIELDS, BASE_SHEET_FIELDS } from './catalog/fields.mjs';
 import { loadInterpretation } from './catalog/interpretation.mjs';
+import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './catalog/natures.mjs';
 import { POSTER_EXT } from './catalog/schema.mjs';
 import { MANUAL_LANG_TAG, manualPath } from './catalog/manual.mjs';
 import { SNAPSHOT_FILE } from './catalog/loader.mjs';
@@ -451,15 +452,24 @@ if (!posterFormats.length) throw new Error(`readme-kit: no extension of a poster
 /** The type of a field, for the guide: its type, and the type of its items when it is a list. */
 const typeOf = (spec) => ({ type: spec.type, items: spec.items ? typeOf(spec.items) : null });
 
+/** The natures a sheet may declare, as the guide says them: `hardware`, `firmware`… (the configuration's, resolved). */
+const naturesSaid = Object.keys(config.natures).map((id) => `\`${id}\``).join(', ');
+
 /**
  * The rule of each field of the engine's base (catalog/schema.mjs, sheetShape) the guide says: a
- * text; one of the sections; one of the statuses; the file of the poster.
+ * text; one of the sections; one of the statuses; the file of the poster; the natures of the
+ * project, the label of its `custom` nature, the URL of its page and of its documentation, optional
+ * (catalog/natures.mjs).
  */
 const BASE_RULES = {
   name: {},
   section: { values: { ids: withLast(sections) } },
   status: { values: { ids: withLast(config.vocabulary.statuses.map((id) => ({ id }))) } },
   poster: { poster: true },
+  [KINDS_FIELD]: { type: 'list', items: { type: 'text', items: null }, required: false, means: `the natures of the project, each one of ${naturesSaid} — an empty list declares none` },
+  [CUSTOM_FIELD]: { required: false, means: `what the project is, the label of the nature \`${CUSTOM_NATURE}\`: written when \`${KINDS_FIELD}\` holds \`${CUSTOM_NATURE}\`, and only then` },
+  url: { required: false, means: 'an https:// URL, the page of the project' },
+  docs: { required: false, means: 'an https:// URL, the documentation of the project where it lives' },
 };
 
 /**

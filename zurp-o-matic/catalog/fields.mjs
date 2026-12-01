@@ -6,8 +6,12 @@
 // No zod here: ../config.mjs reads this module to refuse an organisation's field that would
 // redeclare one of the engine's, and the configuration is read by workflows too.
 
-/** The fields of the base a member writes in its sheet, in their order. */
-export const BASE_SHEET_FIELDS = ['name', 'section', 'status', 'poster'];
+/**
+ * The fields of the base a member writes in its sheet, in their order: its name, its section, its
+ * status, its poster (required); its natures, the label of its `custom` nature, the URL of its page
+ * and the URL of its documentation (optional: natures.mjs says what they are for).
+ */
+export const BASE_SHEET_FIELDS = ['name', 'section', 'status', 'poster', 'kinds', 'custom', 'url', 'docs'];
 
 /**
  * The fields of the base the engine deduces, in their order in a product (beside the sheet's):

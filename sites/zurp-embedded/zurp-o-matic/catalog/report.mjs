@@ -114,6 +114,7 @@ const LABELS = [
   { kinds: ['release-receded'], warning: 'release receded since the last deployment', section: 'Releases receded since the last deployment' },
   { kinds: ['comparison-impossible'], warning: 'comparison impossible', section: 'Comparison with the last deployment impossible' },
   { kinds: ['member-kit'], warning: 'member out of step with the README kit (product published)', section: 'Members out of step with the README kit (the product is published)' },
+  { kinds: ['nature-notice'], warning: 'natures declared wrong (product published)', section: 'Natures declared wrong (the product is published with them as written)' },
 ];
 const labelOf = (kind) => LABELS.find((l) => l.kinds.includes(kind));
 

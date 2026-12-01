@@ -29,6 +29,7 @@ import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/ca
 import { loadInterpretation } from '../zurp-o-matic/catalog/interpretation.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { assembleCatalog } from '../zurp-o-matic/catalog/assemble.mjs';
+import { DEFAULT_NATURES, manualNamesRequired } from '../zurp-o-matic/catalog/natures.mjs';
 import { MANUAL_INSTALL_TAB, catalogContent, manualTabIds, siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -184,7 +185,13 @@ test('5. the code of the engine writes none of the organisation’s values (they
   // A kind of artifact that is also the name of an encoding of Node (`hex`: digest('hex')) is left out
   // as a whole string; its pattern (`*.hex`) is looked for.
   const kinds = Object.keys(config.artifacts.kinds).filter((k) => !Buffer.isEncoding(k));
-  const whole = [config.orgReadmeRepo.split('/')[1], ...config.vocabulary.sections, ...config.vocabulary.statuses, ...config.vocabulary.manualTabs, ...kinds, ...own];
+  // The names of a manual the engine's own natures require (zurp-o-matic/catalog/natures.mjs: a
+  // `hardware` project has an `assembly` file…) are the engine's, written in its code for every
+  // organisation; the site's vocabulary may share one (its tab `assembly`). They are left out as a
+  // whole string, read from the engine's export, never copied here; every other value stays looked for.
+  const naturesNames = manualNamesRequired(DEFAULT_NATURES);
+  assert.ok(naturesNames.length > 0, 'the names the engine\'s natures require are read');
+  const whole = [config.orgReadmeRepo.split('/')[1], ...config.vocabulary.sections, ...config.vocabulary.statuses, ...config.vocabulary.manualTabs, ...kinds, ...own].filter((v) => !naturesNames.includes(v));
   assert.ok(inside.includes('manifest.json') && whole.includes('bench') && !whole.includes('hex'), 'the kinds of artifact of the site are read');
   // The site's own files and folders, which the engine never reads on its own (astro.config.mjs by a
   // regex was the last one).

@@ -211,13 +211,14 @@ test('3. a template naming a value its view does not have fails the kit, nothing
     '</div>',
     '{{plateUrl}} {{{pageUrl}}} {{&posterUrl}} {{#statusBadgeUrl}}x{{/statusBadgeUrl}} {{^placeholders}}y{{/placeholders}} {{#header}}{{socialUrl}} {{slug}}{{/header}} {{header.avatarUrl}} {{plateUrl}} {{> placeholderSize}}\n</div>',
   );
-  const backTable = edit('projects-table.md', '</tr>', '<td>{{url}}</td>\n</tr>');
+  // `homepage`: no field of a product (`url` is one, of the engine's base: catalog/natures.mjs).
+  const backTable = edit('projects-table.md', '</tr>', '<td>{{homepage}}</td>\n</tr>');
   run = kitCmd();
   assert.equal(run.status, 1, run.stdout);
   assert.ok(
     run.stderr.includes(
       'readme-kit: the templates name 9 value(s) their view does not have — Mustache would show them empty; nothing is written.\n' +
-        '  - kit/projects-table.md: url\n' +
+        '  - kit/projects-table.md: homepage\n' +
         '  - kit/product-header.md: plateUrl, pageUrl, posterUrl, statusBadgeUrl, placeholders, socialUrl, header.avatarUrl, {{> placeholderSize}}\n',
     ),
     run.stderr,
@@ -381,12 +382,17 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
     '- **`section`** — required; text: one of `tools`, `toys`.',
     '- **`status`** — required; text: one of `draft`, `done`.',
     '- **`poster`** — required; text: the path of the poster in `Assets/` (§ 3).',
+    // The natures of the base (catalog/natures.mjs), optional, the natures the configuration resolves named.
+    '- **`kinds`** — optional; list of text: the natures of the project, each one of `hardware`, `firmware`, `software`, `web`, `custom` — an empty list declares none.',
+    '- **`custom`** — optional; text: what the project is, the label of the nature `custom`: written when `kinds` holds `custom`, and only then.',
+    '- **`url`** — optional; text: an https:// URL, the page of the project.',
+    '- **`docs`** — optional; text: an https:// URL, the documentation of the project where it lives.',
     '- **`pages`** — required; number.',
     '- **`tags`** — optional; list of text.',
     '- **`code`** — required; text: a part number GW-nnnn — it matches the regular expression `^GW-[0-9]{4}$`.',
   ];
   has(`${fields.join('\n')}\n\n`);
-  has('```yaml\nname: …\nsection: …\nstatus: …\nposter: …\npages: …\ntags: …  # optional\ncode: …\n```');
+  has('```yaml\nname: …\nsection: …\nstatus: …\nposter: …\nkinds: …  # optional\ncustom: …  # optional\nurl: …  # optional\ndocs: …  # optional\npages: …\ntags: …  # optional\ncode: …\n```');
   // The sections, in their order, and the statuses.
   has('- `tools`\n- `toys`\n');
   has('`status:` is one of `draft`, `done`.');
@@ -412,12 +418,16 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   config.sheetFields.weight = { type: 'number', optional: true };
   config.artifacts = { kinds: { crate: { match: '*.crate', fetch: 'download' }, notes: { match: 'NOTES.txt', fetch: 'link' } }, select: ['crate'] };
   config.repoFiles = ['CHANGELOG.md'];
+  // A nature the organisation adds (`natures`): named among those `kinds` may hold.
+  config.natures = { robot: { requires: [{ manual: 'assembly' }] } };
   writeFileSync(file, yaml.dump(config));
   await readAndSnapshot({ root, env: SIMULATOR });
   const run = kitOf(root);
   assert.equal(run.status, 0, run.stderr);
   const after = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
-  assert.ok(after.includes(`${fields.join('\n')}\n- **\`weight\`** — optional; number.\n\n`), after);
+  const withRobot = fields.map((f) => f.replace('`web`, `custom`', '`web`, `custom`, `robot`'));
+  assert.notDeepEqual(withRobot, fields);
+  assert.ok(after.includes(`${withRobot.join('\n')}\n- **\`weight\`** — optional; number.\n\n`), after);
   assert.ok(after.includes('- `*.crate` — read by the site; selects the release\n- `NOTES.txt` — linked where GitHub serves it\n'), after);
   assert.ok(after.includes('when they are there:\n`CHANGELOG.md`.'), after);
   rmSync(root, { recursive: true, force: true });

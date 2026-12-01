@@ -5,7 +5,8 @@
 // that are its own (`sheetFields`, beside the engine's: catalog/fields.mjs), the files attached to a
 // release it reads (`artifacts`: kinds by a pattern of their name, downloaded or linked, and the
 // kinds that select a release: catalog/artifacts.mjs), the files at the root of a member repository
-// it reads (`repoFiles`), the slugs its site reserves, the files of the site the engine reads — the
+// it reads (`repoFiles`), the natures of a project it adds to the engine's or replaces
+// (`natures`: catalog/natures.mjs; the engine's when not written), the slugs its site reserves, the files of the site the engine reads — the
 // module of its site that interprets what was read among them (`files.interpretation`,
 // catalog/interpretation.mjs) —, and whether a problem of what the build read fails the build
 // (`strict`; false when not written): the comparison with the deployment before, and a notice of the
@@ -41,6 +42,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { FIELD_TYPES, engineField } from './catalog/fields.mjs';
+import { naturesOf } from './catalog/natures.mjs';
 
 /** The name of the configuration file, at the site's root. */
 export const CONFIG_FILE = 'zurp-o-matic.yml';
@@ -49,7 +51,7 @@ export const CONFIG_FILE = 'zurp-o-matic.yml';
 export const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const KEYS = {
-  '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'files'],
+  '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'natures', 'files'],
   members: ['assets', 'sheet', 'manual'],
   vocabulary: ['sections', 'statuses', 'manualTabs'],
   readmeKit: ['releasedStatus', 'futureSection'],
@@ -59,13 +61,14 @@ const KEYS = {
 /**
  * The keys that may be left out, and their value then: not strict; the site's repository deduced
  * from the site's URL, or unknown (`siteRepo`, siteRepoOf); no file attached to a release
- * read, no file of a member's root read; no interpretation of the organisation (its site renders
+ * read, no file of a member's root read; the engine's natures only (`natures`: null here, the
+ * engine's DEFAULT_NATURES resolved by naturesOf); no interpretation of the organisation (its site renders
  * what the engine delivers, and reports nothing of its own); no grouping of the organisation README
  * of its own (`readmeKit`, either of its keys); none of its files for the README kit (`readmeKit*`
  * of `files`: the kit is the engine's own, readme-kit.mjs).
  */
 const DEFAULTS = {
-  '': { strict: false, siteRepo: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], readmeKit: null },
+  '': { strict: false, siteRepo: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], natures: null, readmeKit: null },
   readmeKit: { releasedStatus: null, futureSection: null },
   files: { interpretation: null, readmeKitTemplates: null, readmeKitSiteTexts: null, readmeKitSections: null, readmeKitPitch: null },
 };
@@ -283,6 +286,8 @@ function siteRepoOf(declared, org, site) {
  * deduced or null (siteRepoOf), `orgReadmeRepo` as
  * owner/name, `strict` false when not written, `site` without a trailing slash, `sheetFields` with each declaration completed
  * (`optional` false when not written), `artifacts` and `repoFiles` (none when not written),
+ * `natures` resolved (the engine's, each replaced by the organisation's of the same name, then the
+ * organisation's own: catalog/natures.mjs),
  * `readmeKit` null when not written (and each of its keys null when not written), every path of
  * `files` absolute (under `root`; `files.interpretation` and the `files.readmeKit*` null when not
  * written).
@@ -310,6 +315,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
   const sheetFields = 'sheetFields' in top ? sheetFieldsOf(top.sheetFields, problems) : {};
   const artifacts = 'artifacts' in top ? artifactsOf(top.artifacts, problems) : structuredClone(DEFAULTS[''].artifacts);
   const repoFiles = 'repoFiles' in top ? repoFilesOf(top.repoFiles, problems) : [];
+  const natures = naturesOf('natures' in top ? top.natures : undefined, { sheetFields, repoFiles }, problems);
 
   if ('org' in top && !(isText(top.org) && /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(top.org))) problems.push('`org`: not the name of a GitHub organisation');
   let site = null;
@@ -392,6 +398,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
     sheetFields,
     artifacts,
     repoFiles,
+    natures,
     files: Object.fromEntries(KEYS.files.map((k) => [k, filePath(k)])),
   };
 }

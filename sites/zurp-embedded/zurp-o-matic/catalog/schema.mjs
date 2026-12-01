@@ -73,8 +73,35 @@ function posterSchema(assets) {
 }
 
 /**
- * The fields of a sheet: the base's a member writes (name, section, status, poster), then the
- * organisation's, in their order.
+ * An https:// URL, trimmed. Optional: absent, it is left out of the product.
+ */
+const httpsUrlSchema = () =>
+  z
+    .string({ error: (iss) => `${JSON.stringify(iss.input)} is not an https:// URL` })
+    .trim()
+    .superRefine((v, ctx) => {
+      let ok = false;
+      try {
+        ok = new URL(v).protocol === 'https:';
+      } catch {
+        ok = false;
+      }
+      if (!ok) ctx.addIssue({ code: 'custom', message: `${JSON.stringify(v)} is not an https:// URL` });
+    })
+    .optional();
+
+/**
+ * The natures a sheet declares (`kinds`, natures.mjs): a list, empty included, of non-empty texts,
+ * each trimmed. Which natures exist is not checked here: an unknown one, or one listed twice, is
+ * published as written and said by the evaluation of the natures (natures.mjs) — a notice of the
+ * build, never a reason to leave the product out.
+ */
+const kindsSchema = () =>
+  z.array(z.string({ error: 'must be a non-empty text (a nature)' }).trim().min(1, { error: 'must be a non-empty text (a nature)' }), { error: 'must be a list of natures ([] for none)' }).optional();
+
+/**
+ * The fields of a sheet: the base's a member writes (name, section, status, poster; kinds, custom,
+ * url, docs, optional — fields.mjs), then the organisation's, in their order.
  * @param {{ members: { assets: string }, vocabulary: { sections: readonly string[], statuses: readonly string[] }, sheetFields: Record<string, any> }} config
  */
 export function sheetShape({ members: { assets }, vocabulary: { sections, statuses }, sheetFields }) {
@@ -84,6 +111,11 @@ export function sheetShape({ members: { assets }, vocabulary: { sections, status
     section: z.enum(ids(sections), { error: missingOr((v) => `unknown section ${JSON.stringify(v)} (expected one of: ${sections.join(', ')})`) }),
     status: z.enum(ids(statuses), { error: missingOr((v) => `${JSON.stringify(v)} is not one of: ${statuses.join(', ')}`) }),
     poster: posterSchema(assets),
+    kinds: kindsSchema(),
+    // The label of the nature `custom` (natures.mjs): a non-empty text — written empty, it is ill-typed.
+    custom: z.string({ error: 'must be a non-empty text (the label of the nature custom)' }).trim().min(1, { error: 'must be a non-empty text (the label of the nature custom)' }).optional(),
+    url: httpsUrlSchema(),
+    docs: httpsUrlSchema(),
     ...Object.fromEntries(Object.entries(sheetFields).map(([name, spec]) => [name, fieldSchema(spec)])),
   };
 }
