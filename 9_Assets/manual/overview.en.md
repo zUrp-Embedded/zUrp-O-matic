@@ -32,22 +32,27 @@ fields of its sheet. The engine knows no organisation of its own.
 
 - **The sheet and the assets folder.** A project of the organisation is a public repository that
   holds the sheet: a YAML file in a folder of assets, both named by the organisation (zUrp Embedded
-  uses `9_Assets/zurp.yml`). Beside it, a poster and, optionally, a manual — Markdown files, one per
+  uses `9_Assets/zurp.yml`). Beside it, optionally, a poster and a manual — Markdown files, one per
   topic and per language. The fields of a sheet are the engine's, plus those the organisation
-  declares; a sheet with a field nobody declared, or a poster that does not decode, leaves the
-  project out of the catalog, and the report says why.
+  declares. Only what leaves nothing to publish, or something false, leaves the project out of the
+  catalog — a required field missing or ill-typed —, and the report says why. The rest is published
+  and said: a field nobody declared is ignored, an optional field ill-formed is left out, a project
+  without a poster — none named, or one absent, out of the assets folder, of another format or that
+  does not decode — is published without one, and a section or a status out of the organisation's
+  list is published under the fallback the organisation declares, if it declares one.
 - **The natures.** A sheet says what the project is, in `kinds`: `hardware`, `firmware`,
   `software`, `web`, or `custom` with a label of its own. Each nature requires something of the
   project — a piece of software, for instance, its documentation, as a manual file or a link. The
   organisation can redefine a nature or add its own.
 - **The check upstream, in the project's own CI.** Each project pastes one line in its CI. At each
   run, it fetches the organisation's check and configuration and reads the repository with the
-  engine's own code. It fails on what would keep the project out of the catalog, on a poster whose
-  extension is not its format, on natures declared wrong (unknown, listed twice, `custom` without
-  its label or a label without `custom`) whatever the status, and on a requirement of its natures
-  not met at the status the organisation calls released. What it finds otherwise — no nature
-  declared, a requirement not met at another status, a part of the manual the build would leave
-  out, a gap with the README kit — is a warning. All of it before anything is published.
+  engine's own code. It fails on what would keep the project out of the catalog, and on that
+  alone. What it finds otherwise is a warning: a field the build ignores or leaves out, a section or
+  a status under the fallback, a poster missing, unreadable or whose extension is not its format,
+  natures declared wrong
+  (unknown, listed twice, `custom` without its label or a label without `custom`), no nature
+  declared, a requirement of its natures not met at any status, a part of the manual the build
+  would leave out, a gap with the README kit. All of it before anything is published.
 - **The signal.** A small workflow, copied as is into each project, tells the site's repository when
   a release is published, unpublished or deleted, or when a file the site reads of the project
   changes on `main` — its assets, a file of its root the organisation reads, its licence, its

@@ -5,8 +5,9 @@
 //   1. the engine (this repository's zurp-o-matic/, the copy of sites/zurp-embedded/zurp-o-matic/
 //      byte for byte: test/engine-copies.test.mjs) with zUrp Embedded's configuration
 //      (sites/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one neither the engine's
-//      base nor the configuration declares skips the product; `kinds`, `custom`, `url` and `docs` are
-//      the base's (zurp-o-matic/catalog/natures.mjs) — and its poster;
+//      base nor the configuration declares is ignored, the product published without it, and said;
+//      `kinds`, `custom`, `url` and `docs` are the base's (zurp-o-matic/catalog/natures.mjs) — and its
+//      poster;
 //   2. the site's judge of the three data of the « Bureau of Measures »
 //      (sites/zurp-embedded/src/lib/sheet-data.mjs, `readSheetData`, which its interpretation
 //      src/lib/interpretation.mjs wraps): a measurement or an entry of the file status that is wrong
@@ -125,7 +126,7 @@ test('4. every entry of the file status is kept, as written', async () => {
   assert.deepEqual(data.fileStatus, entries);
 });
 
-test('5. a field zUrp Embedded’s contract does not know skips the product — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
+test('5. a field zUrp Embedded’s contract does not know is ignored, the product published without it and the field said — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
   // `kinds` and `docs` are fields of the engine's base (zurp-o-matic/catalog/natures.mjs): read, the product published.
   // The sheet's own `kinds` and `docs` are taken out first: written twice, the YAML would be refused.
   const natures = await readAsEmbedded((t) => {
@@ -139,11 +140,14 @@ test('5. a field zUrp Embedded’s contract does not know skips the product — 
   for (const field of ['natures: [software]', 'homepage: https://example.org']) {
     const { product, problems } = await readAsEmbedded((t) => `${t}\n${field}\n`);
     const key = field.split(':')[0];
-    assert.equal(product, null, `${key}: the product is skipped`);
-    assert.ok(
-      problems.some((p) => p.kind === 'product-skipped' && p.field === key && /unknown field/.test(p.message)),
-      `${key}: the problem names it: ${JSON.stringify(problems)}`,
+    assert.ok(product, `${key}: the product is published: ${JSON.stringify(problems)}`);
+    assert.ok(!(key in product), `${key}: without the field`);
+    assert.deepEqual(
+      problems.filter((p) => p.kind !== 'nature-unmet' && p.kind !== 'nature-unmet-blocking' && p.kind !== 'nature-notice').map((p) => [p.kind, p.field]),
+      [['sheet-field-ignored', key]],
+      `${key}: the notice names it, nothing skipped: ${JSON.stringify(problems)}`,
     );
+    assert.match(problems.find((p) => p.kind === 'sheet-field-ignored').message, /unknown field — ignored, the product is published without it$/);
   }
   const { data } = await readAsEmbedded((t) => t.replace(/better: higher/, 'better: louder'));
   assert.equal(data.measurements, null, 'a wrong reference leaves its only result out');

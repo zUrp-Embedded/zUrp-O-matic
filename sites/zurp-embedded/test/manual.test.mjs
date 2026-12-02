@@ -542,7 +542,7 @@ test('11. a malformed vocabulary is the site’s fault: it fails, naming the key
   // engine, a tab listed twice.
   const sim = makeSim({ alpha: repo() });
   for (const [editConfig, error] of [
-    [(c) => (c.vocabulary.installTab = 'setup'), /zurp-o-matic\.yml: `vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
+    [(c) => (c.vocabulary.installTab = 'setup'), /zurp-o-matic\.yml: `vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs, fallbackSection, fallbackStatus\)/],
     [(c) => c.vocabulary.manualTabs.push('usage'), /zurp-o-matic\.yml: `vocabulary\.manualTabs\[4\]`: "usage" is listed twice/],
   ]) {
     const root = rootWithSite(() => {}, editConfig);

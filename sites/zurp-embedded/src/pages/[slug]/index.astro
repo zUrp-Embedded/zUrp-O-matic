@@ -63,7 +63,8 @@
 // poster, the badges and « based on », « About », the manual's tabs, the ESP install block and the
 // web bench, the product's accent. The catalog still reads them and the site still serves the
 // manual's images, the firmware and the bench at their routes (<slug>/manual|firmware|bench/);
-// the poster is still the page's social card (og:image, as a JPEG).
+// the poster is still the page's social card (og:image, as a JPEG) — without a poster, the product's
+// social card.
 //
 // The licences (tickets #66, #75, the human's rules: two files of the repository, two licences) are
 // the catalog's `license` and `hardwareLicense`, stamped by src/lib/license-stamp.mjs with the texts
@@ -73,6 +74,7 @@
 // scripts/check-dist.mjs checks every product page against the built catalog
 // (scripts/lib/check-page.mjs): it finds the parts by their `data-*` attributes — keep them.
 import { getImage } from 'astro:assets';
+import { brandSocialPath } from '../../lib/brand-images';
 import V2Layout from '../../layouts/V2Layout.astro';
 import { getCatalog } from '../../data/catalog';
 import { catalogContent, fill, licenseContent, siteContent } from '../../lib/content.mjs';
@@ -95,13 +97,15 @@ const page = productPage(product, { texts, statuses: catalogContent().statuses, 
 
 // The social card: the series 2 poster as a JPEG. The grainy, worn print weighs more than a flat
 // drawing at the same settings, hence 1000 px / q78 to stay well under the 600 KB per-image ceiling.
-const ogPoster = await getImage({ src: product.poster, width: 1000, format: 'jpg', quality: 78 });
+// A product the engine publishes without a poster (`poster` null): its own social card, served for
+// every product (src/pages/brand/social/[slug].jpg.ts) — still the product's card, never the site's.
+const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1000, format: 'jpg', quality: 78 })).src : `/${brandSocialPath(product.slug)}`;
 ---
 
 <V2Layout
   title={fill(texts.title, { product: product.name })}
   description={product.tagline}
-  ogImage={ogPoster.src}
+  ogImage={ogImage}
   productName={product.name}
 >
   <main class="file">

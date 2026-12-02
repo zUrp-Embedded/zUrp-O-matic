@@ -32,24 +32,28 @@ Every problem names the repository, and the release, file or field it is in, wit
 is also a warning annotation of the run; GitHub shows 10 per step, so past that the last one counts
 the others and points to the published report, which holds them all.
 
-- **Left out**: a project whose sheet or poster is invalid is not published; a release whose date
-  cannot be read is ignored; a file or an image of a manual that cannot be published is left out;
+- **Left out**: a project whose sheet misses a required field or holds one ill-typed is not
+  published; an optional field ill-formed is left out of its project, which is published; a project
+  without a poster, or whose poster is invalid, is published without one; a release whose date cannot be read is ignored; a file or an image of a manual that cannot be published is left out;
   the organisation's own interpretation may leave out a part of a project. The rest of the catalog
   is published.
+- **The sheet, published all the same**: a field nobody declared, ignored; a section or a status out
+  of the organisation's list, published under its fallback.
 - **The comparison with the last deployment**: a project that was published and is gone, a latest
   release older than the one published before, or gone; a published snapshot that cannot be read.
   At the first deployment there is nothing to compare, and the report says so in one line.
 - **The natures**: a sheet that declares its natures wrong (an unknown nature, one listed twice,
-  `custom` without its label), and each requirement of a nature that is not met — marked blocking
-  when the project is at the status the organisation calls released, since the check in the
-  project's CI fails on it. The project is published all the same.
+  `custom` without its label), and each requirement of a nature that is not met — marked apart when
+  the project is at the status the organisation calls released. The check in the project's CI says
+  each as a warning, and the project is published all the same.
 - **The projects against the kit**: a README without its header or footer block, or with one
   edited, a signal workflow absent or different, a CI without the line of the check.
 
 **The strict mode** (`strict: true` in `zurp-o-matic.yml`) fails the build, and publishes nothing,
-on anything this build left out: a project, a release, a part of a manual, a part the
-interpretation leaves out. Everything else — the comparison, the natures, the projects against the
-kit, the notices of the interpretation — is only reported, strict or not. With `strict: false`, the
+on anything this build left out: a project, a field of a sheet, a release, a part of a manual, a
+part the interpretation leaves out. Everything else — a field ignored, a fallback taken, the
+comparison, the natures, the projects against the kit, the notices of the interpretation — is only
+reported, strict or not. With `strict: false`, the
 default, the site publishes what it finds.
 
 ## Making the organisation's README kit
@@ -99,7 +103,7 @@ written by the kit from the organisation's configuration. In short, each file co
 
 - **its sheet**, from the example the kit publishes (`readme-kit/<assets>/<sheet>.example`), filled
   in: each field says what it must be, and a required field left empty keeps the project out until
-  it is filled; its poster beside it, and a manual if it wants one;
+  it is filled; its poster beside it if it has one, and a manual if it wants one;
 - **its README**, from the skeleton the kit publishes (`readme-kit/member-readme.md`), with the
   header block of the project and the footer block pasted as they are;
 - **its signal workflow**, copied as is to `.github/workflows/zurp-site.yml`;

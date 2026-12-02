@@ -45,7 +45,8 @@
 //       brand/avatar.png
 //       brand/zurp-plate.webp, brand/signature.png                       the footer (ticket #115)
 //       brand/placeholders/<id>.webp, one per provisional poster          (src/lib/placeholder-posters.mjs)
-//       brand/posters/<slug>.webp, brand/social/<slug>.jpg              per product
+//       brand/posters/<slug>.webp                                      per product with a poster
+//       brand/social/<slug>.jpg                                          per product
 //       brand/status/<slug>.json                                          per product
 //       brand/badges/<slug>/software.svg, brand/badges/<slug>/hardware.svg per product
 //       favicon.ico, favicon-16.png, favicon-32.png, icon-192.png, apple-touch-icon.png
@@ -128,8 +129,11 @@
 //     from src/assets/brand/zurp-embedded-plaque.png, shown 440 to 760 px wide on a wide screen.
 //   - the social cards: the og:image of a page is not a file of dist/; the home page's is not the
 //     site's card (brand/site-card.jpg, the plate on the cream, src/lib/brand-images.ts), or a product
-//     page's is (a product page keeps its poster's card); dist/ serves the retired « Low-Tech & DIY » panel
-//     (brand/low-tech-diy.webp) or a page names it.
+//     page's is (a product page keeps its poster's card — its own social card without a poster);
+//     dist/ serves the retired « Low-Tech & DIY » panel (brand/low-tech-diy.webp) or a page names it;
+//   - an image the home page or a product page shows (the `src` or a `srcset` candidate of an <img>
+//     or a <source> of the site) is not a file of dist/; a product without a poster (`posterPath`
+//     null) has a file at brand/posters/<slug>.webp.
 //   - (scripts/lib/check-charte.mjs, the charte rév. C § 10, COL-01 and TYPO-01 read without a browser)
 //     the CSS a page is served with does not declare the 12 tokens on :root at their values, or gives
 //     one another value; the site's CSS (dist/_astro/*.css, the <style> and style="" of the pages) has
@@ -177,6 +181,18 @@ import { PLACEHOLDER_IDS, placeholderPath } from '../src/lib/placeholder-posters
 import { SHELL_TEXTURES, texturePath, textureSource } from '../src/lib/shell-textures.mjs';
 
 const MAX_IMAGE_BYTES = 600 * 1024; // 614 400
+
+/** Each URL of an image `html` shows: the `src` and every candidate of the `srcset` of each <img> and <source>. */
+function imageUrlsOf(html) {
+  const urls = [];
+  for (const [, attrs] of html.matchAll(/<(?:img|source)\b([^>]*)>/gi)) {
+    const src = attrs.match(/\ssrc="([^"]*)"/i)?.[1];
+    if (src) urls.push(src);
+    const srcset = attrs.match(/\ssrcset="([^"]*)"/i)?.[1];
+    if (srcset) urls.push(...srcset.split(',').map((c) => c.trim().split(/\s+/)[0]).filter(Boolean));
+  }
+  return urls;
+}
 const IMAGE_EXT = /\.(webp|jpe?g|png|avif|gif|svg|ico)$/i;
 const HOME_PAGE = 'index.html';
 // The site's social card: the home page's, and the default of any page (src/lib/brand-images.ts, SITE_CARD_PATH).
@@ -197,12 +213,13 @@ const FIXED_URLS = [
   'icon-192.png',
   'apple-touch-icon.png',
 ];
-// Stable URLs per product.
-const productUrls = (slug) => [
-  `brand/posters/${slug}.webp`,
-  `brand/social/${slug}.jpg`,
-  statusBadgePath(slug),
-  ...LICENSE_KINDS.map((kind) => licenseBadgePath(slug, kind)),
+// Stable URLs per product: its poster's only when it has one (the engine publishes a product without
+// one: `posterPath` null, zurp-o-matic/catalog/read.mjs — the README kit cites none for it).
+const productUrls = (p) => [
+  ...(p.posterPath === null ? [] : [`brand/posters/${p.slug}.webp`]),
+  `brand/social/${p.slug}.jpg`,
+  statusBadgePath(p.slug),
+  ...LICENSE_KINDS.map((kind) => licenseBadgePath(p.slug, kind)),
 ];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -248,12 +265,15 @@ for (const page of found) if (!expected.has(page)) errors.push(`unexpected page 
 console.log(`Pages: ${found.size} found, ${expected.size} expected`);
 
 // --- 3. Files at the stable URLs the READMEs consume ----------------------------------------------
-const stable = [...FIXED_URLS, ...slugs.flatMap(productUrls)];
+const stable = [...FIXED_URLS, ...catalog.products.flatMap(productUrls)];
 for (const path of stable) {
   const abs = join(distDir, path);
   if (!existsSync(abs) || !statSync(abs).isFile()) errors.push(`missing file at a stable README URL: dist/${path}`);
 }
-console.log(`Stable README URLs: ${stable.length} expected`);
+// A product without a poster has no poster URL: nothing served in its name.
+const posterless = catalog.products.filter((p) => p.posterPath === null).map((p) => p.slug);
+for (const slug of posterless) if (existsSync(join(distDir, `brand/posters/${slug}.webp`))) errors.push(`dist/brand/posters/${slug}.webp is served: ${slug} has no poster`);
+console.log(`Stable README URLs: ${stable.length} expected; without a poster, none served: ${posterless.join(', ') || 'no product'}`);
 
 // --- 4. What each product publishes to install: its ESP folder, its bench, no stray bench ----------
 // The guard of the engine's install tool (zurp-o-matic/install/check-dist.mjs).
@@ -421,9 +441,20 @@ if (!brownGround) errors.push('the rusty tile (dist/texture/brun-rouille.webp) w
 console.log(`Accessibility: the focus ring orange edged with ink on ${pages.length} page(s), the rings on the brown at ${brownGround ? `#${brownGround.map((c) => c.toString(16).padStart(2, '0')).join('')}` : '?'} (the rusty tile's lightest pixel); the filing tabs never clipped, every table with its header cells, the « File status » table named, on ${pages.length - 1} product page(s); the « MEASURED » stamp at 4.5:1 on ${stamped}, the « SPECIMEN » stamp on ${specimens}; the pills of the file status at 4.5:1 on ${pilled}`);
 
 // --- 11. The social cards: each page's in dist/, the plate's on the home page; no panel anywhere ----
+// And every image a page shows — each `src` and each candidate of a `srcset` of an <img> or a
+// <source> of the site — a file of dist/: a product without a poster shows none, never a broken one.
 const siteUrl = new URL(`/${SITE_CARD}`, 'https://x.invalid');
+const siteHost = new URL(readConfig(repoRoot).site).host;
+let shown = 0;
 for (const f of pages) {
   const html = readFileSync(f.abs, 'utf8');
+  for (const url of imageUrlsOf(html)) {
+    const at = new URL(url, siteUrl);
+    if (at.protocol === 'data:' || (at.host !== siteUrl.host && at.host !== siteHost)) continue;
+    shown++;
+    const path = decodeURIComponent(at.pathname).replace(/^\/+/, '');
+    if (!existsSync(join(distDir, path)) || !statSync(join(distDir, path)).isFile()) errors.push(`dist/${f.rel}: its image ${url} is not a file of dist/`);
+  }
   const og = html.match(/<meta\s+property="og:image"\s+content="([^"]*)"/i)?.[1];
   if (!og) {
     errors.push(`dist/${f.rel}: no og:image`);
@@ -438,7 +469,7 @@ if (!existsSync(join(distDir, SITE_CARD))) errors.push(`missing file: dist/${SIT
 if (existsSync(join(distDir, RETIRED_PANEL))) errors.push(`dist/${RETIRED_PANEL} is served: the « Low-Tech & DIY » panel is retired`);
 const naming = files.filter((f) => /\.(html|css|js|json|xml|txt|webmanifest)$/i.test(f.rel) && readFileSync(f.abs, 'utf8').includes('low-tech-diy'));
 for (const f of naming) errors.push(`dist/${f.rel} names the retired « Low-Tech & DIY » panel (low-tech-diy)`);
-console.log(`Social cards: ${pages.length} page(s), the plate's card on the home page; the retired panel neither served nor named`);
+console.log(`Social cards: ${pages.length} page(s), the plate's card on the home page; the retired panel neither served nor named; ${shown} image(s) of the site shown by the pages, each a file of dist/`);
 
 // --- Verdict ---------------------------------------------------------------------------------------
 if (errors.length) {

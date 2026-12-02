@@ -1,8 +1,10 @@
 // The tests of the zUrp Embedded plate (charte rév. C), the site's signature: the home page's visible
 // title (scripts/lib/check-home.mjs, run by scripts/check-dist.mjs on dist/index.html), the README
 // plate /brand/zurp-plate.webp and the site's social card /brand/site-card.jpg, both from the same
-// source. Run with `npm test`. Tests 3 to 7 read the dist/ the build wrote (the `## Test` sequence of
-// CLAUDE.md builds first): without dist/, they are skipped and say so.
+// source; and (test 8) the images the pages show, each a file of dist/, a product without a poster
+// (the simulator's Berserker) showing none. Run with `npm test`. Tests 3 to 8 read the dist/ the
+// build wrote (the `## Test` sequence of CLAUDE.md builds first): without dist/, they are skipped
+// and say so.
 //
 // The page below is written as Astro builds it (compressed HTML, the variants' names
 // `<source>.<hash>_<hash>.webp`); the site's name is written here so that a test fails when the
@@ -171,6 +173,42 @@ test('7. scripts/check-dist.mjs fails when the home page hides its title again, 
     assert.ok(panel.stderr.includes('dist/brand/low-tech-diy.webp is served'), panel.stderr);
     assert.ok(panel.stderr.includes('dist/index.html names the retired « Low-Tech & DIY » panel'), panel.stderr);
     assert.ok(panel.stderr.includes("expected the site's card /brand/site-card.jpg"), panel.stderr);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+test('8. a product without a poster (the simulator\'s Berserker): no tile image, its own social card as og:image, no poster URL — and scripts/check-dist.mjs fails when a page shows an image that is not a file of dist/, when its social card is gone, or when a poster URL is served in its name', { skip: !built && 'no dist/: run the build first' }, () => {
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  const tile = home.match(/<a class="tile"[^>]*href="\/berserker\/"[^>]*>([\s\S]*?)<\/a>/)?.[1];
+  assert.ok(tile, 'Berserker has its tile');
+  assert.doesNotMatch(tile, /<img\b/, 'no image on its tile');
+  const og = readFileSync(join(DIST, 'berserker', 'index.html'), 'utf8').match(/<meta property="og:image" content="([^"]*)"/)[1];
+  assert.equal(og, 'https://zurp-embedded.github.io/brand/social/berserker.jpg', 'its own social card');
+  assert.ok(existsSync(join(DIST, 'brand', 'social', 'berserker.jpg')) && !existsSync(join(DIST, 'brand', 'posters', 'berserker.webp')));
+  const copy = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
+  try {
+    cpSync(DIST, copy, { recursive: true });
+    const run = () => spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-dist.mjs'), copy], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(run().status, 0, 'the copy of dist/ passes as it is');
+    // A broken image on its tile: the poster URL it does not have.
+    const index = join(copy, 'index.html');
+    writeFileSync(index, home.replace(/(<a class="tile"[^>]*href="\/berserker\/"[^>]*>)/, '$1<img src="/brand/posters/berserker.webp" alt="">'));
+    let r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes('dist/index.html: its image /brand/posters/berserker.webp is not a file of dist/'), r.stderr);
+    writeFileSync(index, home);
+    // Its social card gone: its og:image names a file that is not there.
+    rmSync(join(copy, 'brand', 'social', 'berserker.jpg'));
+    r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes('dist/berserker/index.html: its og:image https://zurp-embedded.github.io/brand/social/berserker.jpg is not a file of dist/'), r.stderr);
+    cpSync(join(DIST, 'brand', 'social', 'berserker.jpg'), join(copy, 'brand', 'social', 'berserker.jpg'));
+    // A poster URL served in its name.
+    cpSync(join(DIST, 'brand', 'social', 'berserker.jpg'), join(copy, 'brand', 'posters', 'berserker.webp'));
+    r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes('dist/brand/posters/berserker.webp is served: berserker has no poster'), r.stderr);
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }

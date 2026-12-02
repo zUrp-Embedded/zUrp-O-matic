@@ -167,17 +167,17 @@ test('1. the build fails without a named catalog source; a catalog read from `si
 });
 
 // 2 -------------------------------------------------------------------------------------------------
-test('2. an invalid repository sheet or an unreadable poster skips that product, the others are read', async () => {
+test('2. an invalid repository sheet skips that product, the others are read; an unreadable poster skips nothing: the product is published without it', async () => {
   const sim = makeSim({
     alpha: gizmo(VALID_SHEET.replace('name: Gizmo\n', '')),
     bravo: { ...gizmo(), '9_Assets/poster.png': 'not an image' },
     charlie: gizmo(),
   });
-  const { products, skipped } = await readSim(sim);
-  assert.deepEqual(products.map((p) => p.slug), ['charlie']);
-  assert.deepEqual(skipped.map((s) => s.repo), ['alpha', 'bravo']);
+  const { products, problems, skipped } = await readSim(sim);
+  assert.deepEqual(products.map((p) => [p.slug, p.posterPath]), [['bravo', null], ['charlie', '9_Assets/poster.png']]);
+  assert.deepEqual(skipped.map((s) => s.repo), ['alpha']);
   assert.match(skipped[0].problems.join('\n'), /repository alpha .*field `name`: missing/);
-  assert.match(skipped[1].problems.join('\n'), /repository bravo .*field `poster`/);
+  assert.match(kindByRepo(problems, 'poster-left-out').find((s) => s.repo === 'bravo').problems.join('\n'), /repository bravo .*field `poster`: 9_Assets\/poster\.png does not decode as an image .* — the product is published without a poster/);
 });
 
 // 3 -------------------------------------------------------------------------------------------------
@@ -255,14 +255,15 @@ function mockGitHub({ repos, files, fail }) {
   };
 }
 
-test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a poster or LICENSE-HARDWARE', async () => {
+test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a poster or LICENSE-HARDWARE — a poster absent publishes its product without one', async () => {
   const repos = ['Alpha', 'Bravo', 'Charlie'];
   const files = { 'Bravo/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/poster.png': PNG };
   const read = (fail) => readRepoProducts(githubBackend({ org, fetchImpl: mockGitHub({ repos, files, fail }) }), { config: CONFIG });
-  // Alpha: no sheet (404); Bravo: no poster (404), skipped; Charlie: no LICENSE-HARDWARE (404).
+  // Alpha: no sheet (404); Bravo: no poster (404), published without one; Charlie: no LICENSE-HARDWARE (404).
   const { products, problems } = await read();
-  assert.deepEqual(asPages(products).map((p) => [p.slug, p.hardwareLicense]), [['charlie', null]]);
-  assert.deepEqual(kindByRepo(problems, 'product-skipped').map((s) => s.repo), ['Bravo']);
+  assert.deepEqual(asPages(products).map((p) => [p.slug, p.hardwareLicense, p.posterPath]), [['bravo', null, null], ['charlie', null, '9_Assets/poster.png']]);
+  assert.deepEqual(kindByRepo(problems, 'product-skipped'), []);
+  assert.deepEqual(kindByRepo(problems, 'poster-left-out').map((s) => s.repo), ['Bravo']);
   for (const fail of [
     { match: '/orgs/', status: 502 },
     { match: 'Charlie/contents/9_Assets/zurp.yml', status: 500 },
@@ -303,7 +304,7 @@ const FOOTER = `<!-- zurp-readme-footer:begin — paste this block once, at the 
 <!-- zurp-readme-footer:end -->`;
 
 // 7 -------------------------------------------------------------------------------------------------
-test('7. the README kit is generated from the built catalog: one header per product, no Mustache marker left empty', async () => {
+test('7. the README kit is generated from the built catalog: one header per product, no Mustache marker left empty; a product without a poster (Berserker) shows none, in its header or in the organisation README', async () => {
   const root = tempRoot();
   const { snapshotFile, products } = await built(root);
   const out = join(root, 'kit');
@@ -325,8 +326,15 @@ test('7. the README kit is generated from the built catalog: one header per prod
     // Ticket #83: the poster by its relative path in the product repository — the file its sheet
     // names (`poster:`, the engine's posterPath: 9_Assets/<slug>.webp before, whatever the sheet
     // named); the badges stay absolute.
-    assert.ok(header.includes(`<img src="${p.posterPath}"`) && header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
+    assert.ok(header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
     assert.ok(!header.includes('/brand/posters/'), `${p.slug}: no poster URL in the product header`);
+    if (p.posterPath === null) {
+      // Without a poster (the engine publishes it so): the block without its poster line, no image of a file that is not there.
+      assert.ok(!header.includes('<img'), `${p.slug}: no poster in its header\n${header}`);
+      assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(/<a href="[^"]*"><img src="9_Assets\/[^"]*"[^\n]*<\/a>\n/, ''), p.slug);
+      continue;
+    }
+    assert.ok(header.includes(`<img src="${p.posterPath}"`), p.slug);
     // Byte for byte, the block of the human's decision (campaign #81): the product READMEs carry it
     // verbatim — but for the poster's path where the sheet names another file than <slug>.webp.
     assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(`9_Assets/${p.slug}.webp`, p.posterPath), p.slug);
@@ -370,8 +378,10 @@ test('7. the README kit is generated from the built catalog: one header per prod
   for (const p of products) assert.ok(org.includes(`>${p.name}</a>`), `${p.name} in the organisation README`);
   // Every product has its repository (ticket #92): its GitHub badge links it, none is left without.
   for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="https://img.shields.io/badge/-GitHub-`), `${p.slug}: GitHub badge in the organisation README`);
-  // The org README lives in another repository: its posters keep their absolute URLs (ticket #83).
-  for (const p of products) assert.ok(org.includes(`/brand/posters/${p.slug}.webp`), `${p.slug}: poster URL in the organisation README`);
+  // The org README lives in another repository: its posters keep their absolute URLs (ticket #83) —
+  // none for a product without a poster, whose URL the site does not serve.
+  assert.deepEqual(products.filter((p) => p.posterPath === null).map((p) => p.slug), ['berserker'], 'Berserker, without a poster in the built catalog');
+  for (const p of products) assert.equal(org.includes(`/brand/posters/${p.slug}.webp`), p.posterPath !== null, `${p.slug}: poster URL in the organisation README, only with a poster`);
 });
 
 // 8 -------------------------------------------------------------------------------------------------
@@ -613,7 +623,11 @@ test('13. no protocol, no line: a measurement without one is left out, the catal
   const report = catalogReport(catalog.built);
   const left = report.warnings.filter((w) => w.startsWith('left out by the organisation (product published) — ') && w.includes(`(${SHEET})`));
   assert.deepEqual(left, ['left out by the organisation (product published) — repository gremlin (9_Assets/zurp.yml): field `measurements`, result 5 ("Encode time, 1 KB document"): `protocol`: missing — no protocol, no line — not published']);
-  assert.deepEqual(catalog.problems.filter((p) => p.file === SHEET).map((p) => [p.kind, p.repo, p.field]), [['org-left-out', 'gremlin', 'measurements']], 'one part of a sheet left out, of Gremlin, its field named');
+  assert.deepEqual(
+    catalog.problems.filter((p) => p.file === SHEET).map((p) => [p.kind, p.repo, p.field]),
+    [['poster-left-out', 'berserker', 'poster'], ['org-left-out', 'gremlin', 'measurements']],
+    'one part of a sheet left out by the organisation, of Gremlin, its field named — beside Berserker, the simulator\'s product without a poster',
+  );
   assert.match(report.lines[0], / 10 product\(s\) published, 0 skipped, .* 1 part\(s\) left out /, 'every product published, one part left out');
   assert.match(report.lines.find((l) => l.startsWith('  gremlin ')), /a part LEFT OUT \(problems below\)$/);
   assert.match(report.markdown, /### Parts left out by the organisation \(the product is published\)\n\n- repository gremlin \(9_Assets\/zurp\.yml\): field `measurements`, result 5 \("Encode time, 1 KB document"\): `protocol`: missing/);
@@ -728,9 +742,11 @@ test('15. the gap is deduced, never declared: a factor ≥ 1 and the side that w
   assert.match(problems.find((x) => x.includes('("Declared")')), /`factor`: not allowed \(the factor is deduced from the two values\) — not published$/);
   assert.match(problems.find((x) => x.includes('("DeclaredInRef")')), /`reference`: `winner`: not allowed \(the side that wins is deduced/);
   assert.equal(problems.length, 2);
-  // At the root of the sheet, a gap is a field the sheet does not know: the product is skipped, as before.
-  assert.deepEqual(r.skipped.map((s) => s.repo), ['bravo']);
-  assert.match(r.skipped[0].problems.join('\n'), /field `factor`: unknown field/);
+  // At the root of the sheet, a gap is a field the sheet does not know: ignored by the engine, the
+  // product published without it, and said (the engine's doctrine « blocking by danger only »).
+  assert.deepEqual(r.skipped, []);
+  assert.ok(!('factor' in r.products.find((x) => x.slug === 'bravo')), 'never published');
+  assert.deepEqual(kindByRepo(r.problems, 'sheet-field-ignored'), [{ repo: 'bravo', problems: [`repository bravo (${SHEET}): field \`factor\`: unknown field — ignored, the product is published without it`] }]);
 });
 
 // 16 ------------------------------------------------------------------------------------------------

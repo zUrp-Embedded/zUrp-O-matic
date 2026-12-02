@@ -8,9 +8,12 @@
 //
 // The exceptions the brief of the check admits, both of the upstream (the check reads no release, a
 // commit has none yet; it runs no interpretation of the organisation, its site's, which never skips a
-// product), and the two the check's design admits: its red of the natures (the build only notes a
-// fault of their declaration and a requirement not met, in the same words, and never skips the
-// product for them) and an image whose data is corrupt in an intact envelope, which only sharp sees.
+// product), and the two the check's design admits: its findings of the natures (the build notes a
+// fault of their declaration and a requirement not met, in the same words, and the check says each
+// as a warning; neither leaves the product out nor fails) and an image whose data is corrupt in an
+// intact envelope, which only sharp sees. What the build publishes without, or under another value —
+// a part of the manual, a field of the sheet ignored or left out, a section or a status under the
+// fallback —, the check says as a warning, word for word.
 //
 // The gaps of a member with the README kit: the check says the build's notices (member-kit), word
 // for word, as warnings. The kit it compares with is one written here for the occasion (--kit),
@@ -31,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { CONFIG_FILE, readConfig } from '../zurp-o-matic/config.mjs';
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { SHEET_KINDS } from '../zurp-o-matic/catalog/problems.mjs';
 import { bundleCheck } from '../zurp-o-matic/member-check/bundle.mjs';
 import { KIT_VAR } from '../zurp-o-matic/member-check/check.mjs';
 import { CHECK_STEP, KIT_FOOTER, KIT_SIGNAL, checkLine, checkSource, kitHeader, memberKitProblems, readMemberFiles } from '../zurp-o-matic/catalog/member-kit.mjs';
@@ -41,14 +45,14 @@ const SITES = [join(ROOT, 'sites', 'zurp-astronomics'), join(ROOT, 'sites', 'zur
 /** The check, one file, outside the site: what a member's CI runs. */
 const CHECK = (await bundleCheck(join(mkdtempSync(join(tmpdir(), 'member-check-')), 'check.mjs'))).outfile;
 
-/** A finding of the natures (evaluateNatures, the check's own red and warnings). */
+/** A finding of the natures (evaluateNatures, the check's own warnings). */
 const isNature = (m) => /\): (field `kinds`: (unknown nature|nature .* listed twice|no nature declared)|field `custom`: (`kinds` holds|the label)|nature \S+: requires)/.test(m);
 /** A gap with the README kit: a notice of the build, each naming the README kit, or the comparison not run. */
 const isKitGap = (m) => / of the README kit\b|: kit comparison not run for /.test(m);
 /** What the decoder says of an image left out: sharp and the check word it differently. */
 const decoder = (m) => m.replace(/does not decode as an image \(.*\)/, 'does not decode as an image (…)');
 
-test('1. on every product of both simulators, the check\'s verdict is the build\'s reading: published, it passes; skipped, it is red for each problem of the build, word for word; what the build publishes without a part of the manual, a warning', async () => {
+test('1. on every product of both simulators, the check\'s verdict is the build\'s reading: published, it passes; skipped, it is red for each problem of the build, word for word; what the build publishes without a part of the manual or of its sheet, a warning', async () => {
   for (const site of SITES) {
     const config = readConfig(site);
     const sim = config.files.simulator;
@@ -81,11 +85,12 @@ test('1. on every product of both simulators, the check\'s verdict is the build\
       const where = `${config.org}, ${repo}`;
       assert.equal(r.stderr, '', `${where}: ${r.stderr}`);
       const skipped = problems.filter((p) => p.repo === repo && p.kind === 'product-skipped').map((p) => decoder(p.message));
-      const leftOut = problems.filter((p) => p.repo === repo && p.kind === 'manual-left-out').map((p) => decoder(p.message));
+      const leftOut = problems.filter((p) => p.repo === repo && (p.kind === 'manual-left-out' || SHEET_KINDS.includes(p.kind))).map((p) => decoder(p.message));
       const published = products.some((p) => p.slug === repo.toLowerCase());
       assert.equal(published, skipped.length === 0, `${where}: a member, published or skipped`);
       assert.deepEqual(of('error').filter((m) => !isNature(m)).map(decoder), skipped, `${where}: the check's red is the build's skip`);
-      assert.deepEqual(of('warning').filter((m) => !isNature(m) && !isKitGap(m)).map(decoder), leftOut, `${where}: the build's manual-left-out, a warning`);
+      assert.deepEqual(of('warning').filter((m) => !isNature(m) && !isKitGap(m)).map(decoder), leftOut, `${where}: the build's manual-left-out and notices of the sheet, a warning`);
+      assert.deepEqual(of('error').filter(isNature), [], `${where}: never red for its natures`);
       assert.deepEqual(of('warning').filter(isKitGap), notices.filter((p) => p.repo === repo).map((p) => p.message), `${where}: the build's gaps with the kit, word for word, warnings`);
       assert.equal(r.status, of('error').length ? 1 : 0, `${where}: exit code\n${lines.join('\n')}`);
       assert.match(lines[0], new RegExp(`^repository ${repo}: ${config.org} publishes at status \``), `${where}: its first line`);
