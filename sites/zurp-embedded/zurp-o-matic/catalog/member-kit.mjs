@@ -74,6 +74,30 @@ export const MEMBER_FILES = Object.freeze([README, SIGNAL_WORKFLOW, MEMBER_CI]);
 /** Where the loader keeps them, beside the snapshot (.zurp-catalog/): never published. */
 export const MEMBER_FILES_NAME = 'member-files.json';
 
+/**
+ * The files of a member's root GitHub detects its licence in — the software licence of a product,
+ * as the list of the organisation's repositories gives it (source.mjs, repoLicense): the engine never
+ * reads them, GitHub does —, as patterns of the `paths` of a workflow of GitHub Actions: LICENSE or
+ * LICENCE, UNLICENSE, COPYING, with or without an extension or a suffix (`LICENSE.md`,
+ * `LICENSE-MIT`), each in capitals or with only its first letter a capital, or none — GitHub
+ * detects the name whatever its case, and a pattern of `paths` is written in each case so that it
+ * matches them whether or not GitHub compares paths to the case. `*` never crosses a `/`: the root
+ * only.
+ */
+export const LICENSE_PATHS = Object.freeze(['LICEN[CS]E*', '[Ll]icen[cs]e*', 'UNLICENSE*', '[Uu]nlicense*', 'COPYING*', '[Cc]opying*']);
+
+/**
+ * What a push to `main` of a member must touch to signal the site: every file the engine reads of
+ * it, as patterns of the `paths` of a workflow of GitHub Actions — its assets folder, everything in
+ * it (its sheet, its poster, its manual: `members` of the configuration), the files of its root the
+ * organisation reads (`repoFiles`), the files its licence is detected in (LICENSE_PATHS), and the
+ * files of the kit the build reads (MEMBER_FILES: its README, the signal workflow itself, its CI) —
+ * each once, in that order. The signal workflow lists them as is, and the guide of the kit says them.
+ * @param {{ members: { assets: string }, repoFiles: string[] }} config
+ * @returns {string[]}
+ */
+export const watchedPaths = (config) => [...new Set([`${config.members.assets}/**`, ...config.repoFiles, ...LICENSE_PATHS, ...MEMBER_FILES])];
+
 /** The folder of the kit in the repository of the organisation README, where the deployment copies it. */
 export const KIT_FOLDER = 'readme-kit';
 /** The footer block of every member's README, in the kit. */

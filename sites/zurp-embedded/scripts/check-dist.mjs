@@ -153,10 +153,11 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { readConfig } from '../zurp-o-matic/config.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/interpretation.mjs';
 import { manualImages } from '../src/lib/manual.mjs';
-import { benchDirProblems, espDirProblems, strayBenchProblems } from './lib/check-install.mjs';
+import { installArtifactProblems, installDistProblems } from './lib/check-install.mjs';
 import { manualDirProblems, manualOriginalProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { productPageProblems, repoLinkProblems } from './lib/check-page.mjs';
 import { inlineStyles, installCommandStyleProblems, newTabProblems, styleProblems } from './lib/check-style.mjs';
@@ -255,11 +256,9 @@ for (const path of stable) {
 console.log(`Stable README URLs: ${stable.length} expected`);
 
 // --- 4. What each product publishes to install: its ESP folder, its bench, no stray bench ----------
-for (const p of catalog.products) {
-  errors.push(...espDirProblems(distDir, p));
-  errors.push(...benchDirProblems(distDir, p));
-}
-errors.push(...strayBenchProblems(distDir, catalog.products));
+// The guard of the engine's install tool (zurp-o-matic/install/check-dist.mjs).
+errors.push(...installArtifactProblems(readConfig(repoRoot).artifacts).map((p) => `zurp-o-matic.yml: ${p}`));
+errors.push(...installDistProblems(distDir, catalog.products));
 const withEsp = catalog.products.filter((p) => p.install?.esp).map((p) => p.slug);
 const withBench = catalog.products.filter((p) => p.install?.bench).map((p) => p.slug);
 console.log(`Install: ESP Web Tools manifest: ${withEsp.join(', ') || 'none'}; bench: ${withBench.join(', ') || 'none'}`);

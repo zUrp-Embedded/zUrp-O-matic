@@ -10,8 +10,10 @@ referenced-by: 9_Assets/zurp.yml (the sheet whose manual this is), overview.en.m
 Once [set up](setup.en.md), nobody runs zurp-o-matic by hand. A deployment of the site goes like
 this:
 
-1. **A project changes.** It publishes, unpublishes or deletes a release, or pushes a change of its
-   assets to `main`. Its signal workflow sends the event `zurp-catalog` to the site's repository.
+1. **A project changes.** It publishes, unpublishes or deletes a release, or pushes to `main` a
+   change of a file the site reads of it: its assets, a file of its root the organisation reads, its
+   licence, its README, its signal workflow or its CI. Its signal workflow sends the event
+   `zurp-catalog` to the site's repository.
    The site also deploys at a push to its own `main`, when run by hand, and once a day — the daily
    rebuild catches up a signal that was lost.
 2. **The build reads GitHub**: every public repository of the organisation, its sheet, its poster,

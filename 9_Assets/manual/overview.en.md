@@ -49,8 +49,10 @@ fields of its sheet. The engine knows no organisation of its own.
   declared, a requirement not met at another status, a part of the manual the build would leave
   out, a gap with the README kit — is a warning. All of it before anything is published.
 - **The signal.** A small workflow, copied as is into each project, tells the site's repository when
-  a release is published, unpublished or deleted, or when the assets change on `main`. The site
-  rebuilds itself; a daily rebuild catches up a signal that was lost.
+  a release is published, unpublished or deleted, or when a file the site reads of the project
+  changes on `main` — its assets, a file of its root the organisation reads, its licence, its
+  README, the workflow itself or its CI. The site rebuilds itself; a daily rebuild catches up a
+  signal that was lost.
 - **The build reads GitHub.** The site's build reads the organisation on GitHub: each sheet, poster
   and manual, the latest release, and the files attached to a release that the organisation
   declares.

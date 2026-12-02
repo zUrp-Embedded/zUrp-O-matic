@@ -2,14 +2,15 @@
 // says the interface): the module zurp-o-matic.yml names (`files.interpretation`). The engine
 // delivers generic data — the fields of a sheet, opaque ones as written; the artifacts of a
 // product's release (`artifacts`); the files of its repository's root the configuration declares
-// (`repoFiles`); its manual as written — and knows no format; this module says what they mean for
-// this organisation:
+// (`repoFiles`); its manual as written —, and its install tool reads the formats of an install; this
+// module says what they mean for this organisation:
 //   measurements, fileStatus, installCommand
 //                    the three data of the « Bureau of Measures », judged by src/lib/sheet-data.mjs:
 //                    a datum that is wrong is left out alone (`org-left-out`), never its product —
 //                    an unquoted `.inf` or `.nan` included, which the engine passes on as its text;
 //   install          what the product installs: its ESP Web Tools manifest, its .hex and .img.xz
-//                    links, its web bench (src/lib/install.mjs), served at their routes;
+//                    links, its web bench — the engine's install tool (zurp-o-matic/install/install.mjs,
+//                    readInstall, through src/lib/install.mjs) —, served at their routes;
 //   hardwareLicense  its hardware licence, the first line of LICENSE-HARDWARE
 //                    (src/lib/license-stamp.mjs).
 // And what the site says of a product's manual (src/lib/manual.mjs, manualProblems): a file whose
