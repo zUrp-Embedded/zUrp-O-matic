@@ -11,6 +11,11 @@
 //      (sites/zurp-embedded/src/lib/sheet-data.mjs, `readSheetData`, which its interpretation
 //      src/lib/interpretation.mjs wraps): a measurement or an entry of the file status that is wrong
 //      is left out, and reported.
+//   3. the site's rules of a manual (sites/zurp-embedded/src/lib/manual.mjs, `manualProblems` and
+//      `manualTabs`): the tabs of its vocabulary, the languages it shows, no level-1 heading. It
+//      imports markdown-it, sharp and ./content.mjs (js-yaml, mustache, markdown-it), every one a
+//      dependency of this repository's package.json; its vocabulary is given explicitly — by default
+//      it reads content/site.yml under the working directory, which is not the site's here.
 // The interpretation module itself is not loaded: it imports astro/zod from sites/zurp-embedded's own
 // node_modules and reads its root from the working directory, while this suite runs from the root of
 // this repository before that site's dependencies are installed (CLAUDE.md, `## Test`). Its judge of
@@ -31,6 +36,8 @@ import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { evaluateNatures } from '../zurp-o-matic/catalog/natures.mjs';
 import { readSheetData } from '../sites/zurp-embedded/src/lib/sheet-data.mjs';
+import { manualProblems, manualTabs } from '../sites/zurp-embedded/src/lib/manual.mjs';
+import MarkdownIt from 'markdown-it';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'sites', 'zurp-embedded');
@@ -149,4 +156,48 @@ test('6. the sheet declares its natures, and the check of zUrp Embedded finds no
   assert.match(product.docs, /^https:\/\/github\.com\/zUrp-Embedded\/zurp-o-matic\/blob\/main\/zurp-o-matic\/setup\/README\.md$/i);
   assert.ok(existsSync(join(ROOT, 'zurp-o-matic', 'setup', 'README.md')), 'the guide docs points to is a file of this repository');
   assert.deepEqual(evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null), [], 'no fault of declaration, no requirement unmet');
+});
+
+test('7. the manual — overview, setup, usage, in English — is read with nothing reported, and the site would show each of its three files', async () => {
+  const { config, product, problems } = await readAsEmbedded();
+  assert.deepEqual(problems.filter((p) => p.kind === 'manual-left-out'), [], 'the engine leaves nothing of the manual out');
+  assert.deepEqual(problems, [], 'the engine reports nothing');
+  assert.ok(product?.manual, 'the product has a manual');
+  const files = product.manual.tabs.flatMap((t) => t.files.map((f) => ({ id: t.id, lang: f.lang, file: f.file, markdown: f.markdown })));
+  assert.deepEqual(
+    files.map(({ id, lang, file }) => ({ id, lang, file })).sort((a, b) => a.id.localeCompare(b.id)),
+    ['overview', 'setup', 'usage'].map((id) => ({ id, lang: 'en', file: `${config.members.manual}/${id}.en.md` })),
+  );
+  for (const f of files) assert.ok(f.markdown.trim().length > 0, `${f.file} is not empty`);
+  const order = config.vocabulary.manualTabs;
+  assert.deepEqual(manualProblems(product, order), [], 'the site reports nothing of the manual: every name a tab, every file in a language shown, no level-1 heading');
+  assert.deepEqual(
+    manualTabs(product, order)?.map(({ id, lang }) => ({ id, lang })),
+    ['overview', 'setup', 'usage'].map((id) => ({ id, lang: 'en' })),
+    'each file is the one its tab shows, in the order of the vocabulary',
+  );
+});
+
+test('8. every link of the manual leads somewhere: a link to this repository names a file of it, a relative one a file of the manual', () => {
+  const dir = join(ROOT, '9_Assets', 'manual');
+  const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
+  const REPO_URL = /^https:\/\/github\.com\/zUrp-Embedded\/zUrp-O-matic(?:\/(?:blob|tree)\/main\/([^?#]+))?\/?(?:[?#].*)?$/;
+  for (const name of ['overview.en.md', 'setup.en.md', 'usage.en.md']) {
+    const hrefs = md
+      .parse(readFileSync(join(dir, name), 'utf8'), {})
+      .flatMap((t) => t.children ?? [])
+      .filter((t) => t.type === 'link_open')
+      .map((t) => t.attrGet('href'));
+    for (const href of hrefs) {
+      if (/^https:\/\/github\.com\//i.test(href) && /zurp-o-matic/i.test(href.split('/')[4] ?? '')) {
+        const m = REPO_URL.exec(href);
+        assert.ok(m, `${name}: ${href} is a full URL of zUrp-Embedded/zUrp-O-matic, on main`);
+        if (m[1]) assert.ok(existsSync(join(ROOT, m[1])), `${name}: ${href} names ${m[1]}, a file of this repository`);
+      } else if (!/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+        const target = href.split('#')[0];
+        assert.match(target, /^[^/]+\.[a-z]{2}\.md$/, `${name}: ${href} is a relative link to another file of the manual`);
+        assert.ok(existsSync(join(dir, target)), `${name}: ${href} is a file of the manual`);
+      }
+    }
+  }
 });

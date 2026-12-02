@@ -38,11 +38,14 @@ import { readRepoProducts } from '../catalog/read.mjs';
 import { KINDS, failsStrict, problem } from '../catalog/problems.mjs';
 import { REPORT_FILE } from '../catalog/report.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
+import { KIT_VAR } from '../member-check/check.mjs';
 import {
   CHECK_CONFIG,
   CHECK_DIR,
   CHECK_SCRIPT,
   CHECK_STEP,
+  KIT_FOOTER,
+  KIT_SIGNAL,
   MEMBER_CI,
   MEMBER_FILES_NAME,
   SIGNAL_EVENT,
@@ -52,6 +55,7 @@ import {
   checkLine,
   checkSource,
   holdsCheckLine,
+  kitHeader,
   memberKitProblems,
   readMemberFiles,
 } from '../catalog/member-kit.mjs';
@@ -848,13 +852,34 @@ const shell = (command, { cwd, env }) =>
     exec(command, { cwd, env: { ...process.env, PATH, ...env }, shell: '/bin/sh' }, (error, stdout, stderr) => done({ code: error ? error.code : 0, stdout, stderr }));
   });
 
-test('12. the line of CI, played as a member\'s CI plays it, the kit served on 127.0.0.1 in place of raw.githubusercontent.com: a sound repository passes; a repository in fault fails, the check\'s log in its output; the source unreachable, or the kit not there, warns that no check ran and passes', async () => {
+test('12. the line of CI, played as a member\'s CI plays it, the kit served on 127.0.0.1 in place of raw.githubusercontent.com: a sound repository that holds what the kit gives it passes, saying nothing; one out of step with the kit passes, the gap a warning; a repository in fault fails, the check\'s log in its output; the source unreachable, or the kit not there, warns that no check ran and passes', async () => {
   const root = acmeRoot();
   await readAndSnapshot({ root, env: SIMULATOR });
   assert.equal(kitOf(root).status, 0);
   const out = join(root, KIT_DIR);
   const line = checkLine(checkSource('Acme-Tools/.github'));
   assert.ok(readFileSync(join(out, CHECK_STEP), 'utf8').includes(line), 'the line of the kit');
+
+  // Member repositories, out of any site: nothing installed around them.
+  const box = mkdtempSync(join(tmpdir(), 'engine-members-'));
+  const member = (name, files) => {
+    for (const [path, content] of Object.entries(files)) put(join(box, name, path), content);
+    return join(box, name);
+  };
+  const broken = member('broken', acmeRepo(ACME_SHEET.replace('section: tools', 'section: optics')));
+  // What the kit gives the member: the header and the footer of its README, its signal workflow, the line in its CI.
+  assert.ok(existsSync(join(out, KIT_SIGNAL)), 'the kit writes the signal workflow');
+  const kitText = (file) => readFileSync(join(out, file), 'utf8');
+  // A product of the kit: the member is run under its name (GITHUB_REPOSITORY), its header block in the kit.
+  const slug = readdirSync(join(out, kitHeader('x'), '..')).sort()[0].replace(/\.md$/, '');
+  const README = `# Widget\n\n${kitText(kitHeader(slug))}\nWhat it is.\n\n${kitText(KIT_FOOTER)}`;
+  const holding = {
+    'README.md': README,
+    [WORKFLOW]: kitText(KIT_SIGNAL),
+    [MEMBER_CI]: `name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          ${line}\n`,
+  };
+  const sound = member('widget', acmeRepo(`${ACME_SHEET}kinds: [hardware]\n`, { 'hardware/manual/assembly.en.md': md('## Step 1\n\nDo it.'), ...holding }));
+  const drifted = member('drifted', acmeRepo(`${ACME_SHEET}kinds: [hardware]\n`, { 'hardware/manual/assembly.en.md': md('## Step 1\n\nDo it.'), ...holding, 'README.md': README.replace(kitText(KIT_FOOTER).trim(), '') }));
 
   // raw.githubusercontent.com/<owner>/<repo>/HEAD/<path>: the kit's file at <path>, as the deployment publishes it.
   const served = [];
@@ -875,25 +900,34 @@ test('12. the line of CI, played as a member\'s CI plays it, the kit served on 1
   const RAW = 'https://raw.githubusercontent.com/';
   const localLine = line.replace(RAW, local);
 
-  // Two member repositories, out of any site: nothing installed around them.
-  const box = mkdtempSync(join(tmpdir(), 'engine-members-'));
-  const member = (name, files) => {
-    for (const [path, content] of Object.entries(files)) put(join(box, name, path), content);
-    return join(box, name);
-  };
-  const sound = member('widget', acmeRepo(`${ACME_SHEET}kinds: [hardware]\n`, { 'hardware/manual/assembly.en.md': md('## Step 1\n\nDo it.') }));
-  const broken = member('broken', acmeRepo(ACME_SHEET.replace('section: tools', 'section: optics')));
+  // The kit the check compares with, where this server publishes it: the line is not changed for it.
+  const KIT = { [KIT_VAR]: `${local}Acme-Tools/.github/HEAD/` };
 
   let r;
   try {
     assert.ok(line.includes(RAW), 'the line fetches from raw.githubusercontent.com');
-    r = await shell(localLine, { cwd: sound, env: { GITHUB_REPOSITORY: 'Acme-Tools/widget' } });
+    r = await shell(localLine, { cwd: sound, env: { GITHUB_REPOSITORY: `Acme-Tools/${slug}`, ...KIT } });
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.equal(
       r.stdout,
-      'repository widget: Acme-Tools publishes at status `done`, and this project is `draft`: the requirements of its natures are warnings (blocking at `done`)\n0 errors, 0 warnings: the check passes\n',
+      `repository ${slug}: Acme-Tools publishes at status \`done\`, and this project is \`draft\`: the requirements of its natures are warnings (blocking at \`done\`)\n0 errors, 0 warnings: the check passes\n`,
     );
-    assert.deepEqual(served, [SCRIPT, PUBLISHED_CONFIG].map((f) => `/Acme-Tools/.github/HEAD/${f}`), 'the check and the configuration, nothing else');
+    assert.deepEqual(served.slice(0, 2), [SCRIPT, PUBLISHED_CONFIG].map((f) => `/Acme-Tools/.github/HEAD/${f}`), 'the check and the configuration');
+    assert.deepEqual(served.slice(2).sort(), [kitHeader(slug), KIT_FOOTER, KIT_SIGNAL].map((f) => `/Acme-Tools/.github/HEAD/${f}`).sort(), 'then the blocks and the workflow of the kit, nothing else');
+
+    // Out of step with the kit (its footer not pasted): the gap a warning, the build's notice; it passes.
+    r = await shell(localLine, { cwd: drifted, env: { GITHUB_REPOSITORY: `Acme-Tools/${slug}`, ...KIT } });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    const gaps = memberKitProblems([{ slug, repo: slug, files: { 'README.md': readFileSync(join(drifted, 'README.md'), 'utf8'), [WORKFLOW]: holding[WORKFLOW], [MEMBER_CI]: holding[MEMBER_CI] } }], {
+      header: (slug) => ({ file: kitHeader(slug), text: kitText(kitHeader(slug)) }),
+      footer: { file: KIT_FOOTER, text: kitText(KIT_FOOTER) },
+      workflow: { file: KIT_SIGNAL, text: kitText(KIT_SIGNAL) },
+      check: { file: CHECK_STEP, line },
+    }).map((p) => p.message);
+    assert.equal(gaps.length, 1, gaps.join('\n'));
+    assert.match(gaps[0], new RegExp(`^repository ${slug}, README\\.md: (no footer block|its footer block differs)`));
+    assert.ok(r.stdout.includes(`\nwarning: ${gaps[0]}\n`), r.stdout);
+    assert.match(r.stdout, /\n0 errors, 1 warning: the check passes\n$/);
 
     r = await shell(localLine, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/broken' } });
     assert.equal(r.code, 1, 'it exits as the check: red');
@@ -1039,9 +1073,11 @@ test('14. the example of a sheet copied as is to the sheet is refused — the bu
   // The check of a member the kit publishes, with the configuration it publishes: the same verdicts.
   const out = join(root, KIT_DIR);
   const check = (name) => {
-    const r = spawnSync(process.execPath, [join(out, SCRIPT), '--config', join(out, PUBLISHED_CONFIG), '--root', join(sim, 'repos', name)], { encoding: 'utf8' });
+    // The kit compared with: the one written here (--kit), never the one GitHub serves; its gaps left aside.
+    const r = spawnSync(process.execPath, [join(out, SCRIPT), '--config', join(out, PUBLISHED_CONFIG), '--kit', out, '--root', join(sim, 'repos', name)], { encoding: 'utf8' });
     const lines = r.stdout.split('\n').filter(Boolean);
-    return { code: r.status, lines, said: lines.filter((l) => /^(error|warning): /.test(l)), log: r.stdout + r.stderr };
+    const kitGap = (l) => / of the README kit\b|: kit comparison not run for /.test(l);
+    return { code: r.status, lines, said: lines.filter((l) => /^(error|warning): /.test(l) && !kitGap(l)), log: r.stdout + r.stderr };
   };
   let r = check('blank');
   assert.equal(r.code, 1, r.log);

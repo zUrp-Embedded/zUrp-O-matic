@@ -13,77 +13,155 @@
 
 # zurp-o-matic
 
-zurp-o-matic builds a GitHub organisation's catalog from what each project declares in its own
-repository, for the organisation's Astro site and its READMEs.
+This is the development repository of zurp-o-matic, the engine that builds a GitHub organisation's
+catalog from what each project declares in its own repository, for the organisation's Astro site and
+its READMEs. This README is for whoever works in the repository: what the engine is and how an
+organisation uses it are on its page, https://zurp-embedded.github.io/zurp-o-matic/, and in
+**[the setup guide](zurp-o-matic/setup/README.md)**, which goes with the engine.
 
-It reads the public repositories of the organisation and validates the sheet each project keeps
-there (`9_Assets/zurp.yml`) against one schema: the engine's base fields and the organisation's own.
-A project whose sheet does not pass is left out and reported; in strict mode, the build fails. Of
-each project, it also reads the latest GitHub release, the release files of the kinds the
-organisation declares, and the manual, delivered as written in every language it is written in.
+## State
 
-It hands the catalog to Astro as a content collection, and writes one snapshot of what it read: the
-checks and the README kit that run after the build read that snapshot, never the source again. From
-the same catalog it writes the organisation README and the header and footer blocks of each project
-README.
+- **Work in progress.** There is no tagged version, no release and no package: an organisation
+  copies the `zurp-o-matic/` folder whole.
+- **What is published, and how.** This repository is published one public commit per publication:
+  its public history is a list of publications, not the history of the work. The engine is
+  published as this repository's `zurp-o-matic/` folder; the sites take it from here.
+- **Its page.** zurp-o-matic is itself a member of zUrp Embedded: the site of that organisation
+  reads `9_Assets/` and this README, and publishes the page above.
 
-It renders nothing: the pages are the site's own. A publication gate refuses to publish a catalog
-that was not read from GitHub.
+## Layout
 
-Its page at zUrp Embedded: https://zurp-embedded.github.io/zurp-o-matic/
+| Path | What it is |
+|---|---|
+| `zurp-o-matic/` | The engine, the only folder an organisation takes (below). |
+| `sites/zurp-astronomics/`, `sites/zurp-embedded/` | The two sites that embed the engine, each complete: its `package.json` and lock, `.node-version`, its configuration `zurp-o-matic.yml`, its `catalog-simulator/` (imitation repositories, for an offline build), its `content/`, `src/`, `scripts/` and `test/`, its `.github/workflows/deploy.yml`, and **its copy of the engine**, `sites/<site>/zurp-o-matic/`, identical byte for byte to `zurp-o-matic/`. Each is a frozen reference: the last tree delivered to the repository of its organisation's site, not a mirror of it. |
+| `test/` | The root suite: the guards of the repository (below). |
+| `scripts/harness.mjs` | The check of the `## Harness` lists against the suites (below). |
+| `scripts/ci/`, `sommes-ci` | The recipes of the CI and the checksums of the Node archives it downloads. |
+| `.gitea/workflows/ci.yml` | The CI (below). |
+| `9_Assets/`, `.github/workflows/zurp-site.yml` | zurp-o-matic as a member of zUrp Embedded: its sheet `9_Assets/zurp.yml`, its poster, the protocols of its measurements (`9_Assets/MEASUREMENTS.md`), and the workflow that signals the site of zUrp Embedded when they or the releases change — copied as is from that organisation, never edited here. |
+| `CLAUDE.md` | The notes of the agents that work in this repository (in French). Each site has its own, `sites/<site>/CLAUDE.md.safety`. |
 
-**Status: work in progress.** There is no release yet. The engine is the `zurp-o-matic/` folder,
-configured by an organisation's `zurp-o-matic.yml`. This repository also carries, under `sites/`, the
-two sites that embed it, each complete, with its own copy of the engine: `sites/zurp-astronomics/`,
-the site of zUrp Astronomics, its first consumer, and `sites/zurp-embedded/`, the site of zUrp
-Embedded, which publishes the page of zurp-o-matic itself.
+### The engine, `zurp-o-matic/`
 
-## Use it in your organisation
+- Its code: `config.mjs` (it reads and checks an organisation's `zurp-o-matic.yml`), `catalog/` (the
+  sources, GitHub and the simulator; the reading and validation of the sheets; the Astro loader and
+  the snapshot `.zurp-catalog/`; the report, the release artifacts, the manual, the natures),
+  `readme-kit.mjs` and its templates `readme-kit/`, `kit-urls.mjs`, `publish-gate.mjs`, and
+  `member-check/`, the check of a member that runs in a member's own CI.
+- Its suite, `test/`, on its own data set, `test/data/`: a fictitious organisation. The suite goes
+  with the engine to every site, and runs there too.
+- `setup/`: the setup guide and `setup/deploy.yml`, the reference deployment an organisation
+  copies.
+- Its manifest, `SHA256SUMS`: the SHA-256 of each file of the folder, its suite included, checked by
+  `integrity.mjs`.
 
-**[The setup guide](zurp-o-matic/setup/README.md)** takes a GitHub organisation from nothing to a site
-online, with its organisation README, the snapshot of its catalog and its report kept up to date at
-each deployment: the engine's folder and its npm dependencies, the configuration (every key of it),
-the wiring into an Astro site, the deployment workflow, GitHub Pages, the `.github` repository, the
-two tokens and their renewal, and the first deployment. The deployment workflow it explains is
-[`zurp-o-matic/setup/deploy.yml`](zurp-o-matic/setup/deploy.yml), the reference an organisation
-copies as is. Both go with the engine: there is no package yet, you copy the `zurp-o-matic/` folder
-whole.
+The engine imports nothing outside its folder but the npm packages of the folder that holds it and
+the interpretation module its configuration names, and reads nothing of a site but the files its
+configuration names. It names no organisation and no product.
 
-## Try it offline
+### The guards of `test/`
 
-Node 24 (`.node-version`). The engine's suite runs on its own fictitious organisation; a site builds
-from the imitation repositories of its `catalog-simulator/`, with no network and no token:
+- `engine-copies.test.mjs`: each copy `sites/<site>/zurp-o-matic/` is identical to `zurp-o-matic/`,
+  byte for byte; a difference names the site and the file.
+- `engine-suite.test.mjs`: the engine's suite reads no site and names no organisation, and the
+  templates of the README kit are neutral.
+- `member-check.test.mjs`: the check of a member gives the verdict of the build, on the simulators of
+  both sites.
+- `member-sheet.test.mjs`: the sheet of zurp-o-matic, read as the site of zUrp Embedded reads it.
+- `setup-deploy.test.mjs`, `setup-doc.test.mjs`: the reference deployment and the setup guide are
+  neutral, the guide describes every key of the configuration, the deployment of each site plays the
+  engine's steps of the reference, and this README links to the guide.
+- `harness.test.mjs`: `scripts/harness.mjs`, on trees built for the occasion.
+
+## Running the suites
+
+Node 24 (`.node-version`: 24.22.3) and npm. The repository root and each site have their own
+dependencies: `npm ci` in each. Everything below runs offline, with no token.
 
 ```sh
 npm ci
-npm test                                  # the root suite: the copies of the engine, its neutrality, the setup guide
-node --test zurp-o-matic/test/*.test.mjs  # the engine's own suite, on its fictitious organisation
-cd sites/zurp-embedded && npm ci          # a site that embeds the engine
-ZURP_CATALOG=simulator npm run build      # builds the site into dist/
-node zurp-o-matic/readme-kit.mjs          # writes the README kit into .zurp-catalog/readme-kit/
-node zurp-o-matic/kit-urls.mjs            # every URL of the site the kit cites is a file of dist/
+npm test                                  # the root suite: node --test test/*.test.mjs
+node --test zurp-o-matic/test/*.test.mjs  # the engine's suite
 ```
 
-`ZURP_CATALOG` has no default: a build without it fails. Before anything is published,
-`node zurp-o-matic/publish-gate.mjs` refuses a catalog read from the simulator.
+Each site, from its root:
 
-## Known limits on `main`
+```sh
+cd sites/zurp-embedded                    # or sites/zurp-astronomics
+npm ci
+ZURP_CATALOG=simulator ASTRO_TELEMETRY_DISABLED=1 node_modules/.bin/astro build
+node scripts/check-dist.mjs               # the site's checks of dist/
+node zurp-o-matic/readme-kit.mjs          # writes the README kit into .zurp-catalog/readme-kit/
+node zurp-o-matic/kit-urls.mjs            # every URL of the site the kit cites is a file of dist/
+node --test test/*.test.mjs               # the site's suite
+node --test zurp-o-matic/test/*.test.mjs  # the engine's suite, from the site's copy
+```
 
-- Astro and GitHub only: the catalog is an Astro content collection, read from a GitHub
-  organisation (or from the offline simulator).
-- Only the organisation's public repositories are read.
-- The repository of the organisation README, `<org>/.github`, must be public: GitHub shows the
-  organisation README only from a public `.github`, and the CI of each member fetches the check of a
-  member from it without a token.
-- Every project needs a poster. A poster and the images of a manual are PNG, JPEG, WebP or AVIF.
-- The README kit writes a fixed set of files: the organisation README, the guide of the members, one
-  header per project and one common footer, the signal workflow, the step of CI that checks a member,
-  the check itself and the configuration it reads, the example of a sheet and the skeleton of a member
-  README. The organisation rewrites all but the check and its configuration through its templates, and
-  adds no file.
-- The files of the site the README kit reads, when the configuration names them, have a given shape:
-  a title for every section, a title and a description for every tab of the manual when the texts
-  give tabs; a Markdown file it reads, the pitch or a template, carries a front matter.
+`ZURP_CATALOG` has no default: a build without it fails. Here it is always `simulator`; the
+deployment of a site refuses a catalog read from the simulator (`zurp-o-matic/publish-gate.mjs`).
+
+### The checks outside the suites
+
+The CI plays them after the suites; they run from the repository root.
+
+```sh
+node zurp-o-matic/integrity.mjs           # the engine's folder against its manifest
+(cd sites/zurp-astronomics && node zurp-o-matic/integrity.mjs)
+(cd sites/zurp-embedded && node zurp-o-matic/integrity.mjs)
+node scripts/harness.mjs                  # each `## Harness` list against the files of its suite
+```
+
+`integrity.mjs` fails on a file of the folder modified, added or missing, naming each.
+`harness.mjs` compares the `## Harness` list of `CLAUDE.md` and of each `sites/<site>/CLAUDE.md.safety`
+with the `.mjs` files git tracks in the suite of that root: a test added without its line in the
+list, or a line without its file, fails. Both need no `npm ci`.
+
+The check of zUrp Embedded reads this repository as a member, as that organisation's build reads it.
+The CI fetches the published check and configuration of zUrp Embedded and runs them; without the
+network, it says `NO CHECK RAN` and passes. Its local equivalent, after `npm ci` at the root, with
+the engine of this repository and the configuration of the site it carries:
+
+```sh
+node zurp-o-matic/member-check/check.mjs --config sites/zurp-embedded/zurp-o-matic.yml
+```
+
+## The CI
+
+`.gitea/workflows/ci.yml`, one job: Node of `.node-version`, the npm dependencies of the root and of
+each site, then the step `Suite`, the commands above (the `## Test` of `CLAUDE.md`, word for word),
+then the manifest of the engine and of its two copies, the `## Harness` lists, and the check of
+zUrp Embedded. It runs on each pull request, and on `main` once a day.
+
+A pull request that changes only documentation (`README*`, `*.md` at the root, `docs/**`) skips the
+suite: its CI is green without playing it. `test/setup-doc.test.mjs` reads this README; a change of
+it is played by the daily run of `main`.
+
+On GitHub, the only workflow of this repository is `.github/workflows/zurp-site.yml`: GitHub runs no
+workflow of a sub-folder, so the `deploy.yml` of each site is inert here.
+
+## Changing the engine, and delivering it to a site
+
+1. Change `zurp-o-matic/`, never a copy under `sites/`.
+2. Regenerate its manifest: `node zurp-o-matic/integrity.mjs --write`.
+3. Replace `sites/zurp-astronomics/zurp-o-matic/` and `sites/zurp-embedded/zurp-o-matic/` by
+   `zurp-o-matic/` whole: delete each copy, copy the folder in its place.
+4. If the new engine asks something of a site's own files (its configuration, its
+   `deploy.yml`, …), change it in the site's folder here first, and let the CI prove it.
+
+A site takes the engine the same way, in its own repository: its `zurp-o-matic/` replaced by the
+folder whole, never a file edited — its deployment runs `integrity.mjs` before the build and stops on
+a difference. Then what the site's copy here proved is delivered to the site. A copy under `sites/`
+is never resynchronised from the site's repository or from the site online: it changes only to prove
+a delivery.
+
+## Known limits for development
+
+- The CI needs the network for the check of zUrp Embedded; without it, that step passes and says so.
+- `.gitignore` patterns without a leading `/` also apply under `sites/`: `node_modules`, `dist/`,
+  `.astro/`, `.cache/`, `.zurp-catalog/` are ignored there too.
+- A checkout that rewrites line endings (git's `core.autocrlf=true`) changes the bytes of the
+  engine: `integrity.mjs` then fails, and says why.
 
 ## How this is made
 

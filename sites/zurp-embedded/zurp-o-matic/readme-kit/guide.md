@@ -211,11 +211,14 @@ the same:
 - `{{{check.ci}}}` absent, or without the line of [`{{{check.file}}}`]({{{check.file}}}) (§ 8).
 
 Compared as is: a difference is a gap, even in a comment. Paste the block, or copy the workflow, again.
+The check of a member says the same gaps, in the same words, in the repository's own CI (§ 8):
+there is no need to wait for the site's report to see them.
 
 ## 8. The check in the CI of a member
 
 The check of a member says, in the repository's own CI, what the build of the site will make of it:
-the sheet, the poster, the manual, the natures the sheet declares and their requirements. It is
+the sheet, the poster, the manual, the natures the sheet declares and their requirements, and the
+gaps of the repository with this kit (§ 7). It is
 not copied into the repository: each deployment of the site publishes it in [`check/`](check/),
 with the configuration of {{{org}}} it reads, and the CI fetches both at each run.
 
@@ -234,6 +237,12 @@ its API), then checks the repository:
   a requirement of a nature not met at the status the organisation publishes —, its log naming the
   file and the field;
 - it passes otherwise, the warnings in its log;
+- the gaps with this kit — the signal workflow, the header and the footer blocks of the README, the
+  line of the check in `{{{check.ci}}}` — are warnings, never a failure, each in the words of the
+  site's report (§ 7). The check reads the blocks and the workflow it compares with here, in this
+  kit as published; when it cannot read one (no network, a file not in the kit yet — the header of
+  a project the site does not publish yet), it says `kit comparison not run`, naming it, and checks
+  the rest;
 - when the check cannot be fetched (no network, GitHub unreachable), it warns that **no check ran**,
   and passes.
 

@@ -145,6 +145,8 @@ import {
   CHECK_DIR,
   CHECK_SCRIPT,
   CHECK_STEP,
+  KIT_FOOTER,
+  KIT_SIGNAL,
   MEMBER_CI,
   MEMBER_FILES_NAME,
   SIGNAL_EVENT,
@@ -152,6 +154,7 @@ import {
   SIGNAL_WORKFLOW,
   checkLine,
   checkSource,
+  kitHeader,
   memberKitProblems,
   parseMemberFiles,
 } from './catalog/member-kit.mjs';
@@ -512,7 +515,7 @@ const signal =
   config.siteRepo === null
     ? null
     : { workflow: SIGNAL_WORKFLOW, file: basename(SIGNAL_WORKFLOW), siteRepo: config.siteRepo, event: SIGNAL_EVENT, secret: SIGNAL_SECRET };
-const SIGNAL_FILE = `readme-kit/${basename(SIGNAL_WORKFLOW)}`;
+const SIGNAL_FILE = KIT_SIGNAL;
 const signalWorkflow =
   signal &&
   render('signal-workflow', {
@@ -720,14 +723,14 @@ function guide() {
 const files = new Map([
   ['profile/README.md', orgReadme()],
   ['readme-kit/README.md', guide()],
-  ['readme-kit/footer.md', footerBlock],
+  [KIT_FOOTER, footerBlock],
   ...(signalWorkflow === null ? [] : [[SIGNAL_FILE, signalWorkflow]]),
   [CHECK_STEP, checkStep],
   [`${CHECK_DIR}/${CHECK_SCRIPT}`, bundledCheck()],
   [`${CHECK_DIR}/${CHECK_CONFIG}`, readFileSync(config.file)],
   [SHEET_EXAMPLE, sheetExample],
   [README_SKELETON, readmeSkeleton],
-  ...products.map((p) => [`readme-kit/repos/${p.slug}.md`, repoHeader(p)]),
+  ...products.map((p) => [kitHeader(p.slug), repoHeader(p)]),
 ]);
 
 if (absent.size > 0) {
@@ -760,12 +763,12 @@ if (!existsSync(memberFilesFile)) {
 } else {
   const { members } = parseMemberFiles(readFileSync(memberFilesFile, 'utf8'), fileLabel(memberFilesFile));
   const headerOf = (slug) => {
-    const file = `readme-kit/repos/${slug}.md`;
+    const file = kitHeader(slug);
     return files.has(file) ? { file, text: files.get(file) } : null;
   };
   const problems = memberKitProblems(members, {
     header: headerOf,
-    footer: { file: 'readme-kit/footer.md', text: footerBlock },
+    footer: { file: KIT_FOOTER, text: footerBlock },
     workflow: signalWorkflow === null ? null : { file: SIGNAL_FILE, text: signalWorkflow },
     check: { file: CHECK_STEP, line: check.line },
   });

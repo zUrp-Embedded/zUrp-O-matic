@@ -40,6 +40,13 @@
 // MEMBER_CI (the CI of a project of the fleet); the build says a member whose CI does not hold it —
 // the line anywhere in the file, as written (a `run:` of one line or a line of a `run: |` block).
 //
+// THE SAME GAPS, SAID UPSTREAM. The check of a member (../member-check/check.mjs) runs
+// memberKitProblems too, on the files of the repository it checks (readMemberFiles, the same three)
+// and the kit as published (kitSource: the blocks and the workflow read where the deployment copies
+// them; the line computed, as the kit computes it): its warnings are these notices, word for word —
+// one text, never two that could drift. The line of CI does not change for it: the check finds the
+// kit's address in the organisation's configuration it is given.
+//
 // THE ENGINE NEVER WRITES IN A MEMBER. It reads, it says; the human fixes the member.
 
 import { CONFIG_FILE } from '../config.mjs';
@@ -67,23 +74,43 @@ export const MEMBER_FILES = Object.freeze([README, SIGNAL_WORKFLOW, MEMBER_CI]);
 /** Where the loader keeps them, beside the snapshot (.zurp-catalog/): never published. */
 export const MEMBER_FILES_NAME = 'member-files.json';
 
+/** The folder of the kit in the repository of the organisation README, where the deployment copies it. */
+export const KIT_FOLDER = 'readme-kit';
+/** The footer block of every member's README, in the kit. */
+export const KIT_FOOTER = `${KIT_FOLDER}/footer.md`;
+/** The signal workflow a member copies, in the kit, under its name (written only when the site's repository is known). */
+export const KIT_SIGNAL = `${KIT_FOLDER}/${SIGNAL_WORKFLOW.split('/').pop()}`;
+/**
+ * The header block of the README of the member whose product is `slug`, in the kit.
+ * @param {string} slug
+ */
+export const kitHeader = (slug) => `${KIT_FOLDER}/repos/${slug}.md`;
+
 /** Where the kit publishes the check of a member and the configuration it reads: a folder of the kit, so of the repository of the organisation README. */
-export const CHECK_DIR = 'readme-kit/check';
+export const CHECK_DIR = `${KIT_FOLDER}/check`;
 /** The check of a member, the one file member-check/bundle.mjs makes of it, in CHECK_DIR. */
 export const CHECK_SCRIPT = 'member-check.mjs';
 /** The organisation's configuration, its file as is, in CHECK_DIR: the check reads it (`--config`). */
 export const CHECK_CONFIG = CONFIG_FILE;
 /** The step of CI the kit gives every member, the line of the check in it. */
-export const CHECK_STEP = 'readme-kit/member-check.yml';
+export const CHECK_STEP = `${KIT_FOLDER}/member-check.yml`;
 /** Where the line fetches them: GitHub's raw files, never its API. */
 export const RAW_HOST = 'https://raw.githubusercontent.com';
+
+/**
+ * The root of the repository of the organisation README (`owner/name`), on its default branch, as
+ * GitHub's raw files serve it: the kit is under it (KIT_FOLDER), each file at its path in the kit.
+ * The check of a member reads there the blocks and the workflow it compares a member with.
+ * @param {string} orgReadmeRepo
+ */
+export const kitSource = (orgReadmeRepo) => `${RAW_HOST}/${orgReadmeRepo}/HEAD/`;
 
 /**
  * The address the line of the check fetches from: CHECK_DIR of the repository of the organisation
  * README (`owner/name`), on its default branch, where the site's deployment publishes the kit.
  * @param {string} orgReadmeRepo
  */
-export const checkSource = (orgReadmeRepo) => `${RAW_HOST}/${orgReadmeRepo}/HEAD/${CHECK_DIR}/`;
+export const checkSource = (orgReadmeRepo) => `${kitSource(orgReadmeRepo)}${CHECK_DIR}/`;
 
 /**
  * The line of CI that runs the check of the organisation on the repository it is run in, its
