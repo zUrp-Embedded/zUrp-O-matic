@@ -147,7 +147,10 @@ Two parts of the configuration are optional, and each is a file of the site the 
   only that one; a `kit.yml` there gives short texts to every template. Without it, the kit is the
   engine's, in English. A kit in another language is the engine's templates translated, in that
   folder. What each template is given is said in its front matter, and in the header of
-  `zurp-o-matic/readme-kit.mjs`.
+  `zurp-o-matic/readme-kit.mjs`: every one is given the natures of a project, resolved from
+  `natures`, each with its requirements (`natures`), and the status at which they block the check
+  of a member (`releasedStatus`) — a guide of the organisation shows what each nature requires from
+  them, never by hand.
 
 ## 4. Wiring the engine into the Astro site
 

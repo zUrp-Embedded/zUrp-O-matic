@@ -80,6 +80,12 @@
 // What each view holds is said in the front matter of the engine's template of that name, and in
 // readme-kit/README.md of the site.
 //
+// THE NATURES. Every view holds the natures a sheet may declare, resolved from the configuration
+// (`natures`: each with its id and its requirements, in a shape a template walks without logic), and
+// the status at which their requirements block the check of a member (`releasedStatus`, or null):
+// what each one requires is shown from the data, never written by hand in a template (see « The
+// natures of a project » below; their shape, in the front matter of each template).
+//
 // A product's view holds every field of a product, an absent one as null: `{{#basedOn}}` of a
 // product without it is empty, never a key of the same name higher in the context (the site's
 // `name` or `tagline` of the organisation README).
@@ -130,7 +136,7 @@ import { loadBuiltCatalog } from './catalog/built.mjs';
 import { KIT_DIR } from './kit-urls.mjs';
 import { BASE_PRODUCT_FIELDS, BASE_SHEET_FIELDS } from './catalog/fields.mjs';
 import { loadInterpretation } from './catalog/interpretation.mjs';
-import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './catalog/natures.mjs';
+import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD, REQUIREMENT_FORMS, describeRequirement } from './catalog/natures.mjs';
 import { POSTER_EXT } from './catalog/schema.mjs';
 import { MANUAL_LANG_TAG, manualPath } from './catalog/manual.mjs';
 import { SNAPSHOT_FILE } from './catalog/loader.mjs';
@@ -374,8 +380,50 @@ function render(name, values, partials = {}) {
   return writer.render(template(name), new NotingContext({ ...viewOf(name, values), badge, urlencode }, undefined, note), texts, { escape: escapeHtml });
 }
 
-/** What every template is given: the site, the organisation. */
-const common = { siteUrl: SITE, siteHost, org: config.org, orgUrl: ORG_URL };
+// --- The natures of a project, as every template is given them ---------------------------------------
+//
+// The natures a sheet may declare (`kinds`), resolved from the configuration — the engine's, each
+// replaced by the organisation's of the same name, then the organisation's own (catalog/natures.mjs,
+// naturesOf) —, each with its requirements, so that a guide says what each one requires from the
+// data, never from a copy: a requirement changed in the engine or in `natures` of zurp-o-matic.yml
+// changes the guide at the next deployment. Logic-less: a requirement holds every form of
+// REQUIREMENT_FORMS as a key, the one it is holding what it names, the others null, so that
+// `{{#manual}}…{{/manual}}` shows only for its form; `anyOf` is a mapping (its `requires`, the
+// requirements one of which is enough, of the same shape), shown once by `{{#anyOf}}`; `said` is the
+// requirement in a sentence, ready to show (describeRequirement), the only way a template shows an
+// `anyOf` nested in another without logic. The status at which a requirement blocks the check of a
+// member is beside them (`releasedStatus`, null when the organisation publishes none: then no
+// requirement ever blocks).
+
+/** A requirement as a template shows it: every form a key, null but its own; `manualFile`, the file it names; `said`, its sentence. */
+const requirementView = (req) => ({
+  ...Object.fromEntries(REQUIREMENT_FORMS.map((form) => [form, null])),
+  ...('manual' in req && { manual: req.manual }),
+  manualFile: 'manual' in req ? manualPath(config.members.manual, req.manual, '<lang>') : null,
+  ...('field' in req && { field: req.field }),
+  ...('repoFile' in req && { repoFile: req.repoFile }),
+  ...('anyOf' in req && { anyOf: { requires: withLast(req.anyOf.map(requirementView)) } }),
+  said: describeRequirement(req),
+});
+
+/** The natures, in the configuration's order: id, custom (the label's field for the nature `custom`, else null), requires, last. */
+const naturesView = withLast(
+  Object.entries(config.natures).map(([id, { requires }]) => ({
+    id,
+    custom: id === CUSTOM_NATURE ? { field: CUSTOM_FIELD } : null,
+    requires: withLast(requires.map(requirementView)),
+  })),
+);
+
+/** What every template is given: the site, the organisation, the natures of a project and the status at which their requirements block. */
+const common = {
+  siteUrl: SITE,
+  siteHost,
+  org: config.org,
+  orgUrl: ORG_URL,
+  natures: naturesView,
+  releasedStatus: config.readmeKit?.releasedStatus ?? null,
+};
 
 // --- 1. Organisation README (<orgReadmeRepo> → profile/README.md) -----------------------------------
 

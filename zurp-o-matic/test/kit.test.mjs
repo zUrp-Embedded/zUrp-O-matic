@@ -1126,3 +1126,104 @@ test('15. the skeleton of a member\'s README says where the header block of its 
   rmSync(own, { recursive: true, force: true });
   rmSync(root, { recursive: true, force: true });
 });
+
+// 16 -----------------------------------------------------------------------------------------------
+/** The guide of the kit written for `root`. */
+const guideOf = (root) => readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
+
+test('16. every template is given the natures a sheet may declare, resolved — each its id and its requirements, every form a key — and the status at which they block; the engine\'s guide says what each nature requires from them, and when a requirement blocks: a nature added and a requirement replaced by the organisation are in it with no change of code; a key of kit.yml named `natures` is refused', async () => {
+  // The engine's natures, Acme-Tools publishing at `done`: each requirement said from the view.
+  let { root } = await acmeKit();
+  let guide = guideOf(root);
+  const has = (text) => assert.ok(guide.includes(text), `${text}\n---\n${guide}`);
+  const natures = [
+    '- `hardware` requires a file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough).',
+    '- `firmware` requires a file of the manual, `hardware/manual/setup.<lang>.md`, not empty (one language is enough).',
+    '- `software` requires one of: a file of the manual, `hardware/manual/docs.<lang>.md`, not empty (one language is enough); or the field `docs` in the sheet.',
+    '- `web` requires the field `url` in the sheet.',
+    '- `custom` requires nothing but its label: `custom:` in the sheet, what the project is, written when `kinds:` holds `custom`, and only then.',
+  ];
+  has(`declares none. Each nature requires what the site reads of the project:\n\n${natures.join('\n')}\n\n`);
+  has('- a fault of the declaration — a nature that is none of these, one listed twice,\n  `custom` without its label (`custom:`) or that label without `custom` —\n  is an error, whatever the status: the check fails;\n');
+  has('- a requirement not met is an error when the project\'s status is `done`, the\n  status Acme-Tools publishes — the check fails —, and a warning at any other status.\n');
+  has('The build of the site publishes the project whatever its natures, the strict mode included: a fault\nof the declaration and a requirement not met are each a notice of its report, in the words of the\ncheck, never a reason to leave the project out — a requirement not met at the status\n`done` is said there as blocking the check.\n');
+  rmSync(root, { recursive: true, force: true });
+
+  // A requirement of the engine's nature replaced (an `anyOf` nested in another, and a field of the
+  // organisation), two natures added — one requiring a file of the root, one nothing —: in the
+  // guide, in the configuration's order, with no change of code.
+  ({ root } = await acmeKit((c) => {
+    c.natures = {
+      firmware: { requires: [{ anyOf: [{ repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'url' }, { manual: 'build' }] }] }, { field: 'tagline' }] },
+      robot: { requires: [{ manual: 'assembly' }, { repoFile: 'NOTICE.txt' }] },
+      toy: { requires: [] },
+    };
+  }));
+  guide = guideOf(root);
+  const resolved = [
+    natures[0],
+    '- `firmware` requires one of: the file `NOTICE.txt` at the root of the repository; or one of: the field `url` in the sheet; or a file of the manual named `build` (`build.<lang>.md`, readable and not empty); and the field `tagline` in the sheet.',
+    ...natures.slice(2),
+    '- `robot` requires a file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough); and the file `NOTICE.txt` at the root of the repository.',
+    '- `toy` requires nothing.',
+  ];
+  has(`declares none. Each nature requires what the site reads of the project:\n\n${resolved.join('\n')}\n\n`);
+  rmSync(root, { recursive: true, force: true });
+
+  // An organisation that publishes no status (Gizmo-Works, no `readmeKit`): no requirement blocks.
+  root = await gizmoRoot();
+  assert.equal(kitOf(root).status, 0);
+  guide = guideOf(root);
+  has('- a requirement not met is a warning, whatever the status: Gizmo-Works\n  publishes no status, so no requirement blocks.\n');
+  has('in the words of the\ncheck, never a reason to leave the project out.\n');
+  assert.ok(!guide.includes('as blocking the check'), 'no status published: nothing said blocking');
+  has('- `firmware` requires a file of the manual, `Assets/docs/setup.<lang>.md`, not empty (one language is enough).\n');
+  rmSync(root, { recursive: true, force: true });
+
+  // The view itself, in every template of the organisation: each nature, its requirements and their
+  // forms, the status. Each template keeps what the kit demands of it (the line of the check, a sheet in YAML).
+  root = acmeRoot((c) => {
+    c.files.readmeKitTemplates = 'kit';
+    c.natures = { robot: { requires: [{ manual: 'assembly' }, { anyOf: [{ repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'url' }, { field: 'docs' }] }] }] } };
+  });
+  await readAndSnapshot({ root, env: SIMULATOR });
+  mkdirSync(join(root, 'kit'));
+  const view =
+    '{{#natures}}{{{id}}}{{#custom}} (label: {{{field}}}){{/custom}}:{{^requires}} none{{/requires}}{{#requires}} [' +
+    '{{#manual}}manual={{{manual}}} file={{{manualFile}}}{{/manual}}{{#field}}field={{{field}}}{{/field}}{{#repoFile}}repoFile={{{repoFile}}}{{/repoFile}}' +
+    '{{#anyOf}}anyOf({{#requires}}{{#repoFile}}repoFile={{{repoFile}}}{{/repoFile}}{{#anyOf}}{{{said}}}{{/anyOf}}{{^last}} | {{/last}}{{/requires}}){{/anyOf}}' +
+    ']{{/requires}}{{^last}}; {{/last}}{{/natures}} — status {{{releasedStatus}}}';
+  const shown =
+    'hardware: [manual=assembly file=hardware/manual/assembly.<lang>.md]; firmware: [manual=setup file=hardware/manual/setup.<lang>.md]; ' +
+    'software: [anyOf( | )]; web: [field=url]; custom (label: custom): none; ' +
+    'robot: [manual=assembly file=hardware/manual/assembly.<lang>.md] [anyOf(repoFile=NOTICE.txt | one of: the field `url` in the sheet; or the field `docs` in the sheet)] — status done';
+  const templates = {
+    'org-readme': `{{#sections}}{{> projects}}{{/sections}}${view}\n`,
+    'projects-table': `${view}\n`,
+    'product-header': `${view}\n`,
+    'product-footer': `${view}\n`,
+    guide: `${view}\n`,
+    'member-readme': `${view}\n`,
+    'member-sheet': `# ${view}\nname:\n`,
+    'member-check': `# ${view}\n{{{line}}}\n`,
+    'signal-workflow': `# ${view}\n`,
+  };
+  for (const [name, text] of Object.entries(templates)) writeFileSync(join(root, 'kit', `${name}.md`), `---\nTemplate: ours\n---\n\n${text}`);
+  let run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const kit = readKit(join(root, KIT_DIR));
+  // (`software`'s anyOf holds a manual and a field: inside an anyOf, this view shows only a file of the root and a nested anyOf.)
+  // Every file a template writes shows it: all but the check and the configuration, published as they are.
+  const written = [...kit.keys()].filter((name) => name !== SCRIPT && name !== PUBLISHED_CONFIG);
+  for (const name of ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md', SKELETON, EXAMPLE, CHECK_STEP, `readme-kit/${FILE}`]) assert.ok(written.includes(name), name);
+  assert.ok(written.some((name) => name.startsWith('readme-kit/repos/')));
+  for (const name of written) assert.ok(kit.get(name).includes(shown), `${name}\n---\n${kit.get(name)}`);
+  assert.ok(kit.get('profile/README.md').split(shown).length - 1 >= 2, 'the partial (projects-table) too');
+
+  // A key of kit.yml the engine gives every template: refused, naming it.
+  writeFileSync(join(root, 'kit', 'kit.yml'), 'natures: ours\n');
+  run = kitOf(root);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: kit\/kit\.yml: `natures` is a value the engine gives the template /);
+  rmSync(root, { recursive: true, force: true });
+});
