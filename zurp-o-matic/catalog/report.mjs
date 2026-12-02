@@ -61,9 +61,17 @@
 //
 // A part its organisation leaves out (`org-left-out`) is noted where it is: in the manual when the
 // problem names a file of the product's manual, with the artifacts otherwise.
+//
+// THE NATURES. What the build notes of a product's natures (natures.mjs, read.mjs) are problems like
+// the others, each kind its warning and its section: a fault of their declaration, a requirement not
+// met that blocks the upstream check (the product at the status published), one that does not — the
+// message the upstream check prints, word for word. The projects of the nature `custom`, the outlet
+// of a nature not encoded yet, are grouped by the label their sheet gives (customGroups), after the
+// products: what the organisation has not encoded yet, at a glance.
 
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { PUBLISHED_REPORT } from './compare.mjs';
+import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './natures.mjs';
 
 /** Where the build writes the Markdown of its report, beside the snapshot (.zurp-catalog/): a deployment publishes it. */
 export const REPORT_FILE = '.zurp-catalog/report.md';
@@ -148,8 +156,41 @@ const LABELS = [
   { kinds: ['comparison-impossible'], warning: 'comparison impossible', section: 'Comparison with the last deployment impossible' },
   { kinds: ['member-kit'], warning: 'member out of step with the README kit (product published)', section: 'Members out of step with the README kit (the product is published)' },
   { kinds: ['nature-notice'], warning: 'natures declared wrong (product published)', section: 'Natures declared wrong (the product is published with them as written)' },
+  {
+    kinds: ['nature-unmet-blocking'],
+    warning: 'requirement of a nature not met, blocking the upstream check at the status published (product published)',
+    section: 'Requirements of natures not met, blocking the upstream check — the project is at the status published (the product is published)',
+  },
+  {
+    kinds: ['nature-unmet'],
+    warning: 'requirement of a nature not met, a warning of the upstream check (product published)',
+    section: 'Requirements of natures not met, a warning of the upstream check — the project is not at the status published, or none is (the product is published)',
+  },
 ];
 const labelOf = (kind) => LABELS.find((l) => l.kinds.includes(kind));
+
+/** The group of the projects of the nature `custom` whose sheet gives no label (a `nature-notice`). */
+const NO_LABEL = 'without a label (a notice below)';
+
+/**
+ * The projects of the nature `custom` (natures.mjs), grouped by the label their sheet gives
+ * (`custom`, as written, its spaces around removed): each label once, in the order of the labels,
+ * then those without one; each group its products in the catalog's order.
+ * @param {Array<{ slug: string, name: string, kinds?: string[], custom?: string }>} products
+ * @returns {Array<{ label: string, products: Array<{ slug: string, name: string }> }>}
+ */
+export function customGroups(products) {
+  const groups = new Map();
+  for (const p of products) {
+    if (!(Array.isArray(p[KINDS_FIELD]) && p[KINDS_FIELD].includes(CUSTOM_NATURE))) continue;
+    const label = typeof p[CUSTOM_FIELD] === 'string' && p[CUSTOM_FIELD].trim() !== '' ? p[CUSTOM_FIELD].trim() : null;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(p);
+  }
+  const labels = [...groups.keys()].filter((l) => l !== null).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (groups.has(null)) labels.push(null);
+  return labels.map((label) => ({ label: label ?? NO_LABEL, products: groups.get(label) }));
+}
 
 /** What each severity means, in the report. */
 const SEVERITY_MEANS = { unpublished: 'a product not published', partial: 'a product published without one of its parts', notice: 'nothing left out' };
@@ -208,11 +249,13 @@ export function catalogReport({ read, products, problems = [], comparison = null
   const artifacts = (p) => artifactsState(p, problems);
   const manual = (p) => manualState(p, problems);
   const width = (key) => Math.max(0, ...products.map((p) => p[key].length));
+  const customs = customGroups(products);
   const lines = [
     `catalog of this build — source: ${read} — ${counts}`,
     severities,
     ...(compared ? [compared] : []),
     ...products.map((p) => `  ${p.slug.padEnd(width('slug'))}  ${p.origin.padEnd(width('origin'))}  ${p.repo}  ${manual(p)}  ${artifacts(p)}`),
+    ...customs.map((g) => `  ${CUSTOM_NATURE}, ${g.label}: ${g.products.map((p) => p.slug).join(', ')}`),
     ...warnings.map((w) => `  ${w}`),
   ];
 
@@ -231,6 +274,7 @@ export function catalogReport({ read, products, problems = [], comparison = null
     '',
   ];
   const section = (title, items) => (items.length ? [`### ${title}`, '', ...items.map((i) => `- ${cell(i)}`), ''] : []);
+  md.push(...section(`Projects of the nature \`${CUSTOM_NATURE}\`, by label`, customs.map((g) => `${g.label}: ${g.products.map((p) => `${p.name} (\`${p.slug}\`)`).join(', ')}`)));
   for (const l of LABELS) md.push(...section(l.section, of(...l.kinds).map((p) => p.message)));
   return { lines, warnings, markdown: md.join('\n') + '\n', published: comparison ? publishedReportUrl(comparison.repo) : null };
 }

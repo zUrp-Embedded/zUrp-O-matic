@@ -116,6 +116,8 @@ test('2. the severity is the kind\'s, from the one table: a product not publishe
     'comparison-impossible': 'notice',
     'member-kit': 'notice',
     'nature-notice': 'notice',
+    'nature-unmet': 'notice',
+    'nature-unmet-blocking': 'notice',
   });
   // The table of the documentation of the model says the same, kind by kind.
   const doc = readFileSync(join(ENGINE, 'catalog', 'problems.mjs'), 'utf8');
@@ -278,7 +280,7 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
 // 7 --------------------------------------------------------------------------------------------------
 test('7. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, release-ignored, org-left-out, manual-left-out (STRICT_KINDS) — the others are only reported', async () => {
   assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'product-skipped', 'release-ignored']);
-  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'member-kit', 'nature-notice', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s, the notice of the organisation, the members against the README kit and the natures declared wrong: reported only');
+  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s, the notice of the organisation, the members against the README kit, the natures declared wrong and their requirements not met: reported only');
   for (const k of Object.keys(KINDS)) assert.equal(failsStrict({ kind: k }), STRICT_KINDS.includes(k), k);
 
   const strict = { ...config, strict: true };

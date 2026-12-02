@@ -236,7 +236,9 @@ CI too —, never published: the deployment runs the gate before Pages and befor
 ignored, a part of a manual left out, what the interpretation leaves out — fails the build, and
 nothing is published. With `strict: false`, the default, the site publishes what it finds, and the
 report says what was left out and why. Either way, the comparison with the snapshot published, the
-notices of the interpretation and the gaps of the members against the kit are only reported.
+notices of the interpretation, the natures of a member (declared wrong, or a requirement not met —
+refusing it is the check of a member, in its own CI) and the gaps of the members against
+the kit are only reported.
 
 ## 6. The deployment workflow
 

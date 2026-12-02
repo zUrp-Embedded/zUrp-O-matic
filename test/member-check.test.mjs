@@ -9,8 +9,8 @@
 // The exceptions the brief of the check admits, both of the upstream (the check reads no release, a
 // commit has none yet; it runs no interpretation of the organisation, its site's, which never skips a
 // product), and the two the check's design admits: its red of the natures (the build only notes a
-// fault of their declaration and says nothing of their requirements) and an image whose data is
-// corrupt in an intact envelope, which only sharp sees.
+// fault of their declaration and a requirement not met, in the same words, and never skips the
+// product for them) and an image whose data is corrupt in an intact envelope, which only sharp sees.
 //
 // Run with `npm test` (needs `npm ci`): the build's side reads with sharp.
 
