@@ -120,7 +120,7 @@ const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1
           ))}
         </dl>
         <h1 class="product-name">{page.name}</h1>
-        <p class="tagline">{page.tagline}</p>
+        {page.tagline && <p class="tagline">{page.tagline}</p>}
         {page.licences.length > 0 && (
           <p class="licences">
             {page.licences.map((licence) => (

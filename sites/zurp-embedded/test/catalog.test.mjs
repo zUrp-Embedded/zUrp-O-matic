@@ -189,11 +189,11 @@ test('3. a repository without 9_Assets/zurp.yml is not in the catalog, without a
 });
 
 // 4 -------------------------------------------------------------------------------------------------
-test('4. the status is the sheet’s, the version is the tag of the latest release; an unknown status skips the product', async () => {
+test('4. the status is the sheet’s, the version is the tag of the latest release; a status out of the vocabulary is published as written; a status that is not a text skips the product', async () => {
   const sheet = (status) => VALID_SHEET.replace('status: wip', `status: ${status}`);
   const rel = (tag, at, more = {}) => ({ tag_name: tag, published_at: at, draft: false, prerelease: false, ...more });
   const sim = makeSim(
-    { alpha: gizmo(sheet('released')), bravo: gizmo(sheet('wip')), charlie: gizmo(sheet('future')), delta: gizmo(sheet('beta')) },
+    { alpha: gizmo(sheet('released')), bravo: gizmo(sheet('wip')), charlie: gizmo(sheet('future')), delta: gizmo(sheet('beta')), echo: gizmo(sheet('[beta]')) },
     {
       releases: {
         bravo: [rel('v1.0', '2026-09-01T00:00:00Z'), rel('v2.0-rc1', '2026-10-01T00:00:00Z', { prerelease: true }), rel('v3', '2026-10-05T00:00:00Z', { draft: true })],
@@ -206,8 +206,9 @@ test('4. the status is the sheet’s, the version is the tag of the latest relea
   assert.deepEqual([by.alpha.status, by.alpha.release], ['released', null], 'released by its sheet, without any release');
   assert.deepEqual([by.bravo.status, by.bravo.release?.tag], ['wip', 'v2.0-rc1'], 'a release does not change the status');
   assert.equal(by.charlie.status, 'future');
-  assert.deepEqual(skipped.map((s) => s.repo), ['delta']);
-  assert.match(skipped[0].problems.join('\n'), /field `status`: "beta" is not one of/);
+  assert.deepEqual([by.delta.status, by.delta.release?.tag], ['beta', 'v1.0'], 'a status out of the vocabulary: as written, its release read');
+  assert.deepEqual(skipped.map((s) => s.repo), ['echo']);
+  assert.match(skipped[0].problems.join('\n'), /field `status`: must be a non-empty text/);
 });
 
 // 5 -------------------------------------------------------------------------------------------------
@@ -380,19 +381,25 @@ test('7. the README kit is generated from the built catalog: one header per prod
   for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="https://img.shields.io/badge/-GitHub-`), `${p.slug}: GitHub badge in the organisation README`);
   // The org README lives in another repository: its posters keep their absolute URLs (ticket #83) —
   // none for a product without a poster, whose URL the site does not serve.
-  assert.deepEqual(products.filter((p) => p.posterPath === null).map((p) => p.slug), ['berserker'], 'Berserker, without a poster in the built catalog');
+  assert.deepEqual(products.filter((p) => p.posterPath === null).map((p) => p.slug), ['golem', 'hydra', 'berserker', 'chimera'], 'Berserker, without a poster in the built catalog — and the three products out of the baseline (test 8), none with one');
   for (const p of products) assert.equal(org.includes(`/brand/posters/${p.slug}.webp`), p.posterPath !== null, `${p.slug}: poster URL in the organisation README, only with a poster`);
 });
 
 // 8 -------------------------------------------------------------------------------------------------
-test('8. the offline build publishes every product of the simulator — the eight of the organisation, Cyclops and Wraith included, Gremlin, the library of the sheet data, and Mirage, the library of the test data — each with its repository as « Source » link', async () => {
+test('8. the offline build publishes every product of the simulator — the eight of the organisation, Cyclops and Wraith included, Gremlin, the library of the sheet data, Mirage, the library of the test data, and the three out of its baseline: Chimera (a section out of the vocabulary), Golem (a status out of it), Hydra (no field of the organisation) — each with its repository as « Source » link', async () => {
   const orgUrl = siteContent(ROOT).org.url.replace(/\/+$/, '');
-  const { products, skipped } = await built(tempRoot());
+  const { products, skipped, problems } = await built(tempRoot());
   assert.deepEqual(skipped, [], 'no sheet of the simulator is skipped');
   const repos = readdirSync(join(SIM, 'repos'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   assert.deepEqual(products.map((p) => p.slug).sort(), repos.map((r) => r.toLowerCase()).sort(), 'one product per repository of the simulator');
-  assert.equal(products.length, 10, 'the eight products of the organisation, Gremlin and Mirage');
-  for (const slug of ['cyclops', 'wraith', 'gremlin', 'mirage']) assert.ok(products.some((p) => p.slug === slug), `${slug} is published`);
+  assert.equal(products.length, 13, 'the eight products of the organisation, Gremlin, Mirage, Chimera, Golem and Hydra');
+  for (const slug of ['cyclops', 'wraith', 'gremlin', 'mirage', 'chimera', 'golem', 'hydra']) assert.ok(products.some((p) => p.slug === slug), `${slug} is published`);
+  // Out of the baseline, published as written, each said by its notice (the human's principle of 2026-12-03).
+  const by = Object.fromEntries(products.map((p) => [p.slug, p]));
+  assert.deepEqual([by.chimera.section, by.golem.status], ['observatories', 'retired']);
+  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => [p.repo, p.field]), [['chimera', 'section'], ['golem', 'status']]);
+  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-field-missing').map((p) => [p.repo, p.field]), ['tagline', 'slogan', 'category', 'description', 'posterAlt', 'accent'].map((f) => ['hydra', f]));
+  assert.deepEqual(Object.keys(by.hydra).filter((k) => ['tagline', 'slogan', 'category', 'description', 'posterAlt', 'accent'].includes(k)), [], 'Hydra carries none of them');
   for (const p of products) assert.equal(p.repo, `${orgUrl}/${p.slug}`, `${p.slug}: its « Source » link is its repository`);
 });
 
@@ -554,7 +561,8 @@ test('11. a sheet without measurements, file status or install command stays val
   assert.deepEqual(rest(by.full), rest(by.plain), 'the data change no other key of the product');
 
   const { products } = await built(tempRoot());
-  const old = products.filter((p) => !['gremlin', 'mirage'].includes(p.slug));
+  // The three products out of the baseline aside (test 8).
+  const old = products.filter((p) => !['gremlin', 'mirage', 'chimera', 'golem', 'hydra'].includes(p.slug));
   assert.equal(old.length, 8);
   for (const p of old) {
     const expected = [...KEYS_BEFORE, ...('basedOn' in p ? ['basedOn'] : []), ...NEW_KEYS].sort();
@@ -624,11 +632,12 @@ test('13. no protocol, no line: a measurement without one is left out, the catal
   const left = report.warnings.filter((w) => w.startsWith('left out by the organisation (product published) — ') && w.includes(`(${SHEET})`));
   assert.deepEqual(left, ['left out by the organisation (product published) — repository gremlin (9_Assets/zurp.yml): field `measurements`, result 5 ("Encode time, 1 KB document"): `protocol`: missing — no protocol, no line — not published']);
   assert.deepEqual(
-    catalog.problems.filter((p) => p.file === SHEET).map((p) => [p.kind, p.repo, p.field]),
+    // The three products out of the baseline aside (test 8).
+    catalog.problems.filter((p) => p.file === SHEET && !['chimera', 'golem', 'hydra'].includes(p.repo)).map((p) => [p.kind, p.repo, p.field]),
     [['poster-left-out', 'berserker', 'poster'], ['org-left-out', 'gremlin', 'measurements']],
     'one part of a sheet left out by the organisation, of Gremlin, its field named — beside Berserker, the simulator\'s product without a poster',
   );
-  assert.match(report.lines[0], / 10 product\(s\) published, 0 skipped, .* 1 part\(s\) left out /, 'every product published, one part left out');
+  assert.match(report.lines[0], / 13 product\(s\) published, 0 skipped, /, 'every product published');
   assert.match(report.lines.find((l) => l.startsWith('  gremlin ')), /a part LEFT OUT \(problems below\)$/);
   assert.match(report.markdown, /### Parts left out by the organisation \(the product is published\)\n\n- repository gremlin \(9_Assets\/zurp\.yml\): field `measurements`, result 5 \("Encode time, 1 KB document"\): `protocol`: missing/);
 

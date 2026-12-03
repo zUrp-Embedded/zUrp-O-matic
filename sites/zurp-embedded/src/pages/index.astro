@@ -33,6 +33,7 @@ import V2Layout from '../layouts/V2Layout.astro';
 import Block from '../components/v2/Block.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
 import { getCatalog } from '../data/catalog';
+import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent, inlineMarkdown, readMarkdown, siteContent } from '../lib/content.mjs';
 
 const site = siteContent();
@@ -40,8 +41,12 @@ const { sections } = catalogContent();
 const pitch = inlineMarkdown(readMarkdown('home/pitch.md'));
 
 const catalog = await getCatalog();
-const shelves = sections
+// The sections of content/catalog.yml in their order, then those the products write out of them, by
+// name (the engine's catalogSections): a section out of the vocabulary is published as written (the
+// human's principle of 2026-12-03), its shelf after the others, titled by its identifier.
+const shelves = catalogSections(sections, catalog)
   .map((section) => ({
+    title: section.id,
     ...section,
     tiles: catalog
       .filter((p) => p.section === section.id)

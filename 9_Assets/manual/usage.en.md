@@ -1,6 +1,6 @@
 ---
 date: 2026-12-02
-last-revision: 2026-12-02
+last-revision: 2026-12-03
 status: active — how zurp-o-matic runs for an organisation, and how it makes its README kit; its Usage tab on the site of zUrp Embedded
 referenced-by: 9_Assets/zurp.yml (the sheet whose manual this is), overview.en.md, setup.en.md
 ---
@@ -32,13 +32,15 @@ Every problem names the repository, and the release, file or field it is in, wit
 is also a warning annotation of the run; GitHub shows 10 per step, so past that the last one counts
 the others and points to the published report, which holds them all.
 
-- **Left out**: a project whose sheet misses a required field or holds one ill-typed is not
-  published; an optional field ill-formed is left out of its project, which is published; a project
+- **Left out**: a project whose sheet misses its name, its section or its status, or holds one that
+  is not a text, is not published; a field ill-formed is left out of its project, which is
+  published; a field the organisation expects and the sheet does not write is said missing, the
+  project published without it; a project
   without a poster, or whose poster is invalid, is published without one; a release whose date cannot be read is ignored; a file or an image of a manual that cannot be published is left out;
   the organisation's own interpretation may leave out a part of a project. The rest of the catalog
   is published.
 - **The sheet, published all the same**: a field nobody declared, ignored; a section or a status out
-  of the organisation's list, published under its fallback.
+  of the organisation's list, published as written.
 - **The comparison with the last deployment**: a project that was published and is gone, a latest
   release older than the one published before, or gone; a published snapshot that cannot be read.
   At the first deployment there is nothing to compare, and the report says so in one line.
@@ -51,8 +53,8 @@ the others and points to the published report, which holds them all.
 
 **The strict mode** (`strict: true` in `zurp-o-matic.yml`) fails the build, and publishes nothing,
 on anything this build left out: a project, a field of a sheet, a release, a part of a manual, a
-part the interpretation leaves out. Everything else — a field ignored, a fallback taken, the
-comparison, the natures, the projects against the kit, the notices of the interpretation — is only
+part the interpretation leaves out — and on a section or a status out of the organisation's list.
+Everything else — a field ignored, the comparison, the natures, the projects against the kit, the notices of the interpretation — is only
 reported, strict or not. With `strict: false`, the
 default, the site publishes what it finds.
 
@@ -78,9 +80,11 @@ the site's texts (`files.readmeKitSiteTexts`), the titles of the sections
 **What each template receives.** The front matter of each engine template lists its view: the
 organisation, the site's URL, the products by section with every field of their sheet, the paths a
 project keeps, the line of the check, and so on. Every view also holds **the natures** a sheet may
-declare, each with its requirements — and, for each one, the requirement said in a sentence, ready
-to show — and the status at which they block the check of a project. A guide shows what each nature
-requires from these data, never by hand. In a template, `{{x}}` is HTML-escaped and `{{{x}}}` is
+declare, each with the requirements the organisation declares for it (the engine's natures
+require nothing) — and, for each one, the requirement said in a sentence, ready to show — and the
+status the organisation calls released, at which a requirement not met is marked apart (a warning
+of the check all the same). A guide shows what each nature requires from these data, never by
+hand. In a template, `{{x}}` is HTML-escaped and `{{{x}}}` is
 inserted as is; two helpers draw a shields.io badge and URL-encode a text. The signal workflow and the step
 of CI use the delimiters `<% %>`, so that GitHub's `${{ }}` stays as written.
 
@@ -102,8 +106,8 @@ What a project does is in the guide of the members, `readme-kit/README.md` of `<
 written by the kit from the organisation's configuration. In short, each file copied once:
 
 - **its sheet**, from the example the kit publishes (`readme-kit/<assets>/<sheet>.example`), filled
-  in: each field says what it must be, and a required field left empty keeps the project out until
-  it is filled; its poster beside it if it has one, and a manual if it wants one;
+  in: each field says what it must be — a name, a section or a status left empty keeps the project
+  out until it is filled, another required field left empty is said until it is; its poster beside it if it has one, and a manual if it wants one;
 - **its README**, from the skeleton the kit publishes (`readme-kit/member-readme.md`), with the
   header block of the project and the footer block pasted as they are;
 - **its signal workflow**, copied as is to `.github/workflows/zurp-site.yml`;

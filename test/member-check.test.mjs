@@ -11,15 +11,19 @@
 // product), and the two the check's design admits: its findings of the natures (the build notes a
 // fault of their declaration and a requirement not met, in the same words, and the check says each
 // as a warning; neither leaves the product out nor fails) and an image whose data is corrupt in an
-// intact envelope, which only sharp sees. What the build publishes without, or under another value —
-// a part of the manual, a field of the sheet ignored or left out, a section or a status under the
-// fallback —, the check says as a warning, word for word.
+// intact envelope, which only sharp sees. What the build publishes without, or out of the
+// vocabulary — a part of the manual, a field of the sheet ignored, left out or expected and missing,
+// a section or a status out of the vocabulary, published as written —, the check says as a warning,
+// word for word.
 //
 // The gaps of a member with the README kit: the check says the build's notices (member-kit), word
 // for word, as warnings. The kit it compares with is one written here for the occasion (--kit),
 // never the kit the organisation publishes on GitHub: the suite says the same with or without a
 // network. And the line of CI each organisation gives its members is fixed here, byte for byte: the
 // members hold it as written, the build looks for it so.
+//
+// The natures each organisation declares (`natures` of its zurp-o-matic.yml — the engine's require
+// nothing): test 3, on the products of its simulator.
 //
 // Run with `npm test` (needs `npm ci`): the build's side reads with sharp.
 
@@ -37,6 +41,7 @@ import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { SHEET_KINDS } from '../zurp-o-matic/catalog/problems.mjs';
 import { bundleCheck } from '../zurp-o-matic/member-check/bundle.mjs';
 import { KIT_VAR } from '../zurp-o-matic/member-check/check.mjs';
+import { evaluateNatures, meetsRequirement, vocabularyNotices } from '../zurp-o-matic/catalog/natures.mjs';
 import { CHECK_STEP, KIT_FOOTER, KIT_SIGNAL, checkLine, checkSource, kitHeader, memberKitProblems, readMemberFiles } from '../zurp-o-matic/catalog/member-kit.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,4 +110,45 @@ test('2. the line of CI each organisation gives its members, byte for byte the o
   assert.deepEqual(lines, [line('zUrp-Astronomics'), line('zUrp-Embedded')]);
   // zurp-o-matic, a member of zUrp-Embedded, holds it in its own CI, as written.
   assert.ok(readFileSync(join(ROOT, '.gitea', 'workflows', 'ci.yml'), 'utf8').includes(line('zUrp-Embedded')), 'the line in the CI of zurp-o-matic');
+});
+
+test('3. the natures each organisation declares (the engine\'s require nothing): hardware `assembly`, firmware `setup`, software `usage` or the field `docs`, web the field `url` — each file named one of its tabs, no notice of the build; every product of its simulator, as written and as each nature, has the findings the engine\'s former requirements gave it, but a software that holds `usage` only, which now meets its nature', async () => {
+  // What the engine required until 2026-12-03 (catalog/natures.mjs), and what both organisations declare now.
+  const BEFORE = {
+    hardware: { requires: [{ manual: 'assembly' }] },
+    firmware: { requires: [{ manual: 'setup' }] },
+    software: { requires: [{ anyOf: [{ manual: 'docs' }, { field: 'docs' }] }] },
+    web: { requires: [{ field: 'url' }] },
+    custom: { requires: [] },
+  };
+  const DECLARED = { ...BEFORE, software: { requires: [{ anyOf: [{ manual: 'usage' }, { field: 'docs' }] }] } };
+  const short = (findings) => findings.map((f) => [f.reason, f.severity, f.nature, f.field]);
+  for (const site of SITES) {
+    const config = readConfig(site);
+    const released = config.readmeKit?.releasedStatus ?? null;
+    assert.deepEqual(config.natures, DECLARED, `${config.org}: its natures`);
+    assert.deepEqual(vocabularyNotices(config.natures, config.vocabulary.manualTabs), [], `${config.org}: every file its natures name is one of its tabs`);
+    const reading = { ...config, files: { ...config.files, interpretation: null } };
+    const { products } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config: reading });
+    assert.ok(products.length >= 5, `${config.org}: ${products.length} products`);
+    let usageOnly = 0;
+    for (const p of products) {
+      const where = `${config.org}, ${p.slug}`;
+      assert.deepEqual(evaluateNatures(p, config.natures, released), evaluateNatures(p, BEFORE, released), `${where}: as written`);
+      for (const nature of Object.keys(DECLARED)) {
+        const as = { ...p, kinds: [nature], custom: nature === 'custom' ? 'a label' : undefined };
+        const now = evaluateNatures(as, config.natures, released);
+        const before = evaluateNatures(as, BEFORE, released);
+        if (nature === 'software' && meetsRequirement({ manual: 'usage' }, as) && !meetsRequirement(BEFORE.software.requires[0], as)) {
+          usageOnly++;
+          assert.deepEqual([short(now), short(before)], [[], [['requirement', p.status === released ? 'error' : 'warning', 'software', null]]], `${where}: software, its usage enough now`);
+        } else if (nature === 'software') {
+          assert.deepEqual(short(now), short(before), `${where}: software`);
+        } else {
+          assert.deepEqual(now, before, `${where}: ${nature}, word for word`);
+        }
+      }
+    }
+    assert.ok(usageOnly > 0, `${config.org}: a product of its simulator holds \`usage\` only`);
+  }
 });

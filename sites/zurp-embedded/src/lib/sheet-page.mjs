@@ -150,9 +150,11 @@ export function productPage(product, { texts, statuses, licences }) {
     name,
     tagline: product.tagline,
     cartouche: [
-      { key: 'status', label: t.cartouche.status, value: statuses[product.status].label },
+      // A status out of content/catalog.yml (the engine publishes it as the sheet writes it, the
+      // human's principle of 2026-12-03): its identifier. A class the sheet does not write: none.
+      { key: 'status', label: t.cartouche.status, value: statuses[product.status]?.label ?? product.status },
       { key: 'revision', label: t.cartouche.revision, value: product.release?.tag ?? t.cartouche.noRelease },
-      { key: 'class', label: t.cartouche.class, value: product.category },
+      { key: 'class', label: t.cartouche.class, value: product.category ?? t.none },
     ],
     licences: ['software', 'hardware'].filter((kind) => stamps[kind]).map((kind) => ({ kind, text: stamps[kind].text, title: stamps[kind].title })),
     install: product.installCommand ? { label: t.install.label, prompt: t.install.prompt, command: product.installCommand } : null,

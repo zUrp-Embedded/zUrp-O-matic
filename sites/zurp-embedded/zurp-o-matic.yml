@@ -32,7 +32,9 @@ members:
   sheet: zurp.yml
   manual: manual
 
-# The identifiers of the catalog. Their titles, labels and colours are the site's (content/).
+# The identifiers of the catalog. Their titles, labels and colours are the site's (content/). A
+# sheet whose section or status is none of them is published as written, and said: the site shows a
+# section out of them after the others, a status out of them by its identifier.
 vocabulary:
   # The sections of the catalog, in display order (content/catalog.yml `sections`).
   sections: [libraries, tools, future]
@@ -51,15 +53,18 @@ readmeKit:
 # The fields of a member's sheet that are this organisation's own, in the order of a product. The
 # engine's own fields (name, section, status, poster; kinds, custom, url, docs, the natures of a
 # project: zurp-o-matic/catalog/natures.mjs; and those it deduces: slug, release…) are not
-# declared here, and cannot be: zurp-o-matic/catalog/fields.mjs. A sheet holding a field that is
-# neither the engine's nor declared here is skipped (a typo is caught). Each field has a `type`
-# (text, number, list, opaque) and is required unless `optional: true`.
+# declared here, and cannot be: zurp-o-matic/catalog/fields.mjs. A field of a sheet that is
+# neither the engine's nor declared here is ignored, and said (a typo is caught). Each field has a `type`
+# (text, number, list, opaque) and is required unless `optional: true`: a sheet without it is
+# published without it, and the build says it expected (a field ill-formed, required or not, is
+# left out, and said).
 #
 # The three data of the « Bureau of Measures » — `measurements`, `fileStatus`, `installCommand` —
 # are `opaque`: the engine passes them on as the sheet writes them, and checks nothing of them, not
 # even their first level. The site's interpretation judges them (src/lib/sheet-data.mjs, through
 # src/lib/interpretation.mjs): a datum that is wrong is left out alone, reported, and never
-# skips its product. Declared `text`, a wrong install command would skip the whole product.
+# skips its product. Declared `text`, a wrong install command would be left out by the engine,
+# never judged by the site.
 sheetFields:
   tagline: { type: text }
   slogan: { type: text }
@@ -93,6 +98,16 @@ artifacts:
 # The files at the root of a member repository the engine reads, each delivered as its text (null
 # when absent): the hardware licence (src/lib/license-stamp.mjs).
 repoFiles: [LICENSE-HARDWARE]
+
+# What each nature a member's sheet may declare (`kinds`) requires of it, in the names of this
+# organisation's manual (`vocabulary.manualTabs`): the engine's natures require nothing
+# (zurp-o-matic/catalog/natures.mjs). A requirement not met is a notice of the build and a warning
+# of the check of a member, never a reason to leave the product out.
+natures:
+  hardware: { requires: [{ manual: assembly }] }
+  firmware: { requires: [{ manual: setup }] }
+  software: { requires: [{ anyOf: [{ manual: usage }, { field: docs }] }] }
+  web: { requires: [{ field: url }] }
 
 # The files of the site the engine reads, and nothing else.
 files:

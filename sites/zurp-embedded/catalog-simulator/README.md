@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-02
+**Dernière révision** : 2026-12-03
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `zurp-o-matic.yml` (`files.simulator`), `CLAUDE.md` (`## Test`)
 
@@ -18,6 +18,22 @@ licenses/<nom>.json      sa licence, comme l'API GitHub la donne dans la liste d
 **Berserker n'a pas d'affiche** : sa fiche nomme `poster: berserker.webp`, absent du dépôt. Le build le publie sans affiche (un avis
 `poster-left-out` au rapport, un avertissement du contrôle d'un membre), et le site le rend sans
 image : c'est le produit sans affiche du simulateur.
+
+**Chimera, Golem et Hydra sortent de la baseline de l'organisation** (le principe de l'humain du
+2026-12-03 : le moteur bloque le danger, signale l'inattention, respecte l'intention) : chacun est
+publié tel qu'écrit, avec un avis au rapport et un avertissement du contrôle d'un membre, et le site
+le rend.
+
+- **Chimera** écrit une section hors du vocabulaire (`observatories`) : un avis
+  `sheet-off-vocabulary` ; l'accueil lui donne une étagère après les sections connues, titrée par
+  son identifiant.
+- **Golem** écrit un statut hors du vocabulaire (`retired`) : un avis `sheet-off-vocabulary` ; sa
+  page et son badge de statut montrent son identifiant.
+- **Hydra** n'écrit que `name`, `section` et `status`, aucun champ de l'organisation : un avis
+  `sheet-field-missing` par champ attendu (ceux qui ne sont pas `optional`) ; sa page les rend
+  absents.
+
+Aucun des trois n'a d'affiche, comme Berserker.
 
 **Les fichiers attachés à une release** sont ceux de son dossier `releases/<nom>/<tag>/` : le
 simulateur les liste comme GitHub (`assets` de chaque release : `{ id, name, size,

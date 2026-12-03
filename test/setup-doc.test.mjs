@@ -94,7 +94,7 @@ function sectionOf(guide, title) {
 // 1 -------------------------------------------------------------------------------------------------
 test('1. every key the configuration accepts is described in the guide — its row, required or not as the configuration reads it, its default when it may be left out, its meaning; a row missing, wrong or of a key not accepted is caught', () => {
   const accepted = acceptedKeys();
-  assert.equal(accepted.length, 33, `the keys of KEYS: ${accepted.map((a) => a.key).join(', ')}`);
+  assert.equal(accepted.length, 31, `the keys of KEYS: ${accepted.map((a) => a.key).join(', ')}`);
   assert.deepEqual(keyProblems(GUIDE), []);
 
   const row = (key) => GUIDE.split('\n').find((l) => l.startsWith(`| \`${key}\` |`));

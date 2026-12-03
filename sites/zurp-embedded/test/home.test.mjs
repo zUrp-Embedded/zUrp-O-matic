@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 import { HOME_PLATE, homePlateProblems } from '../scripts/lib/check-home.mjs';
+import { catalogContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -212,4 +213,22 @@ test('8. a product without a poster (the simulator\'s Berserker): no tile image,
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }
+});
+
+test('9. the products out of the baseline (the simulator\'s Chimera, Golem and Hydra): each has its page; Chimera\'s section, none of content/catalog.yml, has its shelf on the home page after the known ones, titled by its identifier; Golem\'s status, none of content/catalog.yml, is shown by its identifier, on its page and in its status badge; Hydra, without a field of the site, has its page all the same', { skip: !built && 'no dist/: run the build first' }, () => {
+  for (const slug of ['chimera', 'golem', 'hydra']) assert.ok(existsSync(join(DIST, slug, 'index.html')), `${slug}: its page`);
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  const shelves = [...home.matchAll(/<section class="shelf"[^>]*aria-labelledby="shelf-([^"]+)"/g)].map((m) => m[1]);
+  const known = catalogContent(ROOT).sections.map((s) => s.id);
+  assert.equal(shelves.at(-1), 'observatories', `the section out of the vocabulary, last: ${shelves.join(', ')}`);
+  assert.deepEqual(shelves.slice(0, -1), known.filter((id) => shelves.includes(id)), 'the known sections before it, in their order');
+  const shelf = home.slice(home.indexOf('aria-labelledby="shelf-observatories"'));
+  assert.match(shelf, /<h3 id="shelf-observatories"[^>]*>\s*observatories\s*<\/h3>/, 'titled by its identifier');
+  assert.match(shelf, /href="\/chimera\/"/, 'Chimera on its shelf');
+  const golem = readFileSync(join(DIST, 'golem', 'index.html'), 'utf8');
+  assert.match(golem, /data-cartouche-value="status"[^>]*>retired<\/dd>/, 'Golem\'s status, by its identifier');
+  assert.deepEqual(JSON.parse(readFileSync(join(DIST, 'brand', 'status', 'golem.json'), 'utf8')), { schemaVersion: 1, label: catalogContent(ROOT).statusBadge.label, message: 'retired', color: 'lightgrey' });
+  const hydra = readFileSync(join(DIST, 'hydra', 'index.html'), 'utf8');
+  assert.match(hydra, /<h1[^>]*>Hydra<\/h1>/, 'Hydra, its name');
+  assert.doesNotMatch(hydra, /undefined/, 'no field absent written as « undefined »');
 });

@@ -44,6 +44,7 @@ import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
 import { getCatalog } from '../data/catalog';
+import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent, inlineMarkdown, markdownParagraphs, readMarkdown, siteContent } from '../lib/content.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
@@ -56,8 +57,13 @@ const manifesto = markdownParagraphs(readMarkdown('home/manifesto.md'));
 const ogPoster = await getImage({ src: lowTechPoster, width: 1200, format: 'jpg', quality: 78 });
 
 const catalog = await getCatalog();
-const shelves = sections
+// The sections of content/catalog.yml in their order, then those the products write out of them, by
+// name (the engine's catalogSections): a section out of the vocabulary is published as written (the
+// human's principle of 2026-12-03), its shelf after the others, titled by its identifier. A tile
+// without the accent of its sheet takes the site's (the red of --z2-accent, V2Layout).
+const shelves = catalogSections(sections, catalog)
   .map((section) => ({
+    title: section.id,
     ...section,
     tiles: catalog
       .filter((p) => p.section === section.id)
@@ -67,7 +73,7 @@ const shelves = sections
         href: `/${p.slug}/`,
         poster: p.poster,
         posterAlt: p.posterAlt,
-        accent: p.accent,
+        accent: p.accent ?? '#dc2a1c',
       })),
   }))
   .filter((shelf) => shelf.tiles.length > 0);

@@ -1,6 +1,6 @@
 ---
 date: 2026-12-02
-last-revision: 2026-12-02
+last-revision: 2026-12-03
 status: active — the user documentation of zurp-o-matic, its Overview tab on the site of zUrp Embedded
 referenced-by: 9_Assets/zurp.yml (the sheet whose manual this is), setup.en.md, usage.en.md
 ---
@@ -34,21 +34,24 @@ fields of its sheet. The engine knows no organisation of its own.
   holds the sheet: a YAML file in a folder of assets, both named by the organisation (zUrp Embedded
   uses `9_Assets/zurp.yml`). Beside it, optionally, a poster and a manual — Markdown files, one per
   topic and per language. The fields of a sheet are the engine's, plus those the organisation
-  declares. Only what leaves nothing to publish, or something false, leaves the project out of the
-  catalog — a required field missing or ill-typed —, and the report says why. The rest is published
-  and said: a field nobody declared is ignored, an optional field ill-formed is left out, a project
-  without a poster — none named, or one absent, out of the assets folder, of another format or that
-  does not decode — is published without one, and a section or a status out of the organisation's
-  list is published under the fallback the organisation declares, if it declares one.
+  declares. Only what leaves nothing to publish leaves the project out of the catalog — a name, a
+  section or a status missing or that is not a text —, and the report says why. The rest is
+  published and said: a field nobody declared is ignored, a field ill-formed is left out, a field
+  the organisation expects and the sheet does not write is said missing, a project without a
+  poster — none named, or one absent, out of the assets folder, of another format or that does not
+  decode — is published without one, and a section or a status out of the organisation's list is
+  published as written, never replaced: the site shows it as it chooses.
 - **The natures.** A sheet says what the project is, in `kinds`: `hardware`, `firmware`,
-  `software`, `web`, or `custom` with a label of its own. Each nature requires something of the
-  project — a piece of software, for instance, its documentation, as a manual file or a link. The
-  organisation can redefine a nature or add its own.
+  `software`, `web`, or `custom` with a label of its own. The engine requires nothing of any
+  nature: what each one requires is the organisation's to declare, in its configuration and in the
+  names of its own manual — a piece of software, for instance, its documentation, as a manual file
+  or a link. The organisation can also add natures of its own. A requirement that names a manual
+  file the site shows no tab of is said by the build, which goes on.
 - **The check upstream, in the project's own CI.** Each project pastes one line in its CI. At each
   run, it fetches the organisation's check and configuration and reads the repository with the
   engine's own code. It fails on what would keep the project out of the catalog, and on that
-  alone. What it finds otherwise is a warning: a field the build ignores or leaves out, a section or
-  a status under the fallback, a poster missing, unreadable or whose extension is not its format,
+  alone. What it finds otherwise is a warning: a field the build ignores, leaves out or finds
+  missing, a section or a status out of the organisation's list, a poster missing, unreadable or whose extension is not its format,
   natures declared wrong
   (unknown, listed twice, `custom` without its label or a label without `custom`), no nature
   declared, a requirement of its natures not met at any status, a part of the manual the build
