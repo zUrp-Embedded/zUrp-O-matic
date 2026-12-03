@@ -52,11 +52,12 @@ the others and points to the published report, which holds them all.
   edited, a signal workflow absent or different, a CI without the line of the check.
 
 **The strict mode** (`strict: true` in `zurp-o-matic.yml`) fails the build, and publishes nothing,
-on anything this build left out: a project, a field of a sheet, a release, a part of a manual, a
-part the interpretation leaves out — and on a section or a status out of the organisation's list.
-Everything else — a field ignored, the comparison, the natures, the projects against the kit, the notices of the interpretation — is only
-reported, strict or not. With `strict: false`, the
-default, the site publishes what it finds.
+on anything this build left out: a project, a field of a sheet that is ill-formed, a field the
+organisation expects and the sheet does not write, a poster absent or invalid, a release whose date
+cannot be read, a part of a manual, a part the interpretation leaves out — and on a section or a
+status out of the organisation's list. Everything else — a field ignored, the comparison, the
+natures, the projects against the kit, the notices of the interpretation — is only reported, strict
+or not. With `strict: false`, the default, the site publishes what it finds.
 
 ## Making the organisation's README kit
 

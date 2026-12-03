@@ -332,12 +332,13 @@ node --test zurp-o-matic/test/*.test.mjs  # the engine's own suite, on its ficti
 passes only a catalog read on GitHub. A catalog of the simulator can be built anywhere — in your own
 CI too —, never published: the deployment runs the gate before Pages and before the kit.
 
-**The strict mode** (`strict: true`): a problem of what the build read — a member left out, a
-field of a sheet left out (ill-formed) or expected and missing, a section or a status out of the
-vocabulary, a release ignored, a part of a manual left out, what the interpretation leaves out —
-fails the build, and nothing is published. With `strict: false`, the default, the site publishes
-what it finds, and the report says what was left out and why. Either way, the comparison with the
-snapshot published, the notices of the interpretation, a field of a sheet ignored (unknown or
+**The strict mode** (`strict: true`): a problem of what the build read that leaves something out —
+a member left out, a field of a sheet left out (ill-formed) or expected and missing, a poster left
+out (none declared, its file absent, or bytes that do not decode), a release ignored, a part of a
+manual left out, what the interpretation leaves out —, or a section or a status out of the
+vocabulary, fails the build, and nothing is published. With `strict: false`, the default, the site
+publishes what it finds, and the report says what was left out and why. Either way, the comparison
+with the snapshot published, the notices of the interpretation, a field of a sheet ignored (unknown or
 deduced), the natures of a member (declared wrong, or a requirement not met — a warning of the
 check of a member too, never its failure) and the gaps of the members against the kit are only
 reported.
@@ -608,7 +609,7 @@ the folder of `zurp-o-matic.yml`.
 | `siteRepo` | no | `<org>/<org>.github.io` when `site` is `https://<org>.github.io`; none otherwise | The site's repository, `owner/name`: where each member's signal sends its event. Without it, and not deduced, the kit writes no signal workflow, and says so. |
 | `reservedSlugs` | yes | — | The slugs no member may have — the folders of the site's own pages (`[]` for none). A member whose slug (its repository's name in lower case) is one of them is left out, and reported. |
 | `orgReadmeRepo` | yes | — | The name of the repository of the organisation README, in the organisation: `.github` (§ 7.2). The kit, the snapshot and the report are published there; the next build compares itself with that snapshot. |
-| `strict` | no | `false` | `true`: a problem of what the build read fails the build (§ 5). `false`: the site publishes what it finds, and reports. |
+| `strict` | no | `false` | `true`: a problem of what the build read that leaves something out, or a section or a status out of the vocabulary, fails the build (§ 5). `false`: the site publishes what it finds, and reports. |
 | `members` | yes | — | Where a member repository keeps what the engine reads: the three keys below, each one name (no `/`). |
 | `members.assets` | yes | — | The folder of a member repository the engine reads. |
 | `members.sheet` | yes | — | The file of the sheet, in `members.assets`: a repository without it is no member. |
