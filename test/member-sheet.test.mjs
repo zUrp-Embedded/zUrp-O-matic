@@ -128,7 +128,7 @@ test('4. every entry of the file status is kept, as written', async () => {
 
 test('5. a field zUrp Embedded’s contract does not know is ignored, the product published without it and the field said — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
   // `kinds` and `docs` are fields of the engine's base (zurp-o-matic/catalog/natures.mjs): read, the product published.
-  // The sheet's own `kinds` and `docs` are taken out first: written twice, the YAML would be refused.
+  // The sheet's own `kinds` (and `docs`, if it has one) are taken out first: written twice, the YAML would be refused.
   const natures = await readAsEmbedded((t) => {
     const without = t.replace(/^(kinds|docs):.*\n/gm, '');
     assert.doesNotMatch(without, /^(kinds|docs):/m);
@@ -154,11 +154,10 @@ test('5. a field zUrp Embedded’s contract does not know is ignored, the produc
   assert.ok(data.problems.some((p) => /reference\.better/.test(p)), JSON.stringify(data.problems));
 });
 
-test('6. the sheet declares its natures, and the check of zUrp Embedded finds nothing to say of them: software, its docs the setup guide on GitHub', async () => {
+test('6. the sheet declares its natures, and the check of zUrp Embedded finds nothing to say of them: software, its manual on the page', async () => {
   const { config, product } = await readAsEmbedded();
   assert.deepEqual(product.kinds, ['software']);
-  assert.match(product.docs, /^https:\/\/github\.com\/zUrp-Embedded\/zurp-o-matic\/blob\/main\/zurp-o-matic\/setup\/README\.md$/i);
-  assert.ok(existsSync(join(ROOT, 'zurp-o-matic', 'setup', 'README.md')), 'the guide docs points to is a file of this repository');
+  assert.equal(product.docs ?? null, null, 'no docs: the page shows the manual, which meets the requirement of software');
   assert.deepEqual(evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null), [], 'no fault of declaration, no requirement unmet');
 });
 
