@@ -10,7 +10,7 @@
 // A product the engine publishes without a poster (`poster` null, zurp-o-matic/catalog/read.mjs):
 // its tile has no image, its name and tagline alone — the minimal rendering, the site's to dress.
 // A product without a tagline (the engine publishes it without a field of its sheet absent): its
-// name alone.
+// name alone. A product with a poster and without `posterAlt` (the same): its name is the poster's alt.
 import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 
@@ -33,7 +33,7 @@ const { name, tagline, href, poster, posterAlt, accent } = Astro.props;
        Weight budget: no variant wider than 600 px, `width` pins the fallback src at 600 too. -->
   {poster && <Image
     src={poster}
-    alt={posterAlt}
+    alt={posterAlt ?? name}
     width={600}
     widths={[320, 480, 600]}
     sizes="(max-width: 640px) min(calc(100vw - 2rem), 600px), (max-width: 1100px) 45vw, 350px"

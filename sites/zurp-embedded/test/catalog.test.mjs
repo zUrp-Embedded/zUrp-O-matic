@@ -381,7 +381,7 @@ test('7. the README kit is generated from the built catalog: one header per prod
   for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="https://img.shields.io/badge/-GitHub-`), `${p.slug}: GitHub badge in the organisation README`);
   // The org README lives in another repository: its posters keep their absolute URLs (ticket #83) —
   // none for a product without a poster, whose URL the site does not serve.
-  assert.deepEqual(products.filter((p) => p.posterPath === null).map((p) => p.slug), ['golem', 'hydra', 'berserker', 'chimera'], 'Berserker, without a poster in the built catalog — and the three products out of the baseline (test 8), none with one');
+  assert.deepEqual(products.filter((p) => p.posterPath === null).map((p) => p.slug), ['golem', 'berserker', 'chimera'], 'Berserker, without a poster in the built catalog — and two of the products out of the baseline (test 8), Golem and Chimera, without one; Hydra has one');
   for (const p of products) assert.equal(org.includes(`/brand/posters/${p.slug}.webp`), p.posterPath !== null, `${p.slug}: poster URL in the organisation README, only with a poster`);
 });
 

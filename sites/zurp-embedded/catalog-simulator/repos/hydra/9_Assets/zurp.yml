@@ -1,8 +1,10 @@
-# Hydra n'écrit que ce que le moteur exige — `name`, `section`, `status` — et aucun des champs de
-# l'organisation (`sheetFields` de zurp-o-matic.yml). Le moteur le publie sans eux, avec un avis
-# `sheet-field-missing` pour chacun de ceux qu'elle attend (ceux qui ne sont pas `optional`) ; le
-# site le rend sans eux. Pas d'affiche.
+# Hydra n'écrit que ce que le moteur exige — `name`, `section`, `status` — et son affiche, champ du
+# moteur, mais aucun des champs de l'organisation (`sheetFields` de zurp-o-matic.yml). Le moteur le
+# publie sans eux, avec un avis `sheet-field-missing` pour chacun de ceux qu'elle attend (ceux qui ne
+# sont pas `optional`) ; le site le rend sans eux. Une affiche sans `posterAlt` : son texte
+# alternatif est le nom du produit (ticket #129 ; sans lui, <Image> d'Astro arrête le build).
 
 name: Hydra
 section: libraries
 status: wip
+poster: hydra.png         # à côté de cette fiche — une copie de l'affiche de Gremlin (1254 × 1254)

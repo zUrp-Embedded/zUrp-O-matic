@@ -569,3 +569,35 @@ test('14. the products out of the baseline (the simulator\'s Chimera, Golem and 
   assert.match(hydra, /<h1[^>]*>Hydra<\/h1>/, 'Hydra, its name');
   assert.doesNotMatch(hydra, /undefined/, 'no field absent written as « undefined »');
 });
+
+// 15 ------------------------------------------------------------------------------------------------
+test('15. the poster of a product, on its tile of the home page and on its page, in the dist/ the build wrote: its alt text is the product\'s `posterAlt`, as written; without one (the simulator\'s Hydra, a poster and no field of the organisation), the product\'s name', { skip: !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first' }, async () => {
+  const { products } = await loadBuiltCatalog({ root: ROOT });
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  const unescape = (text) => text.replace(/&(quot|#34|#39|#x27|lt|gt|amp);/g, (_, e) => ({ quot: '"', '#34': '"', '#39': "'", '#x27': "'", lt: '<', gt: '>', amp: '&' })[e]);
+  const altOf = (img, where) => {
+    assert.ok(img, `${where}: a poster`);
+    const alt = img.match(/\salt="([^"]*)"/)?.[1];
+    assert.ok(alt !== undefined, `${where}: its poster has an alt text\n${img}`);
+    return unescape(alt);
+  };
+  const tileAlt = (slug) => {
+    const tile = home.match(new RegExp(`<a class="tile"[^>]*href="/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1];
+    assert.ok(tile, `${slug} has its tile`);
+    return altOf(tile.match(/<img\b[^>]*>/)?.[0], `${slug}, its tile`);
+  };
+  const pageAlt = (slug) => {
+    const page = readFileSync(join(DIST, slug, 'index.html'), 'utf8');
+    return altOf([...page.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]).find((img) => /\sclass="poster[\s"]/.test(img)), `${slug}, its page`);
+  };
+  const hydra = products.find((p) => p.slug === 'hydra');
+  assert.ok(hydra.posterPath !== null && hydra.posterAlt === undefined, 'Hydra: a poster, no posterAlt');
+  assert.equal(tileAlt('hydra'), 'Hydra', 'Hydra\'s tile: its name');
+  assert.equal(pageAlt('hydra'), 'Hydra', 'Hydra\'s page: its name');
+  const written = products.filter((p) => p.posterPath !== null && p.posterAlt !== undefined);
+  assert.ok(written.some((p) => p.slug === 'kraken'), 'Kraken: a poster and its posterAlt');
+  for (const p of written) {
+    assert.equal(tileAlt(p.slug), p.posterAlt, `${p.slug}'s tile: its posterAlt, as written`);
+    assert.equal(pageAlt(p.slug), p.posterAlt, `${p.slug}'s page: its posterAlt, as written`);
+  }
+});

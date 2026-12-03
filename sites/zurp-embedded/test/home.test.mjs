@@ -2,7 +2,8 @@
 // title (scripts/lib/check-home.mjs, run by scripts/check-dist.mjs on dist/index.html), the README
 // plate /brand/zurp-plate.webp and the site's social card /brand/site-card.jpg, both from the same
 // source; and (test 8) the images the pages show, each a file of dist/, a product without a poster
-// (the simulator's Berserker) showing none. Run with `npm test`. Tests 3 to 8 read the dist/ the
+// (the simulator's Berserker) showing none; (test 10) the alt text of each tile's poster, its
+// `posterAlt`, else the product's name (the simulator's Hydra). Run with `npm test`. Tests 3 to 8 read the dist/ the
 // build wrote (the `## Test` sequence of CLAUDE.md builds first): without dist/, they are skipped
 // and say so.
 //
@@ -20,6 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { HOME_PLATE, homePlateProblems } from '../scripts/lib/check-home.mjs';
 import { catalogContent } from '../src/lib/content.mjs';
 
@@ -231,4 +233,25 @@ test('9. the products out of the baseline (the simulator\'s Chimera, Golem and H
   const hydra = readFileSync(join(DIST, 'hydra', 'index.html'), 'utf8');
   assert.match(hydra, /<h1[^>]*>Hydra<\/h1>/, 'Hydra, its name');
   assert.doesNotMatch(hydra, /undefined/, 'no field absent written as « undefined »');
+});
+
+test('10. the poster of a tile on the home page: its alt text is the product\'s `posterAlt`, as written; without one (the simulator\'s Hydra, a poster and no field of the organisation), the product\'s name', { skip: !built && 'no dist/: run the build first' }, async () => {
+  const { products } = await loadBuiltCatalog({ root: ROOT });
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  const unescape = (text) => text.replace(/&(quot|#34|#39|#x27|lt|gt|amp);/g, (_, e) => ({ quot: '"', '#34': '"', '#39': "'", '#x27': "'", lt: '<', gt: '>', amp: '&' })[e]);
+  const tileAlt = (slug) => {
+    const tile = home.match(new RegExp(`<a class="tile"[^>]*href="/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1];
+    assert.ok(tile, `${slug} has its tile`);
+    const img = tile.match(/<img\b[^>]*>/)?.[0];
+    assert.ok(img, `${slug}: a poster on its tile`);
+    const alt = img.match(/\salt="([^"]*)"/)?.[1];
+    assert.ok(alt !== undefined, `${slug}: its poster has an alt text\n${img}`);
+    return unescape(alt);
+  };
+  const hydra = products.find((p) => p.slug === 'hydra');
+  assert.ok(hydra.posterPath !== null && hydra.posterAlt === undefined, 'Hydra: a poster, no posterAlt');
+  assert.equal(tileAlt('hydra'), 'Hydra', 'Hydra: its name');
+  const written = products.filter((p) => p.posterPath !== null && p.posterAlt !== undefined);
+  assert.ok(written.some((p) => p.slug === 'kraken'), 'Kraken: a poster and its posterAlt');
+  for (const p of written) assert.equal(tileAlt(p.slug), p.posterAlt, `${p.slug}: its posterAlt, as written`);
 });

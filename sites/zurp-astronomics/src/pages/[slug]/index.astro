@@ -167,7 +167,7 @@ const tint = [
           <span class="rivet br" aria-hidden="true"></span>
           <Image
             src={product.poster}
-            alt={product.posterAlt}
+            alt={product.posterAlt ?? product.name}
             widths={[400, 640, 960, 1254]}
             sizes="(max-width: 720px) calc(100vw - 4rem), 660px"
             format="webp"
