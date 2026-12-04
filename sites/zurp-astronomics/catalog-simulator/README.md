@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-03
+**Dernière révision** : 2026-12-04
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
@@ -35,6 +35,11 @@ le rend.
 
 Aucun des trois n'a d'affiche, comme Berserker.
 
+**Basilisk écrit son accroche par langue** (ticket #134) : `tagline:`, puis `en:` et `fr:`. Le
+moteur la livre telle qu'écrite ; la page porte les deux langues et le lecteur en voit une (le
+français sans JavaScript), le README de l'organisation écrit les deux. Son onglet Overview est lui
+aussi en deux langues (plus bas).
+
 **Les fichiers attachés à une release** sont ceux de son dossier `releases/<nom>/<tag>/` : le
 simulateur les liste comme GitHub (`assets` de chaque release : `{ id, name, size,
 browser_download_url }`, la taille lue sur le disque, l'adresse construite comme GitHub la donne :
@@ -58,9 +63,10 @@ démonstration, pas ceux des produits :
 - **Basilisk** (`repos/basilisk/9_Assets/manual/`) exerce toute la norme : `overview.en.md` (un
   en-tête `---`, une image de plus de 600 Ko, `images/basilisk-on-the-bench.png`, que le site sert
   réencodée sous le plafond ; un lien vers un autre onglet, un vers un fichier du dépôt, un lien
-  absolu, du HTML brut affiché en texte) et `overview.fr.md` (pas affiché : l'anglais existe) ; pas
-  d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché en repli, marqué `lang="fr"`, avec le
-  bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
+  absolu, du HTML brut affiché en texte) et `overview.fr.md` : l'onglet Overview en deux langues
+  (ticket #134), la page porte les deux et le lecteur en voit une — le français sans JavaScript ; pas
+  d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché à tout lecteur, marqué `lang="fr"`,
+  avec le bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
   hors de `9_Assets/` : trois avertissements du rapport du catalogue.
   Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
   `api.en.md` (un onglet qui n'existe pas) et `notes.en.md`, livrés par le moteur, affichés nulle

@@ -1,9 +1,9 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-11-30
+Dernière révision: 2026-12-04
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
-Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
@@ -464,7 +464,7 @@ de `9_Assets/manual/`, au nom fixe :
 
 - **Tout fichier est livré, seuls ces onglets sont affichés.** Chaque fichier `<nom>.<langue>.md`
   de `9_Assets/manual/` est lu et livré au site, quel que soit son nom ; la page n'en montre que les
-  onglets de ce vocabulaire, dans une langue parmi {{{manualLangs}}}. Un fichier d'un autre nom
+  onglets de ce vocabulaire, dans chaque langue où il est écrit. Un fichier d'un autre nom
   (`api.en.md`, `notes.en.md`…) n'est affiché nulle part, et il est **signalé au build** (voir plus
   bas) ; un `.md` qui n'est pas nommé `<nom>.<langue>.md` (`Overview.md`, `setup.md`…) n'est pas
   lu, et il est signalé de même. Les images du manuel, et ce qui est rangé dans un sous-dossier, ne
@@ -475,9 +475,15 @@ de `9_Assets/manual/`, au nom fixe :
 
 ### La langue
 
-Chaque fichier existe en anglais, `<onglet>.en.md`, et en français, `<onglet>.fr.md`. La page montre
-l'anglais ; quand il manque (ou qu'il est illisible), elle montre le français à sa place, marqué
-comme tel. Le site est en anglais : un `.fr.md` seul est un repli, pas une traduction.
+Chaque onglet s'écrit dans une langue ou plusieurs : `<onglet>.fr.md`, `<onglet>.en.md`… — toute
+langue écrite comme une étiquette de langue (`fr`, `en`, `pt-BR`). La page porte toutes les langues
+d'un onglet, et le lecteur en voit une : celle qu'il a choisie avec le bouton des langues, sinon celle
+de son navigateur, sinon le français, la langue du site, sinon la première langue de l'onglet. Un
+onglet écrit dans une seule langue s'affiche dans celle-là, pour tout lecteur : aucune traduction
+n'est exigée, et rien ne signale qu'elle manque. Sans JavaScript, la page montre le français.
+Il en va de même d'un champ de la fiche (`9_Assets/zurp.yml`) que le projet écrit par langue — sous
+le champ, une ligne par langue : `tagline:`, puis `fr: …` et `en: …` ; le README de l'organisation
+en écrit toutes les langues.
 
 ### Le Markdown
 

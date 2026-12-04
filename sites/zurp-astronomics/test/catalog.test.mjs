@@ -45,7 +45,6 @@ import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { LICENSE_KINDS, catalogContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
-import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
@@ -314,9 +313,9 @@ test('7. the README kit is generated from the built catalog: one header per prod
   assert.ok(guide.includes(`| onglet | fichier | ce qu'il porte |\n|---|---|---|\n${rows}\n\n`), 'the table of § 7, row by row from the vocabulary');
   assert.ok(guide.includes(`: ${tabs.map((t) => `\`https://zurp-astronomics.github.io/<slug>/#${t.id}\``).join(', ')}.\n`), 'the anchors of § 7');
   assert.ok(guide.includes('### Demander un onglet') && guide.includes("à l'architecte du site"), 'how to ask for a tab');
-  // The languages of § 7 are those the site shows (src/lib/manual.mjs), given by its interpretation: the engine has none.
-  assert.equal(readmeKitValues.manualLangs, MANUAL_LANGS_SHOWN.map((l) => `\`${l}\``).join(', '));
-  assert.ok(guide.includes(`  onglets de ce vocabulaire, dans une langue parmi ${readmeKitValues.manualLangs}. `), 'the languages of § 7, the site\'s');
+  // The languages of § 7 (ticket #134): every language of a tab is shown, none is listed by the site.
+  assert.ok(!('manualLangs' in readmeKitValues), 'no list of the languages shown');
+  assert.ok(guide.includes('  onglets de ce vocabulaire, dans chaque langue où il est écrit. '), 'the languages of § 7: every one');
   // Every file is delivered by the engine; the site shows its tabs only, and reports the others.
   assert.ok(guide.includes('**Tout fichier est livré, seuls ces onglets sont affichés.**'), 'every file delivered, the tabs shown');
   assert.ok(guide.includes("de `9_Assets/manual/` est lu et livré au site, quel que soit son nom ; la page n'en montre que les\n"), 'whatever its name');
@@ -413,7 +412,15 @@ test('11. a field absent from a product is empty in the README kit: never the va
   assert.ok(!row(kraken).includes(siteTagline), 'not the site’s');
   const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // Hydra writes no tagline either (the simulator's product without the fields of the site): empty too.
-  for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${p.tagline === undefined ? '' : html(p.tagline)} <a href=`), `${p.slug}: its own tagline`);
+  // Basilisk writes it by language (ticket #134): every language, in the sheet's order, joined by
+  // ` / ` — never [object Object]; the others, written once, as before.
+  const kitText = (v) => (v !== null && typeof v === 'object' ? Object.values(v).join(' / ') : v);
+  const basilisk = products.find((p) => p.slug === 'basilisk');
+  assert.deepEqual(Object.keys(basilisk.tagline), ['en', 'fr'], 'Basilisk\'s tagline, by language');
+  assert.ok(row(basilisk).includes(`</a></b> — ${html(basilisk.tagline.en)} / ${html(basilisk.tagline.fr)} <a href=`), 'Basilisk: both languages');
+  assert.ok(products.filter((p) => p !== basilisk && typeof p.tagline === 'string').length >= 5, 'the others written once');
+  assert.ok(!org.includes('[object Object]'));
+  for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${p.tagline === undefined ? '' : html(kitText(p.tagline))} <a href=`), `${p.slug}: its own tagline`);
 });
 
 // 12 ------------------------------------------------------------------------------------------------

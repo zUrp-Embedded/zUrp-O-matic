@@ -28,10 +28,16 @@
 // (the bands reversed, then the framed brown footer, src/components/v2/Footer.astro) after it — the
 // only rounded corners of the shell. scripts/check-dist.mjs checks both on every page
 // (scripts/lib/check-shell.mjs).
+//
+// Languages (ticket #134, src/lib/languages.mjs): `<html lang>` is the site's default language; the
+// head holds, after its title, the engine's mechanism (zurp-o-matic/lang/page.mjs: a style element and an
+// inline script that shows the reader's language before the first paint), given the languages the
+// page holds (`langs`, from the page, which places the button: src/components/v2/LangChoice.astro).
 import Footer from '../components/v2/Footer.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import { SITE_CARD_PATH } from '../lib/brand-images';
 import { siteContent } from '../lib/content.mjs';
+import { SITE_LANG, headOf } from '../lib/languages.mjs';
 
 interface Props {
   title: string;
@@ -47,6 +53,8 @@ interface Props {
   productName?: string;
   /** Home page: the full header, the plate as the page's title (src/components/v2/SiteHeader.astro). */
   home?: boolean;
+  /** The languages the page holds (src/lib/languages.mjs). */
+  langs?: string[];
 }
 
 const site = siteContent();
@@ -56,14 +64,16 @@ const {
   ogImage = `/${SITE_CARD_PATH}`,
   productName,
   home = false,
+  langs = [],
 } = Astro.props;
+const langHead = headOf(langs);
 
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://zurp-embedded.github.io').toString();
 const ogImageURL = new URL(ogImage, Astro.site ?? 'https://zurp-embedded.github.io').toString();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={SITE_LANG}>
   <head>
     <meta charset="UTF-8" />
     <meta name="description" content={description} />
@@ -98,6 +108,8 @@ const ogImageURL = new URL(ogImage, Astro.site ?? 'https://zurp-embedded.github.
       rel="stylesheet"
     />
     <title>{title}</title>
+    <style is:inline set:html={langHead.style}></style>
+    <script is:inline set:html={langHead.script}></script>
   </head>
   <body>
     <SiteHeader home={home} />

@@ -50,6 +50,15 @@ header:
   homeLabel: zUrp Astronomics — accueil
   subtitle: Parce qu’acheter, c’est tricher.
 
+# The button of the languages (every page holding two languages or more): the name of the button
+# for screen readers, and the name of each language on it — a language not named here shows its tag
+# in capitals (src/lib/languages.mjs).
+languages:
+  label: Langue
+  names:
+    fr: FR
+    en: EN
+
 # Home page.
 home:
   posterAlt: >-

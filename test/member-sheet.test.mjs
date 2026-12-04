@@ -13,7 +13,7 @@
 //      src/lib/interpretation.mjs wraps): a measurement or an entry of the file status that is wrong
 //      is left out, and reported.
 //   3. the site's rules of a manual (sites/zurp-embedded/src/lib/manual.mjs, `manualProblems` and
-//      `manualTabs`): the tabs of its vocabulary, the languages it shows, no level-1 heading. It
+//      `manualTabs`): the tabs of its vocabulary, every file of a tab in its language, no level-1 heading. It
 //      imports markdown-it, sharp and ./content.mjs (js-yaml, mustache, markdown-it), every one a
 //      dependency of this repository's package.json; its vocabulary is given explicitly — by default
 //      it reads content/site.yml under the working directory, which is not the site's here.
@@ -173,11 +173,11 @@ test('7. the manual — overview, setup, usage, in English — is read with noth
   );
   for (const f of files) assert.ok(f.markdown.trim().length > 0, `${f.file} is not empty`);
   const order = config.vocabulary.manualTabs;
-  assert.deepEqual(manualProblems(product, order), [], 'the site reports nothing of the manual: every name a tab, every file in a language shown, no level-1 heading');
+  assert.deepEqual(manualProblems(product, order), [], 'the site reports nothing of the manual: every name a tab, no level-1 heading');
   assert.deepEqual(
-    manualTabs(product, order)?.map(({ id, lang }) => ({ id, lang })),
-    ['overview', 'setup', 'usage'].map((id) => ({ id, lang: 'en' })),
-    'each file is the one its tab shows, in the order of the vocabulary',
+    manualTabs(product, order)?.map(({ id, files }) => ({ id, langs: files.map((f) => f.lang) })),
+    ['overview', 'setup', 'usage'].map((id) => ({ id, langs: ['en'] })),
+    'each file in its tab, in the order of the vocabulary',
   );
 });
 

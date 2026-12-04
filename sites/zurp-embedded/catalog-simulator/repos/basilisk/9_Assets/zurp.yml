@@ -14,11 +14,17 @@
 #   par décision de l'humain depuis #62. Le manuel de démonstration est dans 9_Assets/manual/.
 
 name: Basilisk
-tagline: >-
-  Sleek but deadly Sony E adapter for astro cameras, bending glass to your will without leaving the
-  warm room.
+tagline:                  # écrite par langue (ticket #134) : la page montre celle du lecteur
+  en: >-
+    Sleek but deadly Sony E adapter for astro cameras, bending glass to your will without leaving
+    the warm room.
+  fr: >-
+    Adaptateur Sony E élégant mais redoutable pour caméras astro : le verre plie à votre volonté,
+    sans quitter la pièce chauffée.
 slogan: Bend the glass to your will
-category: Adapter
+category:                 # écrite par langue (ticket #134) : le cartouche porte les deux
+  en: Adapter
+  fr: Adaptateur
 section: libraries          # libraries | tools | future
 status: wip               # wip | future | released — écrit ici par décision de l'humain, jamais déduit d'une release (ticket #62)
 basedOn: Pinefeat
@@ -38,3 +44,55 @@ posterAlt: >-
   of the full moon, green rays and blueprint sketches of its head, above the slogan “Bend the glass
   to your will”.
 accent: '#05b40e'         # couleur des rayons de l'affiche
+
+# Les trois données du « Bureau des mesures », écrites par langue (ticket #134) : chaque langue est
+# la donnée entière, jugée seule ; la page en porte une version par langue, le lecteur en voit une.
+measurements:
+  en:
+    conditions:
+      machine: Raspberry Pi 5, libcamera 0.3
+      runs: 20
+      statistic: median
+      date: 2026-11-25
+      commit: 'a1b2c3d'
+    results:
+      - quantity: Focus travel, end to end
+        value: 180
+        unit: ms
+        protocol: BENCHMARKS.md#focus
+        reference:
+          name: Pinefeat
+          value: 360
+          better: lower     # le produit gagne : facteur 2
+  fr:
+    conditions:
+      machine: Raspberry Pi 5, libcamera 0.3
+      runs: 20
+      statistic: médiane
+      date: 2026-11-25
+      commit: 'a1b2c3d'
+    results:
+      - quantity: Course de mise au point, de bout en bout
+        value: 180
+        unit: ms
+        protocol: BENCHMARKS.md#focus
+        reference:
+          name: Pinefeat
+          value: 360
+          better: lower
+
+fileStatus:
+  en:
+    - state: done
+      text: Focus and aperture driven over USB.
+    - state: not-started
+      text: Autofocus on a star.
+  fr:
+    - state: done
+      text: Mise au point et ouverture pilotées par USB.
+    - state: not-started
+      text: Mise au point automatique sur une étoile.
+
+installCommand:
+  en: pio pkg install --library "zurp-embedded/basilisk"
+  fr: pio pkg install -l "zurp-embedded/basilisk"

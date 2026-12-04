@@ -43,6 +43,9 @@
 //         better             `lower` or `higher`: which way wins
 //   fileStatus:              a non-empty list of { state, text }, `state` one of FILE_STATES
 //   installCommand:          text
+// Each of the three may be written by language (ticket #134): a table of language tags, each its
+// datum, judged alone (src/lib/interpretation.mjs, sheetDataOf) — a language that is wrong is left
+// out alone, the others published, each shown to the reader of its language.
 //
 // THE GAP IS DEDUCED, NEVER DECLARED (§ 4 and § 8 of the brief: it never contradicts the two
 // values). With a reference, the built catalog carries `comparison.factor` ≥ 1 (the larger value
@@ -57,7 +60,11 @@
 // conditions it was measured in cannot be read. A set whose every result is left out publishes
 // nothing (`measurements: null`).
 
+import { langEntries } from '../../zurp-o-matic/catalog/languages.mjs';
+
 export const FILE_STATES = ['done', 'in-progress', 'not-started', 'out-of-scope'];
+/** The three data of the « Bureau of Measures »: the opaque fields of zurp-o-matic.yml this module judges. */
+export const SHEET_DATA = Object.freeze(['measurements', 'fileStatus', 'installCommand']);
 export const BETTER = ['lower', 'higher'];
 
 const CONDITION_FIELDS = ['machine', 'runs', 'statistic', 'date', 'commit'];
@@ -269,9 +276,24 @@ export function readSheetData(sheet, { repoUrl, where }) {
  * @param {typeof import('astro/zod').z} z
  */
 export function sheetDataSchema(z) {
+  // A datum the sheet writes by language (ticket #134): a table of its languages (every key a language
+  // tag), each its datum as judged (interpretation.mjs, sheetDataOf) — never empty: a datum with no
+  // language left is null. A datum off the schema is named at its place (`measurements.fr.results`).
+  const byLanguage = (schema) => {
+    const table = z.record(z.string(), schema);
+    return z
+      .unknown()
+      .transform((value, ctx) => {
+        const parsed = (langEntries(value) === null ? schema : table).safeParse(value);
+        if (parsed.success) return parsed.data;
+        for (const issue of parsed.error.issues) ctx.issues.push({ code: 'custom', message: issue.message, path: issue.path, input: value });
+        return z.NEVER;
+      })
+      .nullable();
+  };
   return {
-    measurements: z
-      .object({
+    measurements: byLanguage(
+      z.object({
         illustrative: z.boolean(),
         conditions: z.object({ machine: z.string(), runs: z.number().int(), statistic: z.string(), date: z.string(), commit: z.string() }),
         results: z.array(
@@ -291,9 +313,9 @@ export function sheetDataSchema(z) {
               .nullable(),
           }),
         ),
-      })
-      .nullable(),
-    fileStatus: z.array(z.object({ state: z.enum(/** @type {[string, ...string[]]} */ ([...FILE_STATES])), text: z.string() })).nullable(),
-    installCommand: z.string().nullable(),
+      }),
+    ),
+    fileStatus: byLanguage(z.array(z.object({ state: z.enum(/** @type {[string, ...string[]]} */ ([...FILE_STATES])), text: z.string() }))),
+    installCommand: byLanguage(z.string()),
   };
 }

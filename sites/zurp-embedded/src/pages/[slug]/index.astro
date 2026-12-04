@@ -78,10 +78,13 @@ import { brandSocialPath } from '../../lib/brand-images';
 import V2Layout from '../../layouts/V2Layout.astro';
 import { getCatalog } from '../../data/catalog';
 import { catalogContent, fill, licenseContent, siteContent } from '../../lib/content.mjs';
-import { ANCHORS, productPage, productPageTexts } from '../../lib/sheet-page.mjs';
+import { ANCHORS, productPageShown, productPageTexts, productVariants } from '../../lib/sheet-page.mjs';
 import MeasurementSlip from '../../components/v2/MeasurementSlip.astro';
 import MeasurementsSection from '../../components/v2/MeasurementsSection.astro';
 import FileStatusSection from '../../components/v2/FileStatusSection.astro';
+import Lang from '../../components/v2/Lang.astro';
+import LangChoice from '../../components/v2/LangChoice.astro';
+import { fixedOf, productLangs, versionsOf } from '../../lib/languages.mjs';
 
 export async function getStaticPaths() {
   return (await getCatalog()).map((p) => ({
@@ -93,34 +96,54 @@ export async function getStaticPaths() {
 const { product } = Astro.props;
 
 const texts = productPageTexts(siteContent());
-const page = productPage(product, { texts, statuses: catalogContent().statuses, licences: licenseContent() });
+const options = { texts, statuses: catalogContent().statuses, licences: licenseContent() };
+// The three data of the « Bureau of Measures » written by language (ticket #134): the page's parts
+// that are one — sections, numbers, anchors, filing tabs — from the model in the site's language
+// (productPageShown); the parts that say the data — the install command, the slip, the measurements,
+// the file status — one version per language (productVariants), in a group of the engine's
+// mechanism, the reader sees one.
+const page = productPageShown(product, options);
+const variants = productVariants(product, options);
+const grouped = variants && versionsOf(Object.fromEntries(variants.map((v) => [v.lang, v.page])));
+const group = grouped ? grouped.group : null;
+const versions = grouped ? grouped.versions.map((v) => ({ lang: v.lang, attrs: v.attrs, page: v.value })) : null;
+const all = versions ?? [{ lang: null, attrs: {}, page }];
+const commands = versions && page.install ? Object.fromEntries(versions.map((v) => [v.lang, v.page.install.command])) : page.install?.command;
 
 // The social card: the series 2 poster as a JPEG. The grainy, worn print weighs more than a flat
 // drawing at the same settings, hence 1000 px / q78 to stay well under the 600 KB per-image ceiling.
 // A product the engine publishes without a poster (`poster` null): its own social card, served for
 // every product (src/pages/brand/social/[slug].jpg.ts) — still the product's card, never the site's.
 const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1000, format: 'jpg', quality: 78 })).src : `/${brandSocialPath(product.slug)}`;
+
+// A field a member writes by language (ticket #134, src/lib/languages.mjs): the tagline and the class
+// of the cartouche hold each language, the reader sees one (src/components/v2/Lang.astro), the button
+// above the page proposes them (src/components/v2/LangChoice.astro); the meta description, which
+// cannot change with the reader, takes the site's language, or the first the field has.
+const langs = productLangs(product);
 ---
 
 <V2Layout
   title={fill(texts.title, { product: product.name })}
-  description={product.tagline}
+  description={fixedOf(product.tagline)}
   ogImage={ogImage}
   productName={product.name}
+  langs={langs}
 >
   <main class="file">
+    <LangChoice langs={langs} />
     <section class="top">
       <div class="head">
         <dl class="cartouche">
           {page.cartouche.map((box) => (
             <div class="box">
               <dt class="cartouche-label">{box.label}</dt>
-              <dd class="cartouche-value" data-cartouche-value={box.key}>{box.value}</dd>
+              <dd class="cartouche-value" data-cartouche-value={box.key}><Lang value={box.value} /></dd>
             </div>
           ))}
         </dl>
         <h1 class="product-name">{page.name}</h1>
-        {page.tagline && <p class="tagline">{page.tagline}</p>}
+        {page.tagline && <p class="tagline"><Lang value={page.tagline} /></p>}
         {page.licences.length > 0 && (
           <p class="licences">
             {page.licences.map((licence) => (
@@ -131,7 +154,7 @@ const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1
         {page.install && (
           <div class="install" data-install-command>
             <span class="install-label">{page.install.label}</span>
-            <pre><span class="prompt" aria-hidden="true">{page.install.prompt}</span> <code data-command>{page.install.command}</code></pre>
+            <pre><span class="prompt" aria-hidden="true">{page.install.prompt}</span> <code data-command><Lang value={commands} /></code></pre>
           </div>
         )}
         <nav class="file-tabs" aria-label={page.tabs.label} data-file-tabs>
@@ -139,14 +162,34 @@ const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1
           <a class="file-tab file-tab-repo" href={page.tabs.repo.href} target="_blank" rel="noopener" data-repo-link>{page.tabs.repo.text} <span aria-hidden="true">{page.tabs.repo.arrow}</span></a>
         </nav>
       </div>
-      {page.slip && <MeasurementSlip slip={page.slip} />}
+      {page.slip && (
+        <div class="versions" {...(group ?? {})}>
+          {all.map((v) => (
+            <div class="versions" {...v.attrs}>
+              <MeasurementSlip slip={v.page.slip} />
+            </div>
+          ))}
+        </div>
+      )}
     </section>
-    {page.measurements && <MeasurementsSection section={page.measurements} conditionsId={ANCHORS.conditions} />}
-    {page.fileStatus && <FileStatusSection section={page.fileStatus} />}
+    {page.measurements && (
+      <MeasurementsSection
+        section={page.measurements}
+        conditionsId={ANCHORS.conditions}
+        group={group}
+        versions={versions && versions.map((v) => ({ lang: v.lang, attrs: v.attrs, section: v.page.measurements }))}
+      />
+    )}
+    {page.fileStatus && <FileStatusSection section={page.fileStatus} group={group} versions={versions && versions.map((v) => ({ lang: v.lang, attrs: v.attrs, section: v.page.fileStatus }))} />}
   </main>
 </V2Layout>
 
 <style>
+  /* The group of the versions per language of the slip, and each version: no box of their own. */
+  .versions {
+    display: contents;
+  }
+
   /* The mock-up's column: 1240 px, the top and the blocks 22 px apart. */
   .file {
     width: 100%;

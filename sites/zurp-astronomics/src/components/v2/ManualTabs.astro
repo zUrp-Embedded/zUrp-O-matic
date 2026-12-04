@@ -23,25 +23,29 @@
 //
 // The panels' text is the manual's Markdown, rendered by the page with src/lib/manual.mjs (raw HTML
 // escaped, images and links rewritten), set as HTML: its elements carry no scope attribute, hence
-// the :global() of the styles below. `lang` is the language of the file shown (`fr` when the `.en.md`
-// is missing). The titles are the site's (content/site.yml, `product.manual`).
+// the :global() of the styles below. A panel holds its text in every language the tab is written in
+// (ticket #134): the group of the engine's mechanism of languages (`.manual-texts`,
+// src/lib/languages.mjs), one text per language, each with its `lang` — the reader sees one. The
+// titles are the site's (content/site.yml, `product.manual`).
 import { fill } from '../../lib/content.mjs';
+import { versionsOf } from '../../lib/languages.mjs';
 
 interface Props {
-  tabs: Array<{ id: string; lang: string | null; html: string | null; install: boolean }> | null;
+  tabs: Array<{ id: string; files: Array<{ lang: string; html: string }>; install: boolean }> | null;
   texts: { label: string; tabs: Record<string, string> } | null;
   product: string;
 }
 
 const { tabs, texts, product } = Astro.props;
+const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Object.fromEntries(t.files.map((f) => [f.lang, f.html]))) : null })) ?? null;
 ---
 
 {
-  tabs && texts ? (
+  panels && texts ? (
     <div class="manual" data-manual>
       <div class="z2-tabrow">
         <div class="manual-tabs" role="tablist" aria-label={fill(texts.label, { product })}>
-          {tabs.map((t, i) => (
+          {panels.map((t, i) => (
             <button
               type="button"
               class="manual-tab"
@@ -58,9 +62,13 @@ const { tabs, texts, product } = Astro.props;
         </div>
         <slot name="link" />
       </div>
-      {tabs.map((t, i) => (
+      {panels.map((t, i) => (
         <div class="manual-panel" role="tabpanel" id={t.id} aria-labelledby={`tab-${t.id}`} tabindex="0" hidden={i !== 0} data-tab-panel={t.id}>
-          {t.html !== null && <div class="manual-text" lang={t.lang ?? undefined} data-manual-text set:html={t.html} />}
+          {t.text && (
+            <div class="manual-texts" {...t.text.group}>
+              {t.text.versions.map((v) => <div class="manual-text" {...v.attrs} data-manual-text set:html={v.value} />)}
+            </div>
+          )}
           {t.install && <slot />}
         </div>
       ))}
@@ -118,7 +126,7 @@ const { tabs, texts, product } = Astro.props;
   }
 
   /* The install block after the project's text, apart from it. */
-  .manual-text + :global(section) {
+  .manual-texts + :global(section) {
     margin-top: 2rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
   }

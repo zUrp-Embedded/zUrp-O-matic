@@ -46,6 +46,7 @@ import PosterTile from '../components/v2/PosterTile.astro';
 import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent, inlineMarkdown, markdownParagraphs, readMarkdown, siteContent } from '../lib/content.mjs';
+import { fixedOf, pageLangs } from '../lib/languages.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
 const site = siteContent();
@@ -60,7 +61,9 @@ const catalog = await getCatalog();
 // The sections of content/catalog.yml in their order, then those the products write out of them, by
 // name (the engine's catalogSections): a section out of the vocabulary is published as written (the
 // human's principle of 2026-12-03), its shelf after the others, titled by its identifier. A tile
-// without the accent of its sheet takes the site's (the red of --z2-accent, V2Layout).
+// without the accent of its sheet takes the site's (the red of --z2-accent, V2Layout). A tagline or
+// an alt a member writes by language is in every language (ticket #134, PosterTile); the accent, a
+// style, in the site's language or the first the sheet writes (src/lib/languages.mjs).
 const shelves = catalogSections(sections, catalog)
   .map((section) => ({
     title: section.id,
@@ -73,13 +76,14 @@ const shelves = catalogSections(sections, catalog)
         href: `/${p.slug}/`,
         poster: p.poster,
         posterAlt: p.posterAlt,
-        accent: p.accent ?? '#dc2a1c',
+        accent: fixedOf(p.accent) ?? '#dc2a1c',
       })),
   }))
   .filter((shelf) => shelf.tiles.length > 0);
+const langs = pageLangs(shelves.flatMap((shelf) => shelf.tiles.flatMap((t) => [t.tagline, t.posterAlt])));
 ---
 
-<V2Layout title={site.name} ogImage={ogPoster.src} home>
+<V2Layout title={site.name} ogImage={ogPoster.src} home langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
     <!-- The title (plate h1, subtitle, hairline): the site's big header, on this hero's wall. -->

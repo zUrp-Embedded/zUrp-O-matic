@@ -43,9 +43,8 @@ import { productSchema } from '../zurp-o-matic/catalog/schema.mjs';
 import {
   MANUAL_IMAGE_MAX_BYTES,
   MANUAL_IMAGE_WIDTH,
-  MANUAL_LANGS_SHOWN,
   encodeManualImage,
-  manualFileShown,
+  manualFilesShown,
   manualImageName,
   manualImageUrlPath,
   manualImages,
@@ -141,7 +140,7 @@ function simRoot() {
 }
 
 // 2 -------------------------------------------------------------------------------------------------
-test('2. the .en.md is shown; without it — absent, or unreadable — the .fr.md, marked fr; a file in another language is shown nowhere and reported by the site; an unreadable file is reported, never a skip', async () => {
+test('2. every file of a tab is the site\'s, in every language (ticket #134) — none left out nor reported for its language; an unreadable file is reported, never a skip', async () => {
   const sim = makeSim({
     alpha: repo({
       '9_Assets/manual/overview.en.md': md('English overview.'),
@@ -160,21 +159,19 @@ test('2. the .en.md is shown; without it — absent, or unreadable — the .fr.m
     'repository alpha, 9_Assets/manual/assembly.en.md: unreadable — not UTF-8 text; not published',
     'repository alpha, 9_Assets/manual/usage.en.md: unreadable — not UTF-8 text; not published',
   ]);
-  assert.deepEqual(MANUAL_LANGS_SHOWN, ['en', 'fr'], 'English, French as its fall-back');
-  assert.deepEqual(TABS.map((id) => manualFileShown(p.manual, id)).filter(Boolean).map((f) => [f.lang, f.file]), [
-    ['en', '9_Assets/manual/overview.en.md'],
-    ['fr', '9_Assets/manual/setup.fr.md'],
-    ['fr', '9_Assets/manual/usage.fr.md'],
-  ], 'en, else fr; Assembly in German only: shown nowhere');
-  assert.match(manualFileShown(p.manual, 'overview').markdown, /English overview/);
-  assert.doesNotMatch(manualFileShown(p.manual, 'overview').markdown, /français/);
-  assert.deepEqual(problems.filter((x) => SITE_KINDS.includes(x.kind)).map((x) => [x.kind, x.file, x.message]), [
-    ['org-left-out', '9_Assets/manual/assembly.de.md', 'repository alpha, 9_Assets/manual/assembly.de.md: written in "de" — a manual is shown in en, fr only; not published'],
-  ], 'the site reports the file it shows nowhere');
+  assert.deepEqual(TABS.map((id) => [id, manualFilesShown(p.manual, id).map((f) => [f.lang, f.file])]), [
+    ['overview', [['en', '9_Assets/manual/overview.en.md'], ['fr', '9_Assets/manual/overview.fr.md']]],
+    ['assembly', [['de', '9_Assets/manual/assembly.de.md']]],
+    ['setup', [['fr', '9_Assets/manual/setup.fr.md']]],
+    ['usage', [['fr', '9_Assets/manual/usage.fr.md']]],
+  ], 'every language of a tab: Assembly in German only, the site\'s too');
+  assert.match(manualFilesShown(p.manual, 'overview')[0].markdown, /English overview/);
+  assert.match(manualFilesShown(p.manual, 'overview')[1].markdown, /Aperçu en français/);
+  assert.deepEqual(problems.filter((x) => SITE_KINDS.includes(x.kind)), [], 'the site reports nothing of a language');
 });
 
 // 3 -------------------------------------------------------------------------------------------------
-test('3. the norm of writing: an H1 of a file the site shows is a notice of its interpretation (`org-notice`), one per heading, the product published; the H1 of a file it does not show, a heading in a code block, an H2: nothing', async () => {
+test('3. the norm of writing: an H1 of a file of a tab — in every language — is a notice of its interpretation (`org-notice`), one per heading, the product published; a heading in a code block, an H2: nothing', async () => {
   const sim = makeSim({
     alpha: repo({
       '9_Assets/manual/overview.en.md': md('# Big title\n\nText.\n\n```\n# not a heading\n```\n\n## Section\n\nSecond\n======\n'),
@@ -187,13 +184,14 @@ test('3. the norm of writing: an H1 of a file the site shows is a notice of its 
   assert.deepEqual(problems.map((p) => [p.kind, p.severity, p.repo, p.file, p.message]), [
     ['org-notice', 'notice', 'alpha', '9_Assets/manual/overview.en.md', 'repository alpha, 9_Assets/manual/overview.en.md: a level-1 heading (# Big title) — the sections of a manual start at ##'],
     ['org-notice', 'notice', 'alpha', '9_Assets/manual/overview.en.md', 'repository alpha, 9_Assets/manual/overview.en.md: a level-1 heading (# Second) — the sections of a manual start at ##'],
-  ], 'one notice per H1 of the file shown (ATX and setext), none for the French file not shown, the code block or the H2');
+    ['org-notice', 'notice', 'alpha', '9_Assets/manual/overview.fr.md', 'repository alpha, 9_Assets/manual/overview.fr.md: a level-1 heading (# Titre) — the sections of a manual start at ##'],
+  ], 'one notice per H1 of every file of a tab (ATX and setext), the French one\'s too; none for the code block or the H2');
   assert.deepEqual(manualProblems(products[0]), problems.map(({ kind, file, field, message }) => ({ kind, release: null, file, field, message })), 'the same problems, the site’s own function');
-  assert.doesNotMatch(manualFileShown(products[0].manual, 'usage').markdown, /title: no blank line/, 'the engine delivers it without its front matter');
+  assert.doesNotMatch(manualFilesShown(products[0].manual, 'usage')[0].markdown, /title: no blank line/, 'the engine delivers it without its front matter');
 });
 
 // 4 -------------------------------------------------------------------------------------------------
-test('4. the images: those a file shown shows that the engine delivered — PNG / JPEG / WebP / AVIF under 9_Assets/ — are re-encoded as WebP under 600 KB, never wider than 1600 px, and served under a name that changes with them; those the engine did not deliver are not served, the product published', async () => {
+test('4. the images: those a file of a tab shows — in every language — that the engine delivered — PNG / JPEG / WebP / AVIF under 9_Assets/ — are re-encoded as WebP under 600 KB, never wider than 1600 px, and served under a name that changes with them; those the engine did not deliver are not served, the product published', async () => {
   assert.ok(HEAVY.length > 600 * 1024, `the source image weighs ${HEAVY.length} bytes, over 600 KB`);
   const body = [
     '![heavy](images/heavy.png)',
@@ -219,7 +217,7 @@ test('4. the images: those a file shown shows that the engine delivered — PNG 
   const [p] = products;
   assert.deepEqual(p.manual.images.map((i) => i.source).sort(), ['9_Assets/manual/images/fr.png', '9_Assets/manual/images/heavy.png', '9_Assets/small.jpg'], 'the engine delivers what every file shows');
   const served = manualImages(p);
-  assert.deepEqual(served.map((i) => i.source), ['9_Assets/manual/images/heavy.png', '9_Assets/small.jpg'], 'the site serves what the file it shows shows: the heavy one once, the small one; not the French file’s');
+  assert.deepEqual(served.map((i) => i.source).sort(), ['9_Assets/manual/images/fr.png', '9_Assets/manual/images/heavy.png', '9_Assets/small.jpg'], 'the site serves what every file of a tab shows: the heavy one once, the small one, the French file’s (ticket #134)');
   for (const image of served) {
     assert.match(image.name, /^[0-9a-f]{16}\.webp$/);
     assert.equal(image.name, manualImageName(image.sha256), 'named after its original');
@@ -242,22 +240,25 @@ test('4. the images: those a file shown shows that the engine delivered — PNG 
 });
 
 // 5 -------------------------------------------------------------------------------------------------
-test('5. the tabs of a manual: the files shown in the order Overview, Assembly, Setup, Usage; a Setup tab whenever there is something to install, holding the Install block; none without a file shown', async () => {
+test('5. the tabs of a manual: every file of a tab, in every language (ticket #134), in the order Overview, Assembly, Setup, Usage; a Setup tab whenever there is something to install, holding the Install block; none without a file', async () => {
   const install = { tag: 'v1', publishedAt: '2026-10-01T00:00:00Z', esp: null, downloads: [], bench: null };
   const f = (id, lang = 'en') => ({ lang, file: `9_Assets/manual/${id}.${lang}.md`, markdown: `## ${id}`, images: [] });
   const manual = (...tabs) => ({ tabs: tabs.map(([id, ...langs]) => ({ id, files: (langs.length ? langs : ['en']).map((l) => f(id, l)) })), images: [] });
   assert.equal(manualTabs({ manual: null, install }), null, 'no manual: no tabs');
   assert.equal(manualTabs({ manual: { tabs: [], images: [] }, install }), null);
-  assert.equal(manualTabs({ manual: manual(['usage', 'de']), install }), null, 'no file shown: no tabs');
-  assert.deepEqual(manualTabs({ manual: manual(['usage'], ['overview', 'fr']), install: null }).map((x) => [x.id, x.lang, x.install]), [
-    ['overview', 'fr', false],
-    ['usage', 'en', false],
+  assert.deepEqual(manualTabs({ manual: manual(['usage', 'de']), install }).map((x) => [x.id, x.files.map((g) => g.lang), x.install]), [
+    ['setup', [], true],
+    ['usage', ['de'], false],
+  ], 'a file in any language: its tab');
+  assert.deepEqual(manualTabs({ manual: manual(['usage'], ['overview', 'fr']), install: null }).map((x) => [x.id, x.files.map((g) => g.lang), x.install]), [
+    ['overview', ['fr'], false],
+    ['usage', ['en'], false],
   ]);
-  assert.deepEqual(manualTabs({ manual: manual(['usage'], ['overview', 'fr', 'en']), install }).map((x) => [x.id, x.lang, x.file, x.install]), [
-    ['overview', 'en', '9_Assets/manual/overview.en.md', false],
-    ['setup', null, null, true],
-    ['usage', 'en', '9_Assets/manual/usage.en.md', false],
-  ], 'a manual without setup and an install: a Setup tab with the Install block only');
+  assert.deepEqual(manualTabs({ manual: manual(['usage'], ['overview', 'fr', 'en']), install }).map((x) => [x.id, x.files, x.install]), [
+    ['overview', [{ lang: 'fr', file: '9_Assets/manual/overview.fr.md' }, { lang: 'en', file: '9_Assets/manual/overview.en.md' }], false],
+    ['setup', [], true],
+    ['usage', [{ lang: 'en', file: '9_Assets/manual/usage.en.md' }], false],
+  ], 'every language of a tab, in its order; a manual without setup and an install: a Setup tab with the Install block only');
   assert.deepEqual(manualTabs({ manual: manual(['setup', 'fr'], ['assembly']), install }).map((x) => [x.id, x.install]), [
     ['assembly', false],
     ['setup', true],
@@ -313,7 +314,7 @@ test('6. the report, through the real chain (readAndSnapshot, loadBuiltCatalog, 
 });
 
 // 7 -------------------------------------------------------------------------------------------------
-test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr only, an image over 600 KB, a missing image, an H1, three files outside the vocabulary — the six problems of its README), Cyclops’s without setup but with an install; Kaiju and Maelstrom without a manual', async () => {
+test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in two languages, a tab in .fr only, an image over 600 KB, a missing image, an H1, three files outside the vocabulary — the six problems of its README), Cyclops’s without setup but with an install; Kaiju and Maelstrom without a manual', async () => {
   const { root, config } = simRoot();
   await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config });
   const catalog = await loadBuiltCatalog({ snapshotFile: join(root, '.zurp-catalog', 'remote.json'), root, config });
@@ -321,11 +322,11 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr on
   // The install of a product is the site's interpretation of its artifacts: present or not.
   const installs = (slug) => (by[slug].artifacts?.files ?? []).some((f) => f.published);
   const withInstall = (slug) => ({ ...by[slug], install: installs(slug) });
-  assert.deepEqual(manualTabs(withInstall('basilisk')).map((t) => [t.id, t.lang, t.install]), [
-    ['overview', 'en', false],
-    ['setup', 'fr', true],
-    ['usage', 'en', false],
-  ], 'no Assembly; Setup in .fr only, with the Install block');
+  assert.deepEqual(manualTabs(withInstall('basilisk')).map((t) => [t.id, t.files.map((f) => f.lang), t.install]), [
+    ['overview', ['en', 'fr'], false],
+    ['setup', ['fr'], true],
+    ['usage', ['en'], false],
+  ], 'no Assembly; Overview in two languages (ticket #134); Setup in .fr only, with the Install block');
   const served = manualImages(by.basilisk);
   assert.equal(served.length, 1);
   const source = statSync(join(SIM, 'repos', 'basilisk', served[0].source)).size;
@@ -369,13 +370,13 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr on
   assert.ok(existsSync(join(SIM, 'repos', 'basilisk', '9_Assets', 'manual', 'wiring-diagram.png')));
   // api.en.md and notes.en.md are delivered by the engine: none of them is a file the site shows, nor serves an image of.
   assert.deepEqual(by.basilisk.manual.tabs.filter((t) => t.files.some((x) => x.markdown.includes(UNPUBLISHED_MARKER))).map((t) => t.id), ['api', 'notes'], 'delivered by the engine');
-  assert.ok(!TABS.some((id) => manualFileShown(by.basilisk.manual, id)?.markdown.includes(UNPUBLISHED_MARKER)), 'none of them published');
+  assert.ok(!TABS.some((id) => manualFilesShown(by.basilisk.manual, id).some((f) => f.markdown.includes(UNPUBLISHED_MARKER))), 'none of them published');
   assert.ok(!by.basilisk.manual.images.some((i) => /wiring-diagram/.test(i.source)), 'the image no file shows is not delivered');
   assert.ok(installs('basilisk'), 'Basilisk installs something');
-  assert.deepEqual(manualTabs(withInstall('cyclops')).map((t) => [t.id, t.lang, t.install]), [
-    ['overview', 'en', false],
-    ['setup', null, true],
-    ['usage', 'en', false],
+  assert.deepEqual(manualTabs(withInstall('cyclops')).map((t) => [t.id, t.files.map((f) => f.lang), t.install]), [
+    ['overview', ['en'], false],
+    ['setup', [], true],
+    ['usage', ['en'], false],
   ], 'a Setup tab with the Install block only');
   for (const slug of ['kaiju', 'maelstrom']) assert.equal(by[slug].manual, null, `${slug}: no manual, its page unchanged`);
   assert.ok(installs('maelstrom'), 'Maelstrom: no manual, something to install');
@@ -407,8 +408,11 @@ test('8. the guard of dist/ (scripts/check-manual.mjs): manual/ holds exactly th
   rmSync(join(distDir, 'gizmo', 'manual', 'stale.webp'));
   rmSync(served);
   assert.match(manualDirProblems(distDir, product).join('\n'), /is missing \(9_Assets\/manual\/a\.jpg\)/);
-  // An image only a file the site does not show shows: not served, no folder for it.
-  const unshown = { ...product, manual: { ...product.manual, tabs: [{ id: 'overview', files: [{ ...product.manual.tabs[0].files[0], lang: 'de' }] }] } };
+  // An image only a file the site does not show shows — a name that is no tab — : not served, no
+  // folder for it. A file in another language is the site's (ticket #134): its image is served.
+  const unshown = { ...product, manual: { ...product.manual, tabs: [{ id: 'api', files: [product.manual.tabs[0].files[0]] }] } };
+  const german = { ...product, manual: { ...product.manual, tabs: [{ id: 'overview', files: [{ ...product.manual.tabs[0].files[0], lang: 'de' }] }] } };
+  assert.match(manualDirProblems(distDir, german).join('\n'), /is missing \(9_Assets\/manual\/a\.jpg\)/, 'a German file\'s image: served, so missing here');
   rmSync(join(distDir, 'gizmo', 'manual'), { recursive: true });
   assert.deepEqual(manualDirProblems(distDir, unshown), []);
   // Without a manual: no folder.
@@ -602,7 +606,7 @@ test('14. a file the engine delivers under a name that is no tab of the vocabula
   assert.deepEqual(p.manual.tabs.map((t) => t.id), ['api', 'flash', 'overview'], 'the engine delivers every name');
   assert.deepEqual(p.manual.images.map((i) => i.source).sort(), ['9_Assets/manual/board.png', '9_Assets/manual/front.jpg'], 'and the images of each');
   // The site: its tabs only, the images of the files it shows only.
-  assert.deepEqual(manualTabs(p).map((t) => [t.id, t.lang]), [['overview', 'en']]);
+  assert.deepEqual(manualTabs(p).map((t) => [t.id, t.files.map((f) => f.lang)]), [['overview', ['en']]]);
   assert.deepEqual(manualImages(p).map((i) => i.source), ['9_Assets/manual/front.jpg'], 'board.png, shown by flash.en.md only, is not served');
   assert.deepEqual(manualImages(p, [...TABS, 'flash']).map((i) => i.source).sort(), ['9_Assets/manual/board.png', '9_Assets/manual/front.jpg'], 'served once flash is a tab of the vocabulary');
   // One notice per file of a name outside the vocabulary — not its language (`org-left-out`), not its H1.

@@ -30,9 +30,19 @@
 //     SPECIMEN stamp (`specimen`, the word `measurements.specimen` alone) in place of MEASURED
 //     (`stamp: null`): test data are never stamped measured (§ 5.1). The SPECIMEN stamp replaced the
 //     section's band of the notice (the human, 2026-11-30, ticket #29).
+//   - THE THREE DATA WRITTEN BY LANGUAGE (ticket #134): the page has one version of the parts they
+//     make — the install command, the slip, the table, the conditions and the stamp of
+//     « Measurements », the entries of « File status » — per language the three are written in
+//     (productVariants), each the model of the page in that language, a datum without it in the
+//     language the page shows without JavaScript; the reader sees one (the engine's mechanism of
+//     languages, src/lib/languages.mjs). Which parts exist, their sections, numbers, anchors and
+//     filing tabs are the same in every language (a datum is present in all or none): one of each,
+//     the model of the page in the site's language (productPageShown).
 
 import { fill } from './content.mjs';
 import { licenseStamps } from './license-stamp.mjs';
+import { SITE_LANG, inLanguage, pageLangs } from './languages.mjs';
+import { SHEET_DATA } from './sheet-data.mjs';
 
 /** The four states of a file entry, in the order the template shows them. */
 export const FILE_STATES = ['done', 'in-progress', 'not-started', 'out-of-scope'];
@@ -209,4 +219,25 @@ export function productPage(product, { texts, statuses, licences }) {
       entries: product.fileStatus.map((e) => ({ state: e.state, label: t.fileStatus.states[e.state], text: e.text })),
     },
   };
+}
+
+/**
+ * The model of the page as it is without JavaScript: the three data in the site's language, else in
+ * the first language each is written in (the one for its parts that are one, whatever the language).
+ * @param {any} product a product of the built catalog
+ * @param {Parameters<typeof productPage>[1]} options
+ */
+export const productPageShown = (product, options) => productPage(inLanguage(product, SITE_LANG, SHEET_DATA), options);
+
+/**
+ * The models of the page per language of the three data, when one at least is written by language:
+ * one per language they are written in, in the order they first appear — each datum in that
+ * language, else in the language the page shows without JavaScript; null when none is.
+ * @param {any} product a product of the built catalog
+ * @param {Parameters<typeof productPage>[1]} options
+ * @returns {null | Array<{ lang: string, page: ReturnType<typeof productPage> }>}
+ */
+export function productVariants(product, options) {
+  const langs = pageLangs(SHEET_DATA.map((k) => product[k]));
+  return langs.length ? langs.map((lang) => ({ lang, page: productPage(inLanguage(product, lang, SHEET_DATA), options) })) : null;
 }

@@ -10,8 +10,8 @@
 //                    (src/lib/license-stamp.mjs).
 // And what the site says of a product's manual, which the engine delivers whatever the name of each
 // file and in every language it is written in (src/lib/manual.mjs, manualProblems): a file whose
-// name is no tab of the site, not shown (a notice); a file in a language the site does not show,
-// left out; an H1 of a file it shows, against the norm of § 7 of the guide.
+// name is no tab of the site, not shown (a notice); an H1 of a file it shows, against the norm of
+// § 7 of the guide. Every language of a tab is shown (ticket #134): no file is left out for it.
 // The engine calls `interpret` during the read of the catalog, for its problems (they join the
 // catalog's list: the report, the strict mode for what it leaves out) and for the artifacts it publishes; the site calls it
 // again on the snapshot's products when it renders (src/data/catalog.ts, scripts/check-dist.mjs:
@@ -23,7 +23,7 @@
 
 import { ESP_CHIP_FAMILIES, ESP_MANIFEST, ESP_WEB_TOOLS_VERSION, readInstall } from './install.mjs';
 import { HARDWARE_LICENSE_FILE, hardwareLicenseOf } from './license-stamp.mjs';
-import { MANUAL_LANGS_SHOWN, manualProblems } from './manual.mjs';
+import { manualProblems } from './manual.mjs';
 
 /**
  * The organisation's reading of a product of the snapshot.
@@ -51,12 +51,10 @@ export function withInterpretation(product, bytes) {
 
 /**
  * The values of this organisation's domain the README kit's guide shows (content/readme-kit/guide.md):
- * § 6, the ESP manifest's exact name, the ESP Web Tools version the site loads, its chip families;
- * § 7, the languages the site shows a manual in.
+ * § 6, the ESP manifest's exact name, the ESP Web Tools version the site loads, its chip families.
  */
 export const readmeKitValues = Object.freeze({
   espManifest: ESP_MANIFEST,
   espWebToolsVersion: ESP_WEB_TOOLS_VERSION,
   espChipFamilies: ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', '),
-  manualLangs: MANUAL_LANGS_SHOWN.map((l) => `\`${l}\``).join(', '),
 });

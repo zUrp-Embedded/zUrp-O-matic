@@ -14,9 +14,13 @@
 #   par décision de l'humain depuis #62. Le manuel de démonstration est dans 9_Assets/manual/.
 
 name: Basilisk
-tagline: >-
-  Sleek but deadly Sony E adapter for astro cameras, bending glass to your will without leaving the
-  warm room.
+tagline:                  # écrite par langue (ticket #134) : la page montre celle du lecteur
+  en: >-
+    Sleek but deadly Sony E adapter for astro cameras, bending glass to your will without leaving
+    the warm room.
+  fr: >-
+    Adaptateur Sony E élégant mais redoutable pour caméras astro : le verre plie à votre volonté,
+    sans quitter la pièce chauffée.
 slogan: Bend the glass to your will
 category: Adapter
 section: gadgets          # mounts | cameras | gadgets | future

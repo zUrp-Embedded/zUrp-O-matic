@@ -15,9 +15,17 @@
 // subtitle, hairline) is drawn HERE, before the page's slot, on every v2 page — sticky on product
 // pages; on the home page (`home`) fixed and faded in by the scroll. The home page's big header
 // (the plate is its h1) is drawn by the page itself, inside its hero, on the hero's concrete wall.
+//
+// Languages (ticket #134, src/lib/languages.mjs): `<html lang>` is the site's default language; the
+// head holds, after its title, the engine's mechanism (zurp-o-matic/lang/page.mjs: a style element and an
+// inline script that shows the reader's language before the first paint), given the languages the
+// page holds (`langs`, from the page). With two languages or more, the button: one choice per
+// language (`data-lang-choice`), named by content/site.yml `languages`, fixed in a corner of the
+// window — its place and look are the site's, the mechanism wires it.
 import Footer from '../components/v2/Footer.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import { siteContent } from '../lib/content.mjs';
+import { SITE_LANG, headOf, langChoices } from '../lib/languages.mjs';
 
 interface Props {
   title: string;
@@ -33,6 +41,8 @@ interface Props {
   productName?: string;
   /** Home page: the compact bar is fixed and faded in by the scroll (the page draws its big header). */
   home?: boolean;
+  /** The languages the page holds (src/lib/languages.mjs): the button proposes them. */
+  langs?: string[];
 }
 
 const site = siteContent();
@@ -42,7 +52,10 @@ const {
   ogImage = '/brand/low-tech-diy.webp',
   productName,
   home = false,
+  langs = [],
 } = Astro.props;
+const langHead = headOf(langs);
+const choices = langs.length > 1 ? langChoices(langs, site.languages) : [];
 
 // The fall-back of Astro's `site`: the `site` of astro.config.mjs, the site's URL of zurp-o-matic.yml.
 const siteUrl = import.meta.env.SITE;
@@ -53,7 +66,7 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
 ---
 
 <!doctype html>
-<html lang="fr" class="z2">
+<html lang={SITE_LANG} class="z2">
   <head>
     <meta charset="UTF-8" />
     <meta name="description" content={description} />
@@ -88,10 +101,19 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
       rel="stylesheet"
     />
     <title>{title}</title>
+    <style is:inline set:html={langHead.style}></style>
+    <script is:inline set:html={langHead.script}></script>
   </head>
   <body id="top">
     <!-- id="top" on <body>: the target of the footer panel's "back to top" link (Footer.astro). -->
     <SiteHeader home={home} />
+    {choices.length > 0 && (
+      <nav class="z2-langs" aria-label={site.languages.label} data-langs>
+        {choices.map((c) => (
+          <button type="button" class="z2-lang" lang={c.lang} data-lang-choice={c.lang} aria-pressed={c.lang === SITE_LANG ? 'true' : 'false'}>{c.name}</button>
+        ))}
+      </nav>
+    )}
     <slot />
     <Footer productName={productName} />
     <div class="z2-stamp" aria-hidden="true">
@@ -289,6 +311,43 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
    * then the product's GitHub link at its right end — last when the row wraps. A page without a
    * manual draws the same row with the link alone, so that it sits at the same place on every page.
    */
+  /* The button of the languages: a soot tag in the bottom-left corner of the window, the language
+     shown inked in the accent. */
+  html.z2 .z2-langs {
+    position: fixed;
+    left: 0.8rem;
+    bottom: 0.8rem;
+    z-index: 60;
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.3rem;
+    background: var(--z2-soot-deep);
+    border: 2px solid var(--z2-cream-dim);
+    border-radius: 4px;
+  }
+
+  html.z2 .z2-lang {
+    cursor: pointer;
+    padding: 0.25rem 0.55rem;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--z2-cream);
+    font-family: var(--z2-font-type);
+    font-size: 0.9rem;
+    letter-spacing: 0.08em;
+  }
+
+  html.z2 .z2-lang[aria-pressed='true'] {
+    background: var(--z2-accent);
+    color: var(--z2-on-accent);
+  }
+
+  html.z2 .z2-lang:focus-visible {
+    outline: 3px dashed var(--z2-cream);
+    outline-offset: 2px;
+  }
+
   html.z2 .z2-tabrow {
     display: flex;
     flex-wrap: wrap;

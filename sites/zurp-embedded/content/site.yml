@@ -71,6 +71,15 @@ shell:
     owner: A zUrp Industries subsidiary
 
 # Home page: the title of the catalog, under the header and the pitch (content/home/pitch.md).
+# The button of the languages (a page holding two languages or more): its name for screen readers,
+# and the name of each language on it — a language not named here shows its tag in capitals
+# (src/lib/languages.mjs).
+languages:
+  label: Language
+  names:
+    en: EN
+    fr: FR
+
 home:
   catalogTitle: Catalog
 

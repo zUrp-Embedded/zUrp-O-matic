@@ -1,7 +1,7 @@
 # content/ — les textes et les ressources du site
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-11-30
+**Dernière révision** : 2026-12-04
 **Statut** : actif — tout texte destiné au lecteur vit ici ; le code (`src/`, `scripts/`) ne fait que le placer
 **Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `zurp-o-matic/readme-kit.mjs`, `CLAUDE.md`
 
@@ -13,7 +13,7 @@ changement part au déploiement suivant (push sur `main`).
 
 | Fichier | Ce qu'il porte | Où ça sort |
 |---|---|---|
-| `site.yml` | le nom, l'accroche, l'affiliation (« a subsidiary of… », écrite une fois : la signature et la ligne produit du pied de page la reprennent), la signature, l'organisation GitHub, les titres, libellés et textes alternatifs des pages ; le bloc « Install » d'une page produit (`product.install` : titre, version, bouton ESP, liens de téléchargement et leurs notices, et le banc web : son intro, son bouton, son lien « nouvel onglet », le bouton qui le ferme, le nom de son cadre) ; le vocabulaire des onglets du manuel d'un produit (`product.manual.tabs` : pour chaque onglet son identifiant, son titre et ce qu'il porte, dans l'ordre de la page) et le nom de leur rangée pour les lecteurs d'écran (`product.manual.label`) | tout le site ; nom, accroche et signature aussi dans le README de l'org, le nom aussi sur les cartes d'aperçu ; la signature et le sous-titre (`header.subtitle`) aussi sur l'image de signature du pied de page des README produit (`/brand/signature.png`) |
+| `site.yml` | le nom, l'accroche, l'affiliation (« a subsidiary of… », écrite une fois : la signature et la ligne produit du pied de page la reprennent), la signature, l'organisation GitHub, les titres, libellés et textes alternatifs des pages ; le bloc « Install » d'une page produit (`product.install` : titre, version, bouton ESP, liens de téléchargement et leurs notices, et le banc web : son intro, son bouton, son lien « nouvel onglet », le bouton qui le ferme, le nom de son cadre) ; le vocabulaire des onglets du manuel d'un produit (`product.manual.tabs` : pour chaque onglet son identifiant, son titre et ce qu'il porte, dans l'ordre de la page) et le nom de leur rangée pour les lecteurs d'écran (`product.manual.label`) ; le bouton des langues (`languages` : son nom pour les lecteurs d'écran, le nom de chaque langue) | tout le site ; nom, accroche et signature aussi dans le README de l'org, le nom aussi sur les cartes d'aperçu ; la signature et le sous-titre (`header.subtitle`) aussi sur l'image de signature du pied de page des README produit (`/brand/signature.png`) |
 | `catalog.yml` | les sections (ordre, titres), les libellés de statut (et la couleur de leur badge README), les textes du badge de statut (`statusBadge`) | accueil, pages produit, README de l'org et JSON de statut des badges (`/brand/status/<slug>.json`, rendu par shields.io dans l'en-tête de chaque README produit) |
 | `licences.yml` | le vocabulaire des deux licences d'un produit : le texte des tampons « Software · … » et « Hardware · … », le libellé générique d'une licence non reconnue, le libellé et la couleur des badges de licence, la table des titres de licences matérielles (titre officiel → libellé court, nom complet) | pages produit (tampons), en-tête de README de chaque produit (badges `/brand/badges/<slug>/software.svg` et `hardware.svg`) |
 | `home/pitch.md` | le pitch, sur une ligne | accueil (étiquette de l'affiche), README de l'org (« Hi here ») |
@@ -57,7 +57,9 @@ titre officiel à `hardware.titles`.
   s'affiche si la valeur existe), `{{^x}}…{{/x}}` s'affiche quand `x` est absent ou vide.
   `{{> projects}}` insère `readme-kit/projects-table.md`. Dans les gabarits du kit,
   `{{#badge}}libellé|message|couleur{{/badge}}` écrit un badge shields.io, et
-  `{{#urlencode}}…{{/urlencode}}` encode une adresse pour la passer dans une autre. Ce que chaque
+  `{{#urlencode}}…{{/urlencode}}` encode une adresse pour la passer dans une autre. Un champ qu'une
+  fiche écrit par langue s'écrit dans toutes ses langues (` / ` entre elles), ou dans une seule entre
+  `{{#inLang}}fr|` et `{{/inLang}}`. Ce que chaque
   gabarit reçoit est listé dans son en-tête (`Marqueurs`).
 - **Les adresses du site** que montrent les README s'écrivent dans les gabarits du kit, depuis
   `{{{siteUrl}}}` (le site, sans `/` final) et le `{{{slug}}}` du produit : le code n'en écrit

@@ -12,6 +12,10 @@
 // the state and the item, for a screen reader only — the pills and the texts say it to the eye —,
 // and the table is named by its section's title. scripts/lib/check-a11y.mjs fails the build on a
 // table without header cells, or this one unnamed.
+//
+// A file status written by language (ticket #134, src/lib/sheet-page.mjs productVariants): the
+// section, its band and its anchor are one; its table has a version per language (`versions`, in one
+// group of the engine's mechanism, `group`), the reader sees one. The wrappers are `display: contents`.
 import Block from './Block.astro';
 
 interface Props {
@@ -24,9 +28,13 @@ interface Props {
     heads: string[];
     entries: Array<{ state: string; label: string; text: string }>;
   };
+  /** The group of the versions per language, and each with its attributes; null: written once. */
+  group?: Record<string, string> | null;
+  versions?: Array<{ lang: string; attrs: Record<string, string>; section: Props['section'] }> | null;
 }
 
-const { section } = Astro.props;
+const { section, group = null, versions = null } = Astro.props;
+const all = versions ?? [{ attrs: {}, section }];
 const titleId = `${section.id}-title`;
 ---
 
@@ -41,6 +49,9 @@ const titleId = `${section.id}-title`;
   refAttrs={{ 'data-section-ref': '' }}
   data-file-status=""
 >
+  <div class="versions" {...(group ?? {})}>
+  {all.map(({ attrs, section }) => (
+  <div class="versions" {...attrs}>
   <div class="table-wrap">
     <table aria-labelledby={titleId}>
       <thead class="heads">
@@ -56,9 +67,17 @@ const titleId = `${section.id}-title`;
       </tbody>
     </table>
   </div>
+  </div>
+  ))}
+  </div>
 </Block>
 
 <style>
+  /* The group of the versions per language, and each version: no box of their own. */
+  .versions {
+    display: contents;
+  }
+
   .table-wrap {
     overflow-x: auto;
   }

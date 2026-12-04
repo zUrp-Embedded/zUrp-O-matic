@@ -19,7 +19,14 @@
 // in scripts/lib/check-style.mjs (`measured-stamp`, `specimen-stamp`): MEASURED in vermilion,
 // SPECIMEN in --brown-light, each at 4.5:1 at least on its ground (scripts/lib/check-a11y.mjs). The
 // `data-*` attributes are what scripts/lib/check-page.mjs reads: keep them.
+//
+// Measurements written by language (ticket #134, src/lib/sheet-page.mjs productVariants): the
+// section, its band, its anchor and the conditions' sentence and its anchor are one; the table, the
+// words of the conditions and the stamp have a version per language (`versions`, in one group of the
+// engine's mechanism, `group`), the reader sees one. The wrappers of a group and of a version are
+// `display: contents`: the layout is the version's own. Without `versions`, one version, unmarked.
 import Block from './Block.astro';
+import Lang from './Lang.astro';
 
 interface Props {
   section: {
@@ -38,9 +45,15 @@ interface Props {
   };
   /** The anchor of the conditions' sentence (the « Conditions » tab). */
   conditionsId: string;
+  /** The group of the versions per language, and each with its attributes; null: written once. */
+  group?: Record<string, string> | null;
+  versions?: Array<{ lang: string; attrs: Record<string, string>; section: Props['section'] }> | null;
 }
 
-const { section, conditionsId } = Astro.props;
+const { section, conditionsId, group = null, versions = null } = Astro.props;
+const all = versions ?? [{ lang: null, attrs: {}, section }];
+/** The words of the conditions, in every language: the sentence and its anchor are one. */
+const conditions = versions ? Object.fromEntries(versions.map((v) => [v.lang, v.section.conditions])) : section.conditions;
 const titleId = `${section.id}-title`;
 /** The columns of numbers: the product's value and the gap. */
 const NUMERIC = [2, 3];
@@ -59,6 +72,9 @@ const NUMERIC = [2, 3];
 >
   <div class="measures">
     <div class="table-place">
+      <div class="versions" {...(group ?? {})}>
+      {all.map(({ attrs, section }) => (
+      <div class="versions" {...attrs}>
       <div class="table-wrap">
         <table aria-labelledby={titleId}>
           <thead>
@@ -79,8 +95,14 @@ const NUMERIC = [2, 3];
           </tbody>
         </table>
       </div>
-      <p class="conditions" id={conditionsId} data-conditions>{section.conditions}</p>
+      </div>
+      ))}
+      </div>
+      <p class="conditions" id={conditionsId} data-conditions><Lang value={conditions} /></p>
     </div>
+    <div class="versions" {...(group ?? {})}>
+    {all.map(({ attrs, section }) => (
+    <div class="versions" {...attrs}>
     {section.stamp && (
       <div class="stamp-place">
         <div class="measured-stamp" data-stamp>
@@ -96,10 +118,18 @@ const NUMERIC = [2, 3];
         </div>
       </div>
     )}
+    </div>
+    ))}
+    </div>
   </div>
 </Block>
 
 <style>
+  /* The group of the versions per language, and each version: no box of their own. */
+  .versions {
+    display: contents;
+  }
+
   .measures {
     display: flex;
     flex-wrap: wrap;

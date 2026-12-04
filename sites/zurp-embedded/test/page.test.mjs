@@ -52,7 +52,7 @@ const KRAKEN = CATALOG.kraken;
 /** The library of the simulator whose sheet declares its measurements test data (`illustrative: true`). */
 const MIRAGE = CATALOG.mirage;
 /** The products of the simulator with sheet data: every other one has none. */
-const WITH_DATA = ['gremlin', 'mirage'];
+const WITH_DATA = ['gremlin', 'mirage', 'basilisk'];
 
 /** Gremlin with its measurements reordered: `order` the indexes of its results. */
 const reordered = (order) => ({ ...GREMLIN, measurements: { ...GREMLIN.measurements, results: order.map((i) => GREMLIN.measurements.results[i]) } });
@@ -381,6 +381,24 @@ test('8. the built page of Gremlin (dist/): its cartouche, its slip, its 4 measu
   assert.deepEqual(elementsWith(html, 'data-file-entry').map((e) => e.attrs['data-state']), ['done', 'in-progress', 'not-started', 'out-of-scope']);
   assert.ok(elementsWith(html, 'data-file-entry').every((e) => elementsWith(e.inner, 'data-state-label').length === 1), 'each entry with its pill');
   assert.equal(all('data-command')[0], 'pio pkg install --library "zurp-embedded/gremlin"');
+});
+
+test('9b. a product whose sheet writes its category and its three data by language (the simulator\'s Basilisk, ticket #134), in the dist/ the build wrote: a version of each per language — the cartouche\'s class, the install command, the slip, the table, conditions and stamp of « Measurements », the entries of « File status » —, its sections, their anchors and its filing tabs once; the page checked in each language — a version wrong, or a language missing, is caught', { skip: !built && 'no dist/: run the build first' }, () => {
+  const basilisk = CATALOG.basilisk;
+  assert.deepEqual(basilisk.category, { en: 'Adapter', fr: 'Adaptateur' });
+  assert.deepEqual(['measurements', 'fileStatus', 'installCommand'].map((k) => Object.keys(basilisk[k])), [['en', 'fr'], ['en', 'fr'], ['en', 'fr']], 'the three data, judged, by language');
+  const html = page('basilisk');
+  assert.equal(problems(html, basilisk), '', 'as the catalog says, in each language');
+  for (const id of ['measurements', 'status', 'conditions']) assert.equal(elementsWith(html, 'id', id).length, 1, `#${id}: one anchor`);
+  for (const part of ['data-file-tabs', 'data-measurements', 'data-file-status', 'data-install-command', 'data-conditions']) assert.equal(elementsWith(html, part).length, 1, `${part}: one`);
+  assert.deepEqual(elementsWith(html, 'data-file-tab').map((t) => t.attrs.href), ['#measurements', '#status', '#conditions'], 'the filing tabs, once');
+  for (const [part, n] of [['data-slip', 2], ['data-stamp', 2], ['data-measure', 2], ['data-file-entry', 4]]) assert.equal(elementsWith(html, part).length, n, `${part}: one per language`);
+  assert.match(problems(html.replace('>Adaptateur<', '>Adapteur<'), basilisk), /the cartouche's class says \["Adapteur"\], expected "Adaptateur" \(read in fr\)/);
+  assert.match(problems(html.replace('Mise au point et ouverture pilotées par USB.', 'Autre chose.'), basilisk), /: file status .* \(read in fr\)/);
+  assert.match(problems(html.replace('pio pkg install -l', 'pio pkg install -x'), basilisk), /: the install command is .* \(read in fr\)/);
+  assert.match(problems(html.replace('Course de mise au point, de bout en bout', 'Course'), basilisk), /\(read in fr\)/);
+  assert.doesNotMatch(problems(html.replace('Course de mise au point, de bout en bout', 'Course'), basilisk), /\(read in en\)/, 'the English reader sees the English version, intact');
+  assert.match(problems(html.replaceAll('data-lang-group="en fr"', 'data-lang-group="en"'), basilisk), /: the page holds no version in fr, a language the catalog writes a field of it in \(tagline, category, measurements, fileStatus, installCommand\)/);
 });
 
 test('9. the built pages of the products without the three data (dist/): none of their parts, « Full file » alone, the cartouche, the name, the sentence and the licence; every page as its catalog says', { skip: !built && 'no dist/: run the build first' }, () => {

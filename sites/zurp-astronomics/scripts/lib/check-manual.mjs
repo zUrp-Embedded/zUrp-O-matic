@@ -23,8 +23,11 @@
 //     order, each `id="tab-<tab>"`, `aria-controls="<tab>"`, titled with content/site.yml
 //     `product.manual.tabs`; the first one selected (aria-selected="true", tabindex 0), the others
 //     not (-1); one panel (role="tabpanel", `id="<tab>"`, aria-labelledby its tab) per tab, in the
-//     same order, only the first one without `hidden`; a panel with a file has its text
-//     ([data-manual-text]) in the file's language (`lang`); the Install block ([data-install]),
+//     same order, only the first one without `hidden`; a panel with files has one text
+//     ([data-manual-text]) per file, in the catalog's order, each in its file's language (`lang`),
+//     all in one group of the mechanism of languages ([data-lang-group], ticket #134), every one
+//     but the text of the site's language (else the first) hidden without JavaScript
+//     ([data-lang-off]); the Install block ([data-install]),
 //     when the product has one, inside the Setup panel; no « About » section when there is an
 //     Overview tab, one when there is none; every image of a panel a file of dist/, those of its
 //     text the site's variants: WebP, at most MANUAL_IMAGE_WIDTH wide (src/lib/manual.mjs);
@@ -43,6 +46,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MANUAL_IMAGE_WIDTH, manualTabs } from '../../src/lib/manual.mjs';
+import { SITE_LANG } from '../../src/lib/languages.mjs';
+import { LANG_ATTRIBUTES, shownLang } from '../../zurp-o-matic/lang/page.mjs';
 import { MANUAL_INSTALL_TAB } from '../../src/lib/content.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
 
@@ -99,12 +104,22 @@ export function manualPageProblems(html, product, { texts, distDir }) {
     if (('hidden' in panel.attrs) === first) problems.push(`${where}: the ${want.id} panel is ${first ? 'hidden' : 'shown'} at load, expected ${first ? 'shown (the first tab)' : 'hidden'}`);
     const segment = html.slice(panel.at, panels[i + 1]?.at ?? html.length);
     const text = markedAt(segment, 'data-manual-text');
-    if (want.file === null) {
+    const langs = want.files.map((f) => f.lang);
+    const found = text.map((t) => t.attrs.lang ?? null);
+    if (!langs.length) {
       if (text.length) problems.push(`${where}: the ${want.id} panel has a text, the catalog holds no file for it (Install only)`);
-    } else if (text.length !== 1) {
-      problems.push(`${where}: the ${want.id} panel has ${text.length} text(s), expected 1`);
-    } else if (text[0].attrs.lang !== want.lang) {
-      problems.push(`${where}: the ${want.id} text's lang is ${JSON.stringify(text[0].attrs.lang ?? null)}, expected ${JSON.stringify(want.lang)} (the file shown)`);
+    } else if (JSON.stringify(found) !== JSON.stringify(langs)) {
+      problems.push(`${where}: the ${want.id} panel's texts are in ${JSON.stringify(found)}, the catalog gives ${JSON.stringify(langs)} (every language of the tab, in its order)`);
+    } else {
+      const groups = markedAt(segment, LANG_ATTRIBUTES.group);
+      if (groups.length !== 1 || groups[0].attrs[LANG_ATTRIBUTES.group] !== langs.join(' ')) {
+        problems.push(`${where}: the ${want.id} panel's texts are not in one group of languages [${LANG_ATTRIBUTES.group}="${langs.join(' ')}"]`);
+      }
+      const shown = text.filter((t) => !(LANG_ATTRIBUTES.off in t.attrs)).map((t) => t.attrs.lang);
+      const expected = shownLang(langs, SITE_LANG);
+      if (JSON.stringify(shown) !== JSON.stringify([expected])) {
+        problems.push(`${where}: the ${want.id} panel shows ${JSON.stringify(shown)} without JavaScript, expected ${JSON.stringify([expected])} (the site's language, else the first of the tab)`);
+      }
     }
   });
 

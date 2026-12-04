@@ -1,6 +1,6 @@
 ---
 date: 2026-12-02
-last-revision: 2026-12-03
+last-revision: 2026-12-04
 status: active — the user documentation of zurp-o-matic, its Overview tab on the site of zUrp Embedded
 referenced-by: 9_Assets/zurp.yml (the sheet whose manual this is), setup.en.md, usage.en.md
 ---
@@ -41,6 +41,15 @@ fields of its sheet. The engine knows no organisation of its own.
   poster — none named, or one absent, out of the assets folder, of another format or that does not
   decode — is published without one, and a section or a status out of the organisation's list is
   published as written, never replaced: the site shows it as it chooses.
+- **Languages.** A field the organisation declares is written once, or once per language: a mapping
+  of language tags to its value (`tagline:` then `en: …` and `fr: …` under it), each of the
+  field's type — the tags of the manual's files. The engine knows no language: it delivers every
+  language as written, and a field written once without one. The site's page shows each reader the
+  language their browser asks for, or the one they chose with its button, when the page has it —
+  else a language the content has —, and the organisation README writes every language. A field in
+  one language only is no fault; a mapping whose key is not a language tag, or whose value is not of
+  the field's type, leaves the field out, said like any field ill-formed. The engine's own fields
+  (the name, the section, the status, the natures…) are written once.
 - **The natures.** A sheet says what the project is, in `kinds`: `hardware`, `firmware`,
   `software`, `web`, or `custom` with a label of its own. The engine requires nothing of any
   nature: what each one requires is the organisation's to declare, in its configuration and in the

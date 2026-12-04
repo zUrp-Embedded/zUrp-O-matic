@@ -1,0 +1,57 @@
+---
+// The button of the languages (ticket #134): one choice per language the page holds, named by
+// content/site.yml `languages` — the engine's mechanism (zurp-o-matic/lang/page.mjs, through the
+// head of src/layouts/V2Layout.astro) wires each `data-lang-choice` and marks the one shown
+// (`aria-pressed`). Nothing with fewer than two languages. Placed by the page, in its <main>: the
+// shell's header and footer are the first and the last of <body> (scripts/lib/check-shell.mjs).
+// Its look takes the palette and the fonts of the charte only; its focus ring is the global one of
+// `button:focus-visible` (src/layouts/V2Layout.astro).
+import { siteContent } from '../../lib/content.mjs';
+import { SITE_LANG, langChoices } from '../../lib/languages.mjs';
+
+interface Props {
+  langs: string[];
+}
+
+const { langs } = Astro.props;
+const texts = siteContent().languages;
+const choices = langs.length > 1 ? langChoices(langs, texts) : [];
+---
+
+{
+  choices.length > 0 && (
+    <nav class="langs" aria-label={texts.label} data-langs>
+      {choices.map((c) => (
+        <button type="button" class="lang" lang={c.lang} data-lang-choice={c.lang} aria-pressed={c.lang === SITE_LANG ? 'true' : 'false'}>
+          {c.name}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+<style>
+  .langs {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .lang {
+    cursor: pointer;
+    padding: 4px 10px;
+    border: 1px solid var(--brown);
+    border-radius: 2px;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+  }
+
+  .lang[aria-pressed='true'] {
+    background-color: var(--brown);
+    color: var(--cream);
+  }
+</style>

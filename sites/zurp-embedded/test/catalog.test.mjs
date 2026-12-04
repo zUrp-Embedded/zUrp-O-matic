@@ -551,7 +551,7 @@ ${results}`;
 const dataProblems = (r, repo) => r.sheetDataProblems.filter((d) => d.repo === repo).flatMap((d) => d.problems);
 
 // 11 ------------------------------------------------------------------------------------------------
-test('11. a sheet without measurements, file status or install command stays valid and reads as before; the three data change nothing else of the product; every product of the simulator but Gremlin and Mirage is published as before', async () => {
+test('11. a sheet without measurements, file status or install command stays valid and reads as before; the three data change nothing else of the product; every product of the simulator but Gremlin, Mirage and Basilisk (its three data by language, ticket #134) is published as before', async () => {
   const read = await readSim(makeSim({ plain: gizmo(), full: gizmo(VALID_SHEET + DATA) }));
   assert.deepEqual(read.skipped, [], 'neither sheet is skipped: the three fields are allowed');
   assert.deepEqual(read.sheetDataProblems, []);
@@ -562,8 +562,8 @@ test('11. a sheet without measurements, file status or install command stays val
 
   const { products } = await built(tempRoot());
   // The three products out of the baseline aside (test 8).
-  const old = products.filter((p) => !['gremlin', 'mirage', 'chimera', 'golem', 'hydra'].includes(p.slug));
-  assert.equal(old.length, 8);
+  const old = products.filter((p) => !['gremlin', 'mirage', 'basilisk', 'chimera', 'golem', 'hydra'].includes(p.slug));
+  assert.equal(old.length, 7);
   for (const p of old) {
     const expected = [...KEYS_BEFORE, ...('basedOn' in p ? ['basedOn'] : []), ...NEW_KEYS].sort();
     assert.deepEqual(Object.keys(p).sort(), expected, `${p.slug}: the keys of before, and the three new ones`);

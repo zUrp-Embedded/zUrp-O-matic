@@ -304,7 +304,8 @@ test('9. scripts/check-dist.mjs fails when the perforation is repeated otherwise
     const run = () => spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-dist.mjs'), copy], { cwd: ROOT, encoding: 'utf8' });
     const whole = run();
     assert.equal(whole.status, 0, `the copy of dist/ passes as it is:\n${whole.stderr}`);
-    assert.match(whole.stdout, /Measurement slip: its strip, its sheet and its pieces on 2 page\(s\)/);
+    // Gremlin, Mirage and Basilisk (its slip in two languages, ticket #134).
+    assert.match(whole.stdout, /Measurement slip: its strip, its sheet and its pieces on 3 page\(s\)/);
     assert.match(whole.stdout, /the « SPECIMEN » stamp on 1/);
     const files = [...readdirSync(join(copy, '_astro')).filter((f) => f.endsWith('.css')).map((f) => join(copy, '_astro', f)), join(copy, 'gremlin', 'index.html'), join(copy, 'mirage', 'index.html')];
     const holding = (re) => files.find((f) => re.test(readFileSync(f, 'utf8')));

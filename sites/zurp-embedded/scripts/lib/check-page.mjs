@@ -6,6 +6,13 @@
 // test/page.test.mjs against pages that pass and pages that do not. Each returns the list of its
 // problems, empty when the page is as the catalog says.
 //
+// A PAGE IN SEVERAL LANGUAGES (ticket #134): a field the sheet writes by language — the tagline, the
+// category, the three data of the « Bureau of Measures » — is in the page in each of its languages,
+// in groups of the engine's mechanism. The page must hold every language the catalog writes them in
+// (PAGE_FIELDS), and is checked once per language, as its reader sees it (scripts/lib/check-languages.mjs,
+// pageInLanguage), against the product in that language — a field without it in the language the
+// page shows without JavaScript (src/lib/languages.mjs, inLanguage): every rule below holds in each.
+//
 // THE PAGE (src/pages/[slug]/index.astro and its components; the words: src/lib/sheet-page.mjs from
 // content/), found by its `data-*` attributes, never by a class (a class is styling):
 //   - THE CARTOUCHE: its three values ([data-cartouche-value] status, revision, class), each once:
@@ -56,6 +63,9 @@
 //     row of the filing tabs.
 
 import { productPage } from '../../src/lib/sheet-page.mjs';
+import { SITE_LANG, inLanguage, pageLangs } from '../../src/lib/languages.mjs';
+import { SHEET_DATA } from '../../src/lib/sheet-data.mjs';
+import { pageLanguages, problemsInEachLanguage } from './check-languages.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
 
 /**
@@ -121,6 +131,19 @@ function noticeProblems(found, notice, where, part) {
  * @returns {string[]}
  */
 export function productPageProblems(html, product, options) {
+  const where = `dist/${product.slug}/index.html`;
+  const written = pageLangs(PAGE_FIELDS.map((f) => product[f]));
+  const held = pageLanguages(html);
+  const missing = written.filter((lang) => !held.includes(lang));
+  const problems = missing.length ? [`${where}: the page holds no version in ${missing.join(', ')}, a language the catalog writes a field of it in (${PAGE_FIELDS.filter((f) => pageLangs([product[f]]).some((l) => missing.includes(l))).join(', ')})`] : [];
+  return [...problems, ...problemsInEachLanguage(html, (page, lang) => pageProblems(page, inLanguage(product, lang ?? SITE_LANG, PAGE_FIELDS), options))];
+}
+
+/** The fields of a product the page shows that a sheet may write by language. */
+export const PAGE_FIELDS = Object.freeze(['tagline', 'category', ...SHEET_DATA]);
+
+/** The problems of `html`, a page in one language, against `product` in that language. */
+function pageProblems(html, product, options) {
   const where = `dist/${product.slug}/index.html`;
   const want = productPage(product, options);
   const m = product.measurements;

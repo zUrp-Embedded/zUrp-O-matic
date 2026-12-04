@@ -7,15 +7,19 @@
 //   measurements, fileStatus, installCommand
 //                    the three data of the « Bureau of Measures », judged by src/lib/sheet-data.mjs:
 //                    a datum that is wrong is left out alone (`org-left-out`), never its product —
-//                    an unquoted `.inf` or `.nan` included, which the engine passes on as its text;
+//                    an unquoted `.inf` or `.nan` included, which the engine passes on as its text.
+//                    A datum the sheet writes by language (a table of languages, ticket #134) is
+//                    judged language by language: a language that is wrong is left out alone,
+//                    named (`field \`measurements.fr\``), the others published as a table of
+//                    languages, each shown to the reader of its language (src/lib/sheet-page.mjs);
 //   install          what the product installs: its ESP Web Tools manifest, its .hex and .img.xz
 //                    links, its web bench — the engine's install tool (zurp-o-matic/install/install.mjs,
 //                    readInstall, through src/lib/install.mjs) —, served at their routes;
 //   hardwareLicense  its hardware licence, the first line of LICENSE-HARDWARE
 //                    (src/lib/license-stamp.mjs).
 // And what the site says of a product's manual (src/lib/manual.mjs, manualProblems): a file whose
-// name is no tab of the vocabulary, not published (a notice); a file in a language the site does not
-// show, left out; an H1 of a file it shows, against the norm of § 7 of the guide (a notice).
+// name is no tab of the vocabulary, not published (a notice); an H1 of a file of a tab, against the
+// norm of § 7 of the guide (a notice). No file is left out for its language (ticket #134).
 //
 // The engine calls `interpret` during the read of the catalog, for its problems (they join the
 // catalog's one list: the report, the strict mode for what it leaves out) and for the artifacts it
@@ -30,9 +34,10 @@ import { z } from 'astro/zod';
 import { readConfig } from '../../zurp-o-matic/config.mjs';
 import { ESP_CHIP_FAMILIES, ESP_MANIFEST, ESP_WEB_TOOLS_VERSION, readInstall } from './install.mjs';
 import { HARDWARE_LICENSE_FILE, hardwareLicenseOf } from './license-stamp.mjs';
-import { MANUAL_LANGS_SHOWN, manualProblems } from './manual.mjs';
+import { manualProblems } from './manual.mjs';
+import { langEntries } from '../../zurp-o-matic/catalog/languages.mjs';
 import { PLACEHOLDER_IDS, PLACEHOLDER_SIZE, placeholderContent } from './placeholder-posters.mjs';
-import { readSheetData, sheetDataSchema } from './sheet-data.mjs';
+import { SHEET_DATA, readSheetData, sheetDataSchema } from './sheet-data.mjs';
 
 // The site's root is the working directory, as for content/ (src/lib/content.mjs): the build, the
 // scripts after it and the tests run there — this module is bundled by the build, its own location
@@ -42,29 +47,43 @@ import { readSheetData, sheetDataSchema } from './sheet-data.mjs';
 let sheetPath;
 const sheetOf = () => (sheetPath ??= readConfig(process.cwd()).members.sheet);
 
-/** The three data of the « Bureau of Measures »: the opaque fields of zurp-o-matic.yml this module judges. */
-export const SHEET_DATA = Object.freeze(['measurements', 'fileStatus', 'installCommand']);
+export { SHEET_DATA };
 
 /** The schema the pages read the three data with, once judged (src/lib/sheet-data.mjs). */
 const SHEET_DATA_SCHEMA = z.object(sheetDataSchema(z));
 
-/** The field a problem of the three data is about: `field \`<field>\`` at its start (a result or an entry follows it). */
-const dataField = (text) => /^field `([^`]+)`/.exec(text)?.[1] ?? null;
-
 /**
  * The three data of a product as the pages read them, and the problems of what was left out of
- * them, each an `org-left-out` of the sheet naming its field.
+ * them, each an `org-left-out` of the sheet naming its field. A datum written by language is judged
+ * language by language: each language that is wrong is left out alone, its problems naming the field
+ * and the language (`field \`fileStatus.fr\``); the others are its table of languages — null when
+ * none is left.
  * @param {{ origin: string, repo: string } & Record<string, unknown>} product
  */
 export function sheetDataOf(product) {
-  const written = Object.fromEntries(SHEET_DATA.filter((k) => product[k] !== undefined && product[k] !== null).map((k) => [k, product[k]]));
   const SHEET = sheetOf();
   const where = `${product.origin} (${SHEET})`;
-  const { problems, ...data } = readSheetData(written, { repoUrl: product.repo, where });
-  return {
-    data,
-    problems: problems.map((message) => ({ kind: 'org-left-out', release: null, file: SHEET, field: dataField(message.slice(where.length + 2)), message })),
-  };
+  const data = { measurements: null, fileStatus: null, installCommand: null };
+  const problems = [];
+  const leftOut = (field) => (message) => ({ kind: 'org-left-out', release: null, file: SHEET, field, message });
+  for (const k of SHEET_DATA) {
+    if (product[k] === undefined || product[k] === null) continue;
+    const entries = langEntries(product[k]);
+    if (entries === null) {
+      const read = readSheetData({ [k]: product[k] }, { repoUrl: product.repo, where });
+      data[k] = read[k];
+      problems.push(...read.problems.map(leftOut(k)));
+      continue;
+    }
+    const table = {};
+    for (const [lang, value] of entries) {
+      const read = readSheetData({ [k]: value }, { repoUrl: product.repo, where });
+      if (read[k] !== null) table[lang] = read[k];
+      problems.push(...read.problems.map((m) => m.replace(`${where}: field \`${k}\``, `${where}: field \`${k}.${lang}\``)).map(leftOut(k)));
+    }
+    data[k] = Object.keys(table).length ? table : null;
+  }
+  return { data, problems };
 }
 
 /**
@@ -114,7 +133,7 @@ export function pageSheetData(fields, slug) {
  * The values of this organisation's domain the README kit's guide shows (content/readme-kit/guide.md):
  * § 2, the provisional posters (their ids and the titles drawn on them, content/placeholders.yml;
  * their side in px); § 6, the ESP manifest's exact name, the ESP Web Tools version the site loads,
- * its chip families; § 7, the languages a manual file is shown in. The URLs are the templates'.
+ * its chip families. The URLs are the templates'.
  */
 const placeholderTitles = new Map(placeholderContent(process.cwd()).posters.map((p) => [p.id, p.title]));
 export const readmeKitValues = Object.freeze({
@@ -123,5 +142,4 @@ export const readmeKitValues = Object.freeze({
   espManifest: ESP_MANIFEST,
   espWebToolsVersion: ESP_WEB_TOOLS_VERSION,
   espChipFamilies: ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', '),
-  manualLangs: MANUAL_LANGS_SHOWN.map((l) => `\`${l}\``).join(', '),
 });

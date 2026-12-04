@@ -32,6 +32,8 @@
 import V2Layout from '../layouts/V2Layout.astro';
 import Block from '../components/v2/Block.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
+import LangChoice from '../components/v2/LangChoice.astro';
+import { pageLangs } from '../lib/languages.mjs';
 import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent, inlineMarkdown, readMarkdown, siteContent } from '../lib/content.mjs';
@@ -59,10 +61,14 @@ const shelves = catalogSections(sections, catalog)
       })),
   }))
   .filter((shelf) => shelf.tiles.length > 0);
+// A tagline or an alt a member writes by language (ticket #134): every language in its tile
+// (PosterTile), the button above the pitch proposes them (src/lib/languages.mjs).
+const langs = pageLangs(shelves.flatMap((shelf) => shelf.tiles.flatMap((t) => [t.tagline, t.posterAlt])));
 ---
 
-<V2Layout title={site.name} home>
+<V2Layout title={site.name} home langs={langs}>
   <main class="home">
+    <LangChoice langs={langs} />
     <p class="pitch" data-home="pitch" set:html={pitch} />
     <Block id="catalog-title" title={site.home.catalogTitle}>
       <div class="shelves">

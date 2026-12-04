@@ -80,6 +80,9 @@
 //     section titles numbered in order, each in its block's band;
 //     a filing tab per section present; and not exactly one repository link, « Full file ↗ »
 //     (content/site.yml) in a new tab, last on the row of the filing tabs;
+//     a page holding a field in several languages (ticket #134: the tagline, the category, the three
+//     data) lacks a language the catalog writes it in, or fails one of these rules as the reader of
+//     one of its languages sees it (scripts/lib/check-languages.mjs) — the slip's rules below too;
 //   - (ticket #117, scripts/lib/check-style.mjs) a rule of the site's CSS (dist/_astro/*.css, the
 //     <style> and style="" of the pages) tilts anything but the home page's poster, its tape and its
 //     label, and the « MEASURED » and « SPECIMEN » stamps of a product page (tickets #10, #29), or moves anything under the pointer (:hover) (the footer's signature left both lists
@@ -169,6 +172,7 @@ import { SHELL_TEXTURES as SHELL_TEXTURE_URLS, shellPageProblems, shellStyleProb
 import { homePlateProblems, pitchProblems } from './lib/check-home.mjs';
 import { BLOCK_TEXTURES, PRODUCT_INK, PRODUCT_NO_INK, blockPageProblems, blockStyleProblems, inkProblems } from './lib/check-block.mjs';
 import { SLIP_PIECES, slipPageProblems, slipStyleProblems } from './lib/check-slip.mjs';
+import { problemsInEachLanguage } from './lib/check-languages.mjs';
 import { lightestPixel, tileMeasure, tileProblems } from './lib/check-texture.mjs';
 import { colourProblems, darkSchemePageProblems, darkThemeProblems, fontProblems, fontRequestProblems, tokenProblems } from './lib/check-charte.mjs';
 import { brownRingProblems, fileTabClipProblems, focusRingProblems, pillContrastProblems, stampContrastProblems, tableProblems } from './lib/check-a11y.mjs';
@@ -396,7 +400,8 @@ for (const f of pages) {
   const html = readFileSync(f.abs, 'utf8');
   if (!/\bdata-slip\b/.test(html)) continue;
   slipped++;
-  errors.push(...slipPageProblems(html, `dist/${f.rel}`));
+  // A slip per language of the page (ticket #134): its structure checked as each reader sees it.
+  errors.push(...problemsInEachLanguage(html, (page) => slipPageProblems(page, `dist/${f.rel}`)));
   errors.push(...slipStyleProblems(`${sheetsCss}\n${inlineStyles(html)}`, `dist/${f.rel}`));
 }
 console.log(`Measurement slip: its strip, its sheet and its pieces on ${slipped} page(s)`);
