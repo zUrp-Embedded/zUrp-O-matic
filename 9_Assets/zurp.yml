@@ -1,27 +1,48 @@
 name: zurp-o-matic
-tagline: >-
-  Builds a GitHub organisation's catalog from what each project declares in its own repository,
-  for the organisation's Astro site and its READMEs.
-slogan: Your repositories are the catalog.
-category: Tool
+tagline:
+  en: >-
+    Builds a GitHub organisation's catalog from what each project declares in its own repository,
+    for the organisation's Astro site and its READMEs.
+  fr: >-
+    Tire le catalogue d'une organisation GitHub de ce que chaque projet déclare dans son propre
+    dépôt, pour le site Astro de l'organisation et ses README.
+slogan:
+  en: Your repositories are the catalog.
+  fr: Vos dépôts sont le catalogue.
+category:
+  en: Tool
+  fr: Outil
 section: tools
 status: wip
 kinds: [software]
 
 description:
-  - >-
-    zurp-o-matic reads the public repositories of a GitHub organisation, validates the sheet each
-    project keeps in its own repository, and hands the catalog to the organisation's Astro site. From
-    the same catalog, it generates the organisation README and the header block of each project
-    README.
-  - >-
-    It renders nothing: the pages are the site's own. It checks what is about to be published, and
-    refuses to publish a catalog that was not read from GitHub.
+  en:
+    - >-
+      zurp-o-matic reads the public repositories of a GitHub organisation, validates the sheet each
+      project keeps in its own repository, and hands the catalog to the organisation's Astro site. From
+      the same catalog, it generates the organisation README and the header block of each project
+      README.
+    - >-
+      It renders nothing: the pages are the site's own. It checks what is about to be published, and
+      refuses to publish a catalog that was not read from GitHub.
+  fr:
+    - >-
+      zurp-o-matic lit les dépôts publics d'une organisation GitHub, valide la fiche que chaque projet
+      tient dans son propre dépôt, et remet le catalogue au site Astro de l'organisation. Du même
+      catalogue, il tire le README de l'organisation et le bloc d'en-tête du README de chaque projet.
+    - >-
+      Il ne rend rien : les pages sont celles du site. Il vérifie ce qui va être publié, et refuse de
+      publier un catalogue qui n'a pas été lu sur GitHub.
 
 poster: zurp-o-matic.webp
-posterAlt: >-
-  A technical drawing of a coolant loop whose outlet runs straight back into its own inlet, driven
-  by a pump and captioned "Coolant loop, fully closed".
+posterAlt:
+  en: >-
+    A technical drawing of a coolant loop whose outlet runs straight back into its own inlet, driven
+    by a pump and captioned "Coolant loop, fully closed".
+  fr: >-
+    Le dessin technique d'une boucle de refroidissement dont la sortie revient tout droit dans sa
+    propre entrée, entraînée par une pompe, avec la légende « Coolant loop, fully closed ».
 accent: '#e8641b'
 
 measurements:
@@ -42,31 +63,61 @@ measurements:
         better: higher
 
 fileStatus:
-  - state: done
-    text: One configuration file per organisation (zurp-o-matic.yml)
-  - state: done
-    text: One product schema, extended by the organisation
-  - state: done
-    text: The manual delivered as written; release files read by declared kinds
-  - state: done
-    text: Kit URLs checked against the built site; a publication gate
-  - state: done
-    text: One model of problem, a strict mode, a comparison with the last deployment
-  - state: done
-    text: "Manual languages, the H1 rule and the report: moved out of the engine"
-  - state: done
-    text: "Propagation: a daily rebuild, a reference member workflow"
-  - state: done
-    text: "The pack: the engine's folder, its own test suite, its manifest, its update rule"
-  - state: done
-    text: The member's contract generated from the schema
-  - state: done
-    text: The GitHub setup guide
-  - state: done
-    text: The member template
-  - state: done
-    text: Two sites on one engine
-  - state: done
-    text: A project's kinds, and the upstream check in its CI
-  - state: out-of-scope
-    text: "Rendering pages: Astro does it"
+  en:
+    - state: done
+      text: One configuration file per organisation (zurp-o-matic.yml)
+    - state: done
+      text: One product schema, extended by the organisation
+    - state: done
+      text: The manual delivered as written; release files read by declared kinds
+    - state: done
+      text: Kit URLs checked against the built site; a publication gate
+    - state: done
+      text: One model of problem, a strict mode, a comparison with the last deployment
+    - state: done
+      text: "Manual languages, the H1 rule and the report: moved out of the engine"
+    - state: done
+      text: "Propagation: a daily rebuild, a reference member workflow"
+    - state: done
+      text: "The pack: the engine's folder, its own test suite, its manifest, its update rule"
+    - state: done
+      text: The member's contract generated from the schema
+    - state: done
+      text: The GitHub setup guide
+    - state: done
+      text: The member template
+    - state: done
+      text: Two sites on one engine
+    - state: done
+      text: A project's kinds, and the upstream check in its CI
+    - state: out-of-scope
+      text: "Rendering pages: Astro does it"
+  fr:
+    - state: done
+      text: Un fichier de configuration par organisation (zurp-o-matic.yml)
+    - state: done
+      text: Un seul schéma de produit, étendu par l'organisation
+    - state: done
+      text: Le manuel livré tel qu'écrit ; les fichiers de release lus par sortes déclarées
+    - state: done
+      text: Les URL du kit vérifiées contre le site construit ; une porte de publication
+    - state: done
+      text: Un seul modèle de problème, un mode strict, une comparaison avec le dernier déploiement
+    - state: done
+      text: "Les langues du manuel, la règle du H1 et le rapport : sortis du moteur"
+    - state: done
+      text: "La propagation : une reconstruction quotidienne, un workflow de membre de référence"
+    - state: done
+      text: "Le paquet : le dossier du moteur, sa propre suite de tests, son manifeste, sa règle de mise à jour"
+    - state: done
+      text: Le contrat du membre, tiré du schéma
+    - state: done
+      text: Le guide de mise en place sur GitHub
+    - state: done
+      text: Le modèle de membre
+    - state: done
+      text: Deux sites sur un seul moteur
+    - state: done
+      text: Les natures d'un projet, et le contrôle en amont dans sa CI
+    - state: out-of-scope
+      text: "Le rendu des pages : Astro s'en charge"

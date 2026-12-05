@@ -11,7 +11,9 @@
 //   2. the site's judge of the three data of the « Bureau of Measures »
 //      (sites/zurp-embedded/src/lib/sheet-data.mjs, `readSheetData`, which its interpretation
 //      src/lib/interpretation.mjs wraps): a measurement or an entry of the file status that is wrong
-//      is left out, and reported.
+//      is left out, and reported. A datum the sheet writes by language (a table of languages,
+//      zurp-o-matic/catalog/languages.mjs) is judged language by language, as `sheetDataOf` of that
+//      interpretation judges it: a language that is wrong is left out alone, named (`fileStatus.fr`).
 //   3. the site's rules of a manual (sites/zurp-embedded/src/lib/manual.mjs, `manualProblems` and
 //      `manualTabs`): the tabs of its vocabulary, every file of a tab in its language, no level-1 heading. It
 //      imports markdown-it, sharp and ./content.mjs (js-yaml, mustache, markdown-it), every one a
@@ -26,7 +28,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +38,7 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { evaluateNatures } from '../zurp-o-matic/catalog/natures.mjs';
+import { langEntries } from '../zurp-o-matic/catalog/languages.mjs';
 import { readSheetData } from '../sites/zurp-embedded/src/lib/sheet-data.mjs';
 import { manualProblems, manualTabs } from '../sites/zurp-embedded/src/lib/manual.mjs';
 import MarkdownIt from 'markdown-it';
@@ -44,6 +47,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'sites', 'zurp-embedded');
 const REPO = 'zurp-o-matic';
 const SHEET_DATA = ['measurements', 'fileStatus', 'installCommand'];
+const LANGS = ['en', 'fr'];
+const TABS = ['overview', 'setup', 'usage'];
 
 /** zUrp Embedded's configuration, without loading its interpretation (the three data are judged below). */
 function embeddedConfig() {
@@ -52,9 +57,41 @@ function embeddedConfig() {
 }
 
 /**
+ * The three data of a product as zUrp Embedded's interpretation reads them (`sheetDataOf` of
+ * sites/zurp-embedded/src/lib/interpretation.mjs, which this suite cannot load): a datum written once
+ * judged whole; a datum written by language judged language by language, each language that is wrong
+ * left out alone, its problems naming the field and the language, the others kept as a table of
+ * languages (null when none is left).
+ * @param {Record<string, unknown>} product
+ */
+function sheetDataOf(product) {
+  const where = `repository ${REPO}`;
+  const data = { measurements: null, fileStatus: null, installCommand: null };
+  const problems = [];
+  for (const k of SHEET_DATA) {
+    if (product[k] === undefined || product[k] === null) continue;
+    const entries = langEntries(product[k]);
+    if (entries === null) {
+      const read = readSheetData({ [k]: product[k] }, { repoUrl: product.repo, where });
+      data[k] = read[k];
+      problems.push(...read.problems);
+      continue;
+    }
+    const table = {};
+    for (const [lang, value] of entries) {
+      const read = readSheetData({ [k]: value }, { repoUrl: product.repo, where });
+      if (read[k] !== null) table[lang] = read[k];
+      problems.push(...read.problems.map((m) => m.replace(`${where}: field \`${k}\``, `${where}: field \`${k}.${lang}\``)));
+    }
+    data[k] = Object.keys(table).length ? table : null;
+  }
+  return { ...data, problems };
+}
+
+/**
  * This repository's sheet read as zUrp Embedded's site reads it: by the engine, in an imitation
  * organisation holding this repository's 9_Assets/ alone (`edit` may change the sheet's text first),
- * then its three data by the site's judge.
+ * then its three data by the site's judge, language by language.
  * @param {(text: string) => string} [edit]
  */
 async function readAsEmbedded(edit = (t) => t) {
@@ -68,9 +105,7 @@ async function readAsEmbedded(edit = (t) => t) {
     writeFileSync(sheetFile, edit(readFileSync(sheetFile, 'utf8')));
     const { products, problems } = await readRepoProducts(simulatorBackend(dir, { org: config.org }), { config });
     const product = products.find((p) => p.slug === REPO) ?? null;
-    const data = product
-      ? readSheetData(Object.fromEntries(SHEET_DATA.filter((k) => product[k] != null).map((k) => [k, product[k]])), { repoUrl: product.repo, where: `repository ${REPO}` })
-      : null;
+    const data = product ? sheetDataOf(product) : null;
     return { config, product, problems, data };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -84,7 +119,16 @@ test('1. the sheet passes zUrp Embedded’s engine and its judge of the three da
   assert.deepEqual(problems, [], 'the engine skips or reports nothing');
   assert.ok(product, 'the product is read');
   assert.equal(product.repo, 'https://github.com/zUrp-Embedded/zurp-o-matic');
-  assert.deepEqual(data.problems, [], 'the site leaves nothing of its three data out');
+  assert.deepEqual(data.problems, [], 'the site leaves nothing of its three data out, in no language');
+});
+
+test('1b. every field of the organisation the sheet writes by language is published in English and in French', async () => {
+  const { product } = await readAsEmbedded();
+  const sheet = written();
+  for (const field of ['tagline', 'slogan', 'category', 'description', 'posterAlt', 'fileStatus']) {
+    assert.deepEqual(Object.keys(sheet[field]), LANGS, `${field}: written in ${LANGS.join(' and ')}`);
+    assert.deepEqual(langEntries(product[field])?.map(([lang]) => lang), LANGS, `${field}: every language delivered by the engine`);
+  }
 });
 
 test('2. the measurement is published as measured, with its comparison: the product wins, by a deduced factor ≥ 1', async () => {
@@ -119,11 +163,24 @@ test('3. each protocol is a file of this repository, its anchor a heading of it'
   }
 });
 
-test('4. every entry of the file status is kept, as written', async () => {
+test('4. every entry of the file status is kept, as written, in each of its languages — the same entries, states and order in each', async () => {
   const { data } = await readAsEmbedded();
-  const entries = written().fileStatus.map(({ state, text }) => ({ state, text: text.trim() }));
-  assert.ok(entries.length > 0);
-  assert.deepEqual(data.fileStatus, entries);
+  const languages = langEntries(written().fileStatus);
+  assert.ok(languages, 'the file status is written by language');
+  const kept = {};
+  for (const [lang, list] of languages) {
+    const entries = list.map(({ state, text }) => ({ state, text: text.trim() }));
+    assert.ok(entries.length > 0, lang);
+    kept[lang] = entries;
+  }
+  assert.deepEqual(data.fileStatus, kept, 'every entry of every language is published');
+  const states = Object.values(kept).map((entries) => entries.map((e) => e.state));
+  for (const s of states) assert.deepEqual(s, states[0], 'each language carries the same entries, in the same order, with the same states');
+  // A language that is wrong is left out alone, named, the others kept.
+  const broken = await readAsEmbedded((t) => t.replace(/^(  fr:\n    - state: )done$/m, '$1finished'));
+  assert.deepEqual(Object.keys(broken.data.fileStatus), ['en', 'fr'], 'the other entries of the language are kept');
+  assert.equal(broken.data.fileStatus.fr.length, kept.fr.length - 1, 'the wrong entry is left out');
+  assert.ok(broken.data.problems.some((p) => p.includes('field `fileStatus.fr`, entry 1')), JSON.stringify(broken.data.problems));
 });
 
 test('5. a field zUrp Embedded’s contract does not know is ignored, the product published without it and the field said — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
@@ -161,31 +218,34 @@ test('6. the sheet declares its natures, and the check of zUrp Embedded finds no
   assert.deepEqual(evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null), [], 'no fault of declaration, no requirement unmet');
 });
 
-test('7. the manual — overview, setup, usage, in English — is read with nothing reported, and the site would show each of its three files', async () => {
+test('7. the manual — overview, setup, usage, in English and in French — is read with nothing reported, and the site would show each of its six files', async () => {
   const { config, product, problems } = await readAsEmbedded();
   assert.deepEqual(problems.filter((p) => p.kind === 'manual-left-out'), [], 'the engine leaves nothing of the manual out');
   assert.deepEqual(problems, [], 'the engine reports nothing');
   assert.ok(product?.manual, 'the product has a manual');
   const files = product.manual.tabs.flatMap((t) => t.files.map((f) => ({ id: t.id, lang: f.lang, file: f.file, markdown: f.markdown })));
   assert.deepEqual(
-    files.map(({ id, lang, file }) => ({ id, lang, file })).sort((a, b) => a.id.localeCompare(b.id)),
-    ['overview', 'setup', 'usage'].map((id) => ({ id, lang: 'en', file: `${config.members.manual}/${id}.en.md` })),
+    files.map(({ id, lang, file }) => ({ id, lang, file })).sort((a, b) => a.id.localeCompare(b.id) || a.lang.localeCompare(b.lang)),
+    TABS.flatMap((id) => LANGS.map((lang) => ({ id, lang, file: `${config.members.manual}/${id}.${lang}.md` }))),
   );
   for (const f of files) assert.ok(f.markdown.trim().length > 0, `${f.file} is not empty`);
   const order = config.vocabulary.manualTabs;
   assert.deepEqual(manualProblems(product, order), [], 'the site reports nothing of the manual: every name a tab, no level-1 heading');
   assert.deepEqual(
-    manualTabs(product, order)?.map(({ id, files }) => ({ id, langs: files.map((f) => f.lang) })),
-    ['overview', 'setup', 'usage'].map((id) => ({ id, langs: ['en'] })),
+    manualTabs(product, order)?.map(({ id, files }) => ({ id, langs: files.map((f) => f.lang).sort() })),
+    TABS.map((id) => ({ id, langs: LANGS })),
     'each file in its tab, in the order of the vocabulary',
   );
 });
 
-test('8. every link of the manual leads somewhere: a link to this repository names a file of it, a relative one a file of the manual', () => {
+test('8. every link of the manual leads somewhere: a link to this repository names a file of it, a relative one a file of the manual in the same language', () => {
   const dir = join(ROOT, '9_Assets', 'manual');
   const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
   const REPO_URL = /^https:\/\/github\.com\/zUrp-Embedded\/zUrp-O-matic(?:\/(?:blob|tree)\/main\/([^?#]+))?\/?(?:[?#].*)?$/;
-  for (const name of ['overview.en.md', 'setup.en.md', 'usage.en.md']) {
+  const names = readdirSync(dir).filter((n) => n.endsWith('.md')).sort();
+  assert.deepEqual(names, TABS.flatMap((id) => LANGS.map((lang) => `${id}.${lang}.md`)).sort(), 'the files of the manual');
+  for (const name of names) {
+    const lang = name.split('.')[1];
     const hrefs = md
       .parse(readFileSync(join(dir, name), 'utf8'), {})
       .flatMap((t) => t.children ?? [])
@@ -199,6 +259,7 @@ test('8. every link of the manual leads somewhere: a link to this repository nam
       } else if (!/^[a-z][a-z0-9+.-]*:/i.test(href)) {
         const target = href.split('#')[0];
         assert.match(target, /^[^/]+\.[a-z]{2}\.md$/, `${name}: ${href} is a relative link to another file of the manual`);
+        assert.equal(target.split('.')[1], lang, `${name}: ${href} is a file of the manual in the same language`);
         assert.ok(existsSync(join(dir, target)), `${name}: ${href} is a file of the manual`);
       }
     }
