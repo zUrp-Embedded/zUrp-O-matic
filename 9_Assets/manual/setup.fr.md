@@ -8,8 +8,8 @@ referenced-by: 9_Assets/zurp.yml (la fiche dont c'est le manuel), overview.fr.md
 ## Avant de commencer
 
 Voici le chemin court. Chaque étape est racontée en entier, avec ses raisons et ses options, dans
-[le guide de mise en place](https://github.com/zUrp-Embedded/zUrp-O-matic/blob/main/zurp-o-matic/setup/README.md)
-(en anglais), dont les sections sont citées plus bas, du § 1 au § 11.
+[le guide de mise en place](https://github.com/zUrp-Embedded/zUrp-O-matic/blob/main/zurp-o-matic/setup/README.fr.md),
+dont les sections sont citées plus bas, du § 1 au § 11.
 
 Il vous faut :
 

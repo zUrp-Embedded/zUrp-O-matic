@@ -22,9 +22,10 @@ zUrp-Embedded : sa fiche est publiée par le site de cette organisation.
   sur GitHub se publie), le contrôle d'un membre (`member-check/` : sa lecture d'un dépôt membre et
   l'évaluation des natures, emballées par esbuild en un seul fichier que `node` lance seul, sharp
   remplacé par la lecture de la structure des images), son manifeste (`integrity.mjs`,
-  `SHA256SUMS`) et sa mise en place (`setup/` : le guide d'une org, en anglais, de l'org vide au
-  site en ligne, chaque clé de configuration comprise, et le `deploy.yml` de référence qu'elle
-  copie). Il n'écrit aucune route d'un site et ne rend rien : il livre le manuel tel qu'écrit, le
+  `SHA256SUMS`) et sa mise en place (`setup/` : le guide d'une org, en anglais (`README.md`) et en
+  français (`README.fr.md`), de l'org vide au site en ligne, chaque clé de configuration comprise,
+  et le `deploy.yml` de référence qu'elle copie). Il n'écrit aucune route d'un site et ne rend
+  rien : il livre le manuel tel qu'écrit, le
   site le rend. Il ne connaît aucun format : il livre les artefacts de release et les fichiers de
   dépôt que l'org déclare, le site les interprète. Il n'importe rien hors de son dossier (paquets npm
   du dossier qui le porte et `node:` seulement) sauf le module d'interprétation que sa configuration

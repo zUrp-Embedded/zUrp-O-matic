@@ -40,7 +40,7 @@ Ceci est le dépôt de développement de zurp-o-matic, le moteur qui tire le cat
 GitHub de ce que chaque projet déclare dans son propre dépôt, pour le site Astro de l'organisation et
 ses README. Ce README s'adresse à qui travaille dans le dépôt : ce qu'est le moteur et comment une
 organisation s'en sert se trouvent sur sa page, https://zurp-embedded.github.io/zurp-o-matic/, et dans
-**[le guide de mise en place](zurp-o-matic/setup/README.md)** (en anglais), qui accompagne le moteur.
+**[le guide de mise en place](zurp-o-matic/setup/README.fr.md)**, qui accompagne le moteur.
 
 - **Ce qu'il lit** : les dépôts publics d'une organisation GitHub, la fiche, l'affiche et le manuel de
   chacun, sa dernière release.
@@ -154,8 +154,8 @@ change que pour prouver une livraison.
 
 ## La documentation
 
-- **Pour une organisation qui adopte le moteur** : [le guide de mise en place](zurp-o-matic/setup/README.md),
-  en anglais, qui part avec le moteur, et la page de zurp-o-matic,
+- **Pour une organisation qui adopte le moteur** : [le guide de mise en place](zurp-o-matic/setup/README.fr.md),
+  qui part avec le moteur, et la page de zurp-o-matic,
   https://zurp-embedded.github.io/zurp-o-matic/, qui montre son manuel, en français et en anglais.
 - **Le manuel**, `9_Assets/manual/` : les onglets Overview, Setup et Usage de la page, un fichier par
   onglet et par langue (`overview.fr.md`, `overview.en.md`…).
@@ -183,9 +183,8 @@ change que pour prouver une livraison.
 ## Comment c'est fait
 
 Tout ici est vibe-codé, et nous l'assumons ouvertement : l'humain derrière zUrp n'a écrit ni le code
-ni la documentation. Il a passé six mois à construire LCARS, conçu pour produire du code valide et
-validé. Son circuit de tickets (un scoper, des juges, la CI), lourd même pour un README, est le garde-fou.
-Les projets de zUrp sont aussi la vitrine de LCARS.
+ni la documentation. Le garde-fou est le circuit de tickets que suit chaque changement (un scoper,
+des juges, la CI), lourd même pour un README.
 
 ## Contenu du dépôt
 
@@ -379,9 +378,8 @@ a delivery.
 ## How this is made
 
 Everything here is vibe-coded, and we claim it openly: the human behind zUrp has written neither the
-code nor the docs. They spent six months building LCARS, designed to produce code that is valid and
-validated. Its ticket workflow (a scoper, judges, the CI), heavy even for a README, is the safeguard.
-zUrp's projects are also the showcase of LCARS.
+code nor the docs. The safeguard is the ticket workflow every change goes through (a scoper, judges,
+the CI), heavy even for a README.
 
 ## Repository layout
 
