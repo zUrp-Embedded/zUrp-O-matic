@@ -114,6 +114,56 @@ async function readAsEmbedded(edit = (t) => t) {
 
 const written = () => yaml.load(readFileSync(join(ROOT, '9_Assets', 'zurp.yml'), 'utf8'), { schema: yaml.CORE_SCHEMA });
 
+/** What a measured value is, the same in every language: only its words are translated. */
+const MEASURED = {
+  conditions: ['runs', 'date', 'commit'],
+  result: ['value', 'unit'],
+  reference: ['value', 'better'],
+};
+
+/**
+ * Why the sheet's `measurements`, as written, is not the one set of measurements in English and in
+ * French: a table of exactly `en` then `fr`, each language a whole set (conditions and results), the
+ * measured values the same in both, and no `illustrative` — they are measurements, not test data.
+ * @param {unknown} measurements
+ * @returns {string[]}
+ */
+function measurementsProblems(measurements) {
+  const problems = [];
+  const languages = langEntries(measurements);
+  if (!languages) return ['not written by language'];
+  if (JSON.stringify(languages.map(([lang]) => lang)) !== JSON.stringify(LANGS)) problems.push(`languages ${languages.map(([lang]) => lang).join(', ')}, not ${LANGS.join(', ')}`);
+  const sets = Object.fromEntries(languages);
+  for (const [lang, set] of languages) {
+    if ('illustrative' in (set ?? {})) problems.push(`${lang}: \`illustrative\` is written`);
+    if (!set?.conditions || !Array.isArray(set.results) || set.results.length === 0) problems.push(`${lang}: not a whole set (conditions and results)`);
+  }
+  if (problems.length) return problems;
+  const [first, ...others] = LANGS;
+  const base = sets[first];
+  for (const lang of others) {
+    const set = sets[lang];
+    for (const k of MEASURED.conditions) {
+      if (set.conditions[k] !== base.conditions[k]) problems.push(`${lang}: conditions.${k} ${JSON.stringify(set.conditions[k])}, ${JSON.stringify(base.conditions[k])} in ${first}`);
+    }
+    if (set.results.length !== base.results.length) problems.push(`${lang}: ${set.results.length} results, ${base.results.length} in ${first}`);
+    set.results.forEach((r, i) => {
+      const b = base.results[i];
+      if (!b) return;
+      for (const k of MEASURED.result) {
+        if (r[k] !== b[k]) problems.push(`${lang}: results[${i}].${k} ${JSON.stringify(r[k])}, ${JSON.stringify(b[k])} in ${first}`);
+      }
+      if (Boolean(r.reference) !== Boolean(b.reference)) problems.push(`${lang}: results[${i}].reference in one language only`);
+      else if (r.reference) {
+        for (const k of MEASURED.reference) {
+          if (r.reference[k] !== b.reference[k]) problems.push(`${lang}: results[${i}].reference.${k} ${JSON.stringify(r.reference[k])}, ${JSON.stringify(b.reference[k])} in ${first}`);
+        }
+      }
+    });
+  }
+  return problems;
+}
+
 test('1. the sheet passes zUrp Embedded’s engine and its judge of the three data: no problem, nothing left out', async () => {
   const { product, problems, data } = await readAsEmbedded();
   assert.deepEqual(problems, [], 'the engine skips or reports nothing');
@@ -131,34 +181,69 @@ test('1b. every field of the organisation the sheet writes by language is publis
   }
 });
 
-test('2. the measurement is published as measured, with its comparison: the product wins, by a deduced factor ≥ 1', async () => {
-  const { data } = await readAsEmbedded();
+test('1c. the measurements are written in English and in French: each language a whole set, the same values, the same date and commit, no `illustrative`', () => {
   const sheet = written();
-  assert.ok(data.measurements, 'the set of measurements is published');
-  assert.equal(data.measurements.illustrative, false, 'measured, not test data');
-  assert.ok(!('illustrative' in sheet.measurements), '`illustrative` is not written');
-  assert.equal(data.measurements.results.length, sheet.measurements.results.length, 'every result is published');
-  for (const r of data.measurements.results) {
-    assert.ok(r.comparison, `${r.quantity}: compared to a reference`);
-    assert.equal(r.comparison.winner, 'product', r.quantity);
-    assert.ok(r.comparison.factor >= 1, r.quantity);
+  assert.deepEqual(measurementsProblems(sheet.measurements), [], 'the measurements as written');
+  assert.deepEqual(Object.keys(sheet.measurements), LANGS, 'exactly en then fr');
+  // The check bites: a value, the date or the commit changed in one language only, a language
+  // missing, `illustrative` written — each is said.
+  const mutants = {
+    'a value changed in fr only': (m) => { m.fr.results[0].value = 99; },
+    'the reference value changed in en only': (m) => { m.en.results[0].reference.value = 0.3; },
+    'the date changed in fr only': (m) => { m.fr.conditions.date = '2026-12-02'; },
+    'the commit changed in fr only': (m) => { m.fr.conditions.commit = '0000000'; },
+    'the French set missing': (m) => { delete m.fr; },
+    'the languages in another order': (m) => { const en = m.en; delete m.en; m.en = en; },
+    '`illustrative` written in fr': (m) => { m.fr.illustrative = false; },
+    'no results in en': (m) => { m.en.results = []; },
+  };
+  for (const [name, mutate] of Object.entries(mutants)) {
+    const m = structuredClone(sheet.measurements);
+    mutate(m);
+    assert.notDeepEqual(measurementsProblems(m), [], `${name}: said`);
   }
-  assert.match(data.measurements.conditions.commit, /^[0-9a-f]{7,40}$/);
-  assert.match(data.measurements.conditions.date, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('3. each protocol is a file of this repository, its anchor a heading of it', async () => {
+/** The published measurements, language by language: each language of `data.measurements`. */
+function publishedSets(data) {
+  assert.ok(data.measurements, 'the set of measurements is published');
+  const languages = langEntries(data.measurements);
+  assert.ok(languages, 'the measurements are published by language');
+  assert.deepEqual(languages.map(([lang]) => lang), LANGS, 'in every language written');
+  return languages;
+}
+
+test('2. the measurement is published as measured, with its comparison, in each language: the product wins, by a deduced factor ≥ 1', async () => {
   const { data } = await readAsEmbedded();
-  for (const { quantity, protocol } of data.measurements.results) {
-    const [path, anchor] = protocol.ref.split('#');
-    const file = join(ROOT, path);
-    assert.ok(existsSync(file), `${quantity}: ${path} exists`);
-    if (anchor) {
-      const slugs = readFileSync(file, 'utf8')
-        .split('\n')
-        .filter((l) => /^#{1,6} /.test(l))
-        .map((l) => l.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-'));
-      assert.ok(slugs.includes(anchor), `${quantity}: #${anchor} is a heading of ${path} (${slugs.join(', ')})`);
+  const sheet = written();
+  for (const [lang, set] of publishedSets(data)) {
+    assert.equal(set.illustrative, false, `${lang}: measured, not test data`);
+    assert.ok(!('illustrative' in sheet.measurements[lang]), `${lang}: \`illustrative\` is not written`);
+    assert.equal(set.results.length, sheet.measurements[lang].results.length, `${lang}: every result is published`);
+    for (const r of set.results) {
+      assert.ok(r.comparison, `${lang}, ${r.quantity}: compared to a reference`);
+      assert.equal(r.comparison.winner, 'product', `${lang}, ${r.quantity}`);
+      assert.ok(r.comparison.factor >= 1, `${lang}, ${r.quantity}`);
+    }
+    assert.match(set.conditions.commit, /^[0-9a-f]{7,40}$/, lang);
+    assert.match(set.conditions.date, /^\d{4}-\d{2}-\d{2}$/, lang);
+  }
+});
+
+test('3. each protocol, in each language, is a file of this repository, its anchor a heading of it', async () => {
+  const { data } = await readAsEmbedded();
+  for (const [lang, set] of publishedSets(data)) {
+    for (const { quantity, protocol } of set.results) {
+      const [path, anchor] = protocol.ref.split('#');
+      const file = join(ROOT, path);
+      assert.ok(existsSync(file), `${lang}, ${quantity}: ${path} exists`);
+      if (anchor) {
+        const slugs = readFileSync(file, 'utf8')
+          .split('\n')
+          .filter((l) => /^#{1,6} /.test(l))
+          .map((l) => l.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-'));
+        assert.ok(slugs.includes(anchor), `${lang}, ${quantity}: #${anchor} is a heading of ${path} (${slugs.join(', ')})`);
+      }
     }
   }
 });
@@ -206,9 +291,13 @@ test('5. a field zUrp Embedded’s contract does not know is ignored, the produc
     );
     assert.match(problems.find((p) => p.kind === 'sheet-field-ignored').message, /unknown field — ignored, the product is published without it$/);
   }
+  // A wrong reference in one language leaves that language's only result out, so its set; the
+  // other language is published, and the problem names the language.
   const { data } = await readAsEmbedded((t) => t.replace(/better: higher/, 'better: louder'));
-  assert.equal(data.measurements, null, 'a wrong reference leaves its only result out');
-  assert.ok(data.problems.some((p) => /reference\.better/.test(p)), JSON.stringify(data.problems));
+  assert.deepEqual(Object.keys(data.measurements ?? {}), ['fr'], 'a wrong reference in en leaves the English set out, the French one kept');
+  assert.ok(data.problems.some((p) => p.includes('field `measurements.en`') && /reference\.better/.test(p)), JSON.stringify(data.problems));
+  const everywhere = await readAsEmbedded((t) => t.replace(/better: higher/g, 'better: louder'));
+  assert.equal(everywhere.data.measurements, null, 'a wrong reference in every language leaves every set out');
 });
 
 test('6. the sheet declares its natures, and the check of zUrp Embedded finds nothing to say of them: software, its manual on the page', async () => {

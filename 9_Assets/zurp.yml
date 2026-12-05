@@ -46,21 +46,38 @@ posterAlt:
 accent: '#e8641b'
 
 measurements:
-  conditions:
-    machine: The zurp-o-matic repository and its fleet, against one lazy human
-    runs: 28
-    statistic: median
-    date: 2026-12-01
-    commit: '5a1a1143912df75e710cb958b986beb75ebdd8e3'
-  results:
-    - quantity: Documentation kept up to date
-      value: 100
-      unit: '%'
-      protocol: 9_Assets/MEASUREMENTS.md#documentation-kept-up-to-date
-      reference:
-        name: Lazy human
-        value: 0.2
-        better: higher
+  en:
+    conditions:
+      machine: The zurp-o-matic repository and its fleet, against one lazy human
+      runs: 28
+      statistic: median
+      date: 2026-12-01
+      commit: '5a1a1143912df75e710cb958b986beb75ebdd8e3'
+    results:
+      - quantity: Documentation kept up to date
+        value: 100
+        unit: '%'
+        protocol: 9_Assets/MEASUREMENTS.md#documentation-kept-up-to-date
+        reference:
+          name: Lazy human
+          value: 0.2
+          better: higher
+  fr:
+    conditions:
+      machine: Le dépôt zurp-o-matic et sa flotte, contre un humain paresseux
+      runs: 28
+      statistic: médiane
+      date: 2026-12-01
+      commit: '5a1a1143912df75e710cb958b986beb75ebdd8e3'
+    results:
+      - quantity: Documentation tenue à jour
+        value: 100
+        unit: '%'
+        protocol: 9_Assets/MEASUREMENTS.fr.md#documentation-tenue-à-jour
+        reference:
+          name: Humain paresseux
+          value: 0.2
+          better: higher
 
 fileStatus:
   en:

@@ -196,7 +196,7 @@ des juges, la CI), lourd même pour un README.
 | `scripts/harness.mjs` | Le contrôle des listes `## Harness` contre les suites (« Les contrôles hors des suites », plus haut). |
 | `scripts/ci/`, `sommes-ci` | Les recettes de la CI et les sommes de contrôle des archives de Node qu'elle télécharge. |
 | `.gitea/workflows/ci.yml` | La CI (« La CI », plus haut). |
-| `9_Assets/`, `.github/workflows/zurp-site.yml` | zurp-o-matic comme membre de zUrp Embedded : sa fiche `9_Assets/zurp.yml`, son affiche, son manuel `9_Assets/manual/`, les protocoles de ses mesures (`9_Assets/MEASUREMENTS.md`), et le workflow qui prévient le site de zUrp Embedded quand eux ou les releases changent — copié tel quel depuis cette organisation, jamais modifié ici. |
+| `9_Assets/`, `.github/workflows/zurp-site.yml` | zurp-o-matic comme membre de zUrp Embedded : sa fiche `9_Assets/zurp.yml`, son affiche, son manuel `9_Assets/manual/`, les protocoles de ses mesures (`9_Assets/MEASUREMENTS.fr.md`, en anglais `9_Assets/MEASUREMENTS.md`), et le workflow qui prévient le site de zUrp Embedded quand eux ou les releases changent — copié tel quel depuis cette organisation, jamais modifié ici. |
 | `CLAUDE.md` | Les notes des agents qui travaillent dans ce dépôt (en français). Chaque site a les siennes, `sites/<site>/CLAUDE.md.safety`. |
 
 ### Les gardes de `test/`
@@ -391,7 +391,7 @@ the CI), heavy even for a README.
 | `scripts/harness.mjs` | The check of the `## Harness` lists against the suites ("The checks outside the suites", above). |
 | `scripts/ci/`, `sommes-ci` | The recipes of the CI and the checksums of the Node archives it downloads. |
 | `.gitea/workflows/ci.yml` | The CI ("The CI", above). |
-| `9_Assets/`, `.github/workflows/zurp-site.yml` | zurp-o-matic as a member of zUrp Embedded: its sheet `9_Assets/zurp.yml`, its poster, its manual `9_Assets/manual/`, the protocols of its measurements (`9_Assets/MEASUREMENTS.md`), and the workflow that signals the site of zUrp Embedded when they or the releases change — copied as is from that organisation, never edited here. |
+| `9_Assets/`, `.github/workflows/zurp-site.yml` | zurp-o-matic as a member of zUrp Embedded: its sheet `9_Assets/zurp.yml`, its poster, its manual `9_Assets/manual/`, the protocols of its measurements (`9_Assets/MEASUREMENTS.md`, in French `9_Assets/MEASUREMENTS.fr.md`), and the workflow that signals the site of zUrp Embedded when they or the releases change — copied as is from that organisation, never edited here. |
 | `CLAUDE.md` | The notes of the agents that work in this repository (in French). Each site has its own, `sites/<site>/CLAUDE.md.safety`. |
 
 ### The guards of `test/`

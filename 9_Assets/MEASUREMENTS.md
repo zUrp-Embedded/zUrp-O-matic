@@ -1,9 +1,11 @@
 # zurp-o-matic — measurement protocols
 
 **Date** : 2026-12-01
-**Dernière révision** : 2026-12-01
+**Dernière révision** : 2026-12-05
 **Statut** : actif — the protocol of each measurement of `9_Assets/zurp.yml`, read by visitors on GitHub
-**Référencé par** : `9_Assets/zurp.yml` (`measurements.results[].protocol`), `test/member-sheet.test.mjs`
+**Référencé par** : `9_Assets/zurp.yml` (`measurements.en.results[].protocol`), `9_Assets/MEASUREMENTS.fr.md` (its French version), `test/member-sheet.test.mjs`
+
+**English** · [Français](MEASUREMENTS.fr.md)
 
 The Bureau of Measures of zUrp Embedded compares a product to a reference, number against number.
 zurp-o-matic is a tool that reads repositories: it has no decode time, no throughput, no RAM to
