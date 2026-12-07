@@ -46,12 +46,12 @@ dépendances. Hors `npm ci`, qui lit le registre npm, tout tourne hors ligne, sa
 npm ci
 npm test                                  # la suite racine : node --test test/*.test.mjs
 node --test zurp-o-matic/test/*.test.mjs  # la suite du moteur
-cd sites/zurp-embedded                    # puis chaque site, depuis sa racine (ou sites/zurp-astronomics)
+cd sites/zurp-embedded                    # puis chaque site, de sa racine (ou zurp-astronomics)
 npm ci
 ZURP_CATALOG=simulator ASTRO_TELEMETRY_DISABLED=1 node_modules/.bin/astro build
 node scripts/check-dist.mjs               # les contrôles de dist/ propres au site
 node zurp-o-matic/readme-kit.mjs          # écrit le kit README dans .zurp-catalog/readme-kit/
-node zurp-o-matic/kit-urls.mjs            # chaque URL du site que cite le kit est un fichier de dist/
+node zurp-o-matic/kit-urls.mjs            # chaque URL du site citée par le kit est dans dist/
 node --test test/*.test.mjs               # la suite du site
 node --test zurp-o-matic/test/*.test.mjs  # la suite du moteur, depuis la copie du site
 ```
@@ -63,11 +63,11 @@ le déploiement d'un site refuse (`zurp-o-matic/publish-gate.mjs`). Les motifs d
 Hors des suites, depuis la racine du dépôt :
 
 ```sh
-node zurp-o-matic/integrity.mjs           # le moteur contre son manifeste : fichier modifié, ajouté ou manquant
+node zurp-o-matic/integrity.mjs           # échoue sur un fichier modifié, ajouté ou manquant
 (cd sites/zurp-astronomics && node zurp-o-matic/integrity.mjs)
 (cd sites/zurp-embedded && node zurp-o-matic/integrity.mjs)
-node scripts/harness.mjs                  # un test sans sa ligne dans une liste `## Harness`, ou l'inverse
-node zurp-o-matic/member-check/check.mjs --config sites/zurp-embedded/zurp-o-matic.yml  # ce dépôt lu comme un membre de zUrp Embedded
+node scripts/harness.mjs                  # un test absent d'une liste `## Harness`, ou l'inverse
+node zurp-o-matic/member-check/check.mjs --config sites/zurp-embedded/zurp-o-matic.yml  # ce dépôt
 ```
 
 ## La CI
@@ -133,18 +133,18 @@ deployment to build the site and the READMEs from them. zUrp Astronomics and zUr
 ## Running the suites
 
 Node, at the version of `.node-version`, and npm, at the root and in each site, which has its own
-dependencies. But for `npm ci`, which reads the npm registry, everything runs offline, with no token.
+dependencies. Apart from `npm ci`, which reads the npm registry, everything runs offline, with no token.
 
 ```sh
 npm ci
 npm test                                  # the root suite: node --test test/*.test.mjs
 node --test zurp-o-matic/test/*.test.mjs  # the engine's suite
-cd sites/zurp-embedded                    # then each site, from its root (or sites/zurp-astronomics)
+cd sites/zurp-embedded                    # then each site, from its root (or zurp-astronomics)
 npm ci
 ZURP_CATALOG=simulator ASTRO_TELEMETRY_DISABLED=1 node_modules/.bin/astro build
 node scripts/check-dist.mjs               # the site's own checks of dist/
 node zurp-o-matic/readme-kit.mjs          # writes the README kit into .zurp-catalog/readme-kit/
-node zurp-o-matic/kit-urls.mjs            # every URL of the site the kit cites is a file of dist/
+node zurp-o-matic/kit-urls.mjs            # every URL of the site the kit cites is in dist/
 node --test test/*.test.mjs               # the site's suite
 node --test zurp-o-matic/test/*.test.mjs  # the engine's suite, from the site's copy
 ```
@@ -156,11 +156,11 @@ leading `/` also apply under `sites/` (`node_modules`, `dist/`, `.astro/`, `.zur
 Outside the suites, from the repository root:
 
 ```sh
-node zurp-o-matic/integrity.mjs           # the engine against its manifest: a file modified, added or missing
+node zurp-o-matic/integrity.mjs           # fails on a file modified, added or missing
 (cd sites/zurp-astronomics && node zurp-o-matic/integrity.mjs)
 (cd sites/zurp-embedded && node zurp-o-matic/integrity.mjs)
-node scripts/harness.mjs                  # a test without its line in a `## Harness` list, or the reverse
-node zurp-o-matic/member-check/check.mjs --config sites/zurp-embedded/zurp-o-matic.yml  # this repository read as a member of zUrp Embedded
+node scripts/harness.mjs                  # a test absent from a `## Harness` list, or the reverse
+node zurp-o-matic/member-check/check.mjs --config sites/zurp-embedded/zurp-o-matic.yml  # this repo
 ```
 
 ## The CI
