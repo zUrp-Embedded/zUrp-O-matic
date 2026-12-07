@@ -107,8 +107,13 @@ zUrp-Embedded : sa fiche est publiée par le site de cette organisation.
   chaque copie remplacée par le dossier entier (`test/engine-copies.test.mjs` nomme le site et le
   fichier qui diffèrent).
 - Le moteur et sa suite ne nomment aucune organisation ni aucun produit d'un simulateur, et ne
-  lisent aucun site (`test/engine-suite.test.mjs`) : ce qu'un test du moteur demande d'un site, il
-  le fait lui-même, dans un dossier temporaire.
+  lisent aucun site : ce qu'un test du moteur demande d'un site, il le fait lui-même, dans un
+  dossier temporaire. Pour le moteur, la règle vaut pour son code hors commentaires, avec une
+  exception voulue : l'adresse de sa propre page, `ENGINE_PAGE` de `zurp-o-matic/build-stamp.mjs`
+  (chez zUrp Embedded), un fait du moteur et non une clé de configuration, qui ne se « corrige »
+  pas. Des commentaires du moteur citent zUrp Astronomics, d'où il vient (en-têtes `// SOURCE:
+  zurp-astronomics-site`), et un produit d'un simulateur (`Kraken`). `test/engine-suite.test.mjs`
+  garde la suite du moteur et ses gabarits du kit, pas son code.
 - Un site sous `sites/` est une référence figée : le dernier arbre livré au dépôt de son
   organisation, jamais un miroir de ce dépôt, qui évolue chez lui (le dossier du moteur est à
   zurp-o-matic, le reste d'un site à son projet). Une copie qui diffère du dépôt du site ou du site
