@@ -3,7 +3,7 @@
 // configuration accepts is described there, whether it is required and its default (test 1); the
 // guide and the reference deployment beside it are neutral — no zUrp but the engine's name and the
 // names its code defines, no Astronomics, no Embedded, no organisation of a site, no product of a
-// simulator (test 2); what the guide says of the engine is the engine's — the files it cites exist,
+// simulator — the frozen list of test/data/names.mjs (test 2); what the guide says of the engine is the engine's — the files it cites exist,
 // the report of a first deployment is the line the engine writes, and each token's permission
 // cites GitHub's documentation (test 3); the README of the repository and the manual lead to the
 // guide in their language, and each guide to the other (test 4); and the two guides have the same
@@ -14,7 +14,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
@@ -25,11 +25,11 @@ import { SNAPSHOT_CONTRACT, SNAPSHOT_DIR } from '../zurp-o-matic/catalog/loader.
 import { CHECK_DIR, RAW_HOST, SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
 import { PUBLISHED_REPORT, PUBLISHED_SNAPSHOT, comparePublished } from '../zurp-o-matic/catalog/compare.mjs';
 import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
+import { SIMULATOR_PRODUCTS, SITE_ORGS } from './data/names.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SETUP = join(ROOT, 'zurp-o-matic', 'setup');
 const REFERENCE = readFileSync(join(SETUP, 'deploy.yml'), 'utf8');
-const SITES = ['zurp-astronomics', 'zurp-embedded'];
 /** The organisation of the examples: the engine's data set's, fictive. */
 const EXAMPLE = yaml.load(readFileSync(join(ROOT, 'zurp-o-matic', 'test', 'data', CONFIG_FILE), 'utf8'));
 
@@ -93,9 +93,9 @@ function keyProblems(guide, { yes, no }) {
 }
 
 /** The products of both simulators, in lower case. */
-const products = () => [...new Set(SITES.flatMap((s) => readdirSync(join(ROOT, 'sites', s, 'catalog-simulator', 'repos'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name.toLowerCase())))];
+const products = () => SIMULATOR_PRODUCTS;
 /** The organisations of both sites. */
-const siteOrgs = () => SITES.map((s) => yaml.load(readFileSync(join(ROOT, 'sites', s, CONFIG_FILE), 'utf8')).org);
+const siteOrgs = () => SITE_ORGS;
 
 /** The names of zUrp the guide and the reference may write: the engine's, and those its code defines. */
 const ENGINE_NAMES = ['zurp-o-matic', CONFIG_FILE, SOURCE_VAR, TOKEN_VAR, SIGNAL_SECRET, SIGNAL_EVENT, SNAPSHOT_DIR, basename(SIGNAL_WORKFLOW)];
@@ -168,7 +168,7 @@ test('2. each guide and the reference deployment are neutral: no zUrp but the en
     assert.ok(text.includes(EXAMPLE.org) && text.includes(EXAMPLE.site), `${file}, the example: ${EXAMPLE.org}, ${EXAMPLE.site}`);
     for (const [added, expected] of [
       ['The zUrp way.', 'zUrp: zUrp'],
-      ['See sites/zurp-astronomics/.', 'zUrp: zurp-astronomics'],
+      ['See the site zurp-astronomics.', 'zUrp: zurp-astronomics'],
       ['The secret ZURP_OTHER_TOKEN.', 'zUrp: ZURP_OTHER_TOKEN'],
       ['As zurp-site does.', 'zUrp: zurp-site'],
       ['Built for Astronomics.', 'Astronomics'],

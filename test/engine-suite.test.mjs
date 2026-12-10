@@ -2,19 +2,20 @@
 // (zurp-o-matic/test/data/) go with the engine, to any site: they read no site and name no
 // organisation. Two guards, each tried on a suite written for the occasion:
 //   - no reading of a site: no path of a site in the suite's code (catalog-simulator/, content/,
-//     src/, scripts/, dist/, astro.config, an organisation's zurp-o-matic.yml, sites/ where this
-//     repository carries its sites — the suite names the file of a configuration it writes by
+//     src/, scripts/, dist/, astro.config, an organisation's zurp-o-matic.yml, sites/ where a
+//     repository would carry sites — the suite names the file of a configuration it writes by
 //     CONFIG_FILE, in a root of its own), no call of the engine
 //     that reads the site holding it by default (readConfig() without a root, siteRoot,
 //     process.cwd(), readSnapshot without a configuration, loadBuiltCatalog without a root, a
 //     command of the engine without --root), no way to the site holding the engine but the npm
 //     dependencies support.mjs names; the data set's configuration keeps its files in it, and is no
 //     real organisation's;
-//   - neutral: no zUrp but the engine's name, no Astronomics, no Embedded as a name, no product of
-//     either simulator (catalog-simulator/repos/ of each site this repository carries,
-//     sites/zurp-astronomics/ and sites/zurp-embedded/), in the text of a file or in its path.
+//   - neutral: no zUrp but the engine's name, no Astronomics, no Embedded as a name, no organisation
+//     of the two sites that run on the engine, no product of their simulators (the frozen list of
+//     test/data/names.mjs), in the text of a file or in its path.
 // The same rule holds for the engine's templates of the README kit (zurp-o-matic/readme-kit/), test
 // 3: no text of an organisation, nor a product of the test organisation of the sites' own tests.
+// The suite reads no site: the sites live in their own repositories.
 //
 // Run with `npm test` (needs `npm ci`).
 
@@ -27,13 +28,10 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
 import { CONFIG_FILE } from '../zurp-o-matic/config.mjs';
+import { SIMULATOR_PRODUCTS, SITE_ORGS } from './data/names.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SUITE = join(ROOT, 'zurp-o-matic', 'test');
-/** The sites this repository carries, each in its folder of sites/ with its simulator and its organisation's configuration. */
-const SITES = ['zurp-astronomics', 'zurp-embedded'].map((site) => join(ROOT, 'sites', site));
-const SIMULATORS = SITES.map((site) => join(site, 'catalog-simulator'));
-const SITE_CONFIGS = SITES.map((site) => join(site, CONFIG_FILE));
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 const rel = (dir, file) => relative(dir, file).split(sep).join('/');
@@ -128,11 +126,8 @@ function siteReadings(dir) {
   return found;
 }
 
-/** The names the suite and its data set may not write: an organisation's, or a product of a simulator. */
-function names() {
-  const products = SIMULATORS.flatMap((s) => readdirSync(join(s, 'repos'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name));
-  return [...new Set(products.map((p) => p.toLowerCase()))].sort();
-}
+/** The products the suite and its data set may not write: those of the simulators of both sites. */
+const names = () => [...SIMULATOR_PRODUCTS];
 
 /** Each organisation or product `products` the files of `dir` name, in their text or their path: `<file>: <name>`. */
 function neutralityProblems(dir, products) {
@@ -143,6 +138,7 @@ function neutralityProblems(dir, products) {
       if (/astronomics/i.test(text)) found.push(`${where}${what}: Astronomics`);
       if (/zurp(?!-o-matic)/i.test(text)) found.push(`${where}${what}: zUrp`);
       if (/zurp-embedded|\bEmbedded\b/.test(text)) found.push(`${where}${what}: Embedded`);
+      for (const org of SITE_ORGS) if (text.toLowerCase().includes(org.toLowerCase())) found.push(`${where}${what}: ${org}`);
       for (const n of products) if (new RegExp(`\\b${n}\\b`, 'i').test(text)) found.push(`${where}${what}: ${n}`);
     }
   }
@@ -157,7 +153,7 @@ test('1. the engine\'s suite and its data set read no site: no path of a site, n
   assert.deepEqual(siteReadings(SUITE), [], 'the engine\'s suite reads a site');
   // The data set's organisation is fictive: neither site's.
   const dataOrg = yaml.load(readFileSync(join(SUITE, 'data', CONFIG_FILE), 'utf8')).org;
-  for (const config of SITE_CONFIGS) assert.notEqual(yaml.load(readFileSync(config, 'utf8')).org, dataOrg, `${rel(ROOT, config)}: the data set's organisation is a real one`);
+  for (const org of SITE_ORGS) assert.notEqual(dataOrg.toLowerCase(), org.toLowerCase(), `the data set's organisation is ${org}, a real one`);
 
   // A suite written for the occasion: each reading caught, and only those.
   const dir = mkdtempSync(join(tmpdir(), 'suite-readings-'));
@@ -179,7 +175,7 @@ test('1. the engine\'s suite and its data set read no site: no path of a site, n
     'const k = siteRoot;',
     "const l = spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs')]);",
     'const m = dirname(ENGINE);',
-    "const n = join(root, 'sites', 'zurp-embedded', 'package.json');",
+    "const n = join(root, 'sites', 'some-site', 'package.json');",
   ].join('\n'));
   put('support.mjs', ["const SITE = dirname(ENGINE);", "export const P = join(SITE, 'package.json');", "export const A = join(SITE, 'astro.config.mjs');"].join('\n'));
   put('clean.test.mjs', [
@@ -223,7 +219,7 @@ test('1. the engine\'s suite and its data set read no site: no path of a site, n
 });
 
 // 2 -------------------------------------------------------------------------------------------------
-test('2. the engine\'s suite and its data set are neutral: no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no product of either simulator — in the text of a file or in its path; a suite written for the occasion is caught on each', () => {
+test('2. the engine\'s suite and its data set are neutral: no zUrp but the engine\'s name, no Astronomics, no Embedded as a name, no organisation of either site, no product of either simulator — in the text of a file or in its path; a suite written for the occasion is caught on each', () => {
   const products = names();
   assert.ok(products.length >= 10 && products.includes('kraken') && products.includes('gremlin'), `the products of both simulators: ${products.join(', ')}`);
   const files = walk(SUITE);
@@ -241,6 +237,7 @@ test('2. the engine\'s suite and its data set are neutral: no zUrp but the engin
   put('c.yml', 'org: zUrp-Embedded\n');
   put('d.mjs', "const p = 'Basilisk';\n");
   put('e.json', '{ "repo": "gremlin" }\n');
+  put('f.md', 'See https://github.com/ZURP-ASTRONOMICS.\n');
   put('data/sim/repos/Kraken/x.txt', 'x\n');
   put('clean.mjs', "// zurp-o-matic: the engine's name; an image embedded in a page\nconst c = CONFIG_FILE;\n");
   assert.deepEqual(neutralityProblems(dir, products).sort(), [
@@ -248,9 +245,13 @@ test('2. the engine\'s suite and its data set are neutral: no zUrp but the engin
     'b.md (text): Astronomics',
     'c.yml (text): Embedded',
     'c.yml (text): zUrp',
+    'c.yml (text): zUrp-Embedded',
     'd.mjs (text): basilisk',
     'data/sim/repos/Kraken/x.txt: kraken',
     'e.json (text): gremlin',
+    'f.md (text): Astronomics',
+    'f.md (text): zUrp',
+    'f.md (text): zUrp-Astronomics',
   ]);
   rmSync(dir, { recursive: true, force: true });
 });

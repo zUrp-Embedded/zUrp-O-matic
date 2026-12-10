@@ -1,15 +1,13 @@
-// The `## Harness` lists against the suites they name. The fleet reads the `## Harness` of a
-// CLAUDE.md as the paths of its suite: the test-relevance probe keeps them from the head when it
-// puts the rest of the tree back at the base, so a suite file missing from the list is measured at
-// its base version, and a listed path that does not exist keeps nothing.
+// The `## Harness` list against the suite it names. The fleet reads the `## Harness` of a CLAUDE.md
+// as the paths of its suite: the test-relevance probe keeps them from the head when it puts the rest
+// of the tree back at the base, so a suite file missing from the list is measured at its base
+// version, and a listed path that does not exist keeps nothing.
 //
-// For the root `CLAUDE.md` and for the `CLAUDE.md.safety` of each site (every folder of `sites/`,
-// read, never listed here), this command compares the paths of the `## Harness` code block with the
-// `.mjs` files git tracks in the suite of that root: `test/`, `scripts/check-dist.mjs`,
-// `scripts/lib/` and `zurp-o-matic/test/`, and, for the repository root, those of each site under
-// `sites/<site>/…`. It fails (exit 1) on a suite file absent from the list and on a listed path
-// that is not one of them (absent from the tree, or not a suite file), naming the file of the list
-// and the path; exit 2 when the tree cannot be read (no git, no repository).
+// For the root `CLAUDE.md`, this command compares the paths of the `## Harness` code block with the
+// `.mjs` files git tracks in the suite: `test/` (its data included) and `zurp-o-matic/test/`. It
+// fails (exit 1) on a suite file absent from the list and on a listed path that is not one of them
+// (absent from the tree, or not a suite file), naming the file of the list and the path; exit 2
+// when the tree cannot be read (no git, no repository).
 //
 // It is played by a CI step after the suite, never by `## Test`: the probe plays `## Test` on the
 // base tree with only the `## Harness` paths taken from the head, so the CLAUDE.md read there would
@@ -18,16 +16,16 @@
 // Usage: node scripts/harness.mjs [--root <repository>]   (default: the repository holding this script)
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The suite of a root, relative to it: a folder ends with `/`, a file does not. */
-export const SUITE = ['test/', 'scripts/check-dist.mjs', 'scripts/lib/', 'zurp-o-matic/test/'];
+/** The suite, relative to the root: each a folder. */
+export const SUITE = ['test/', 'zurp-o-matic/test/'];
 
-/** Whether `rel` (relative to its root) is a suite file. */
+/** Whether `rel` (relative to the root) is a suite file. */
 function inSuite(rel) {
-  return rel.endsWith('.mjs') && SUITE.some((s) => (s.endsWith('/') ? rel.startsWith(s) : rel === s));
+  return rel.endsWith('.mjs') && SUITE.some((s) => rel.startsWith(s));
 }
 
 /**
@@ -64,48 +62,29 @@ function trackedFiles(root) {
 }
 
 /**
- * What differs between each `## Harness` list of the repository `root` and the suite files it
- * names, one line per fault, each naming the file of the list and the path. Empty when every list
- * is exact.
+ * What differs between the `## Harness` list of the repository `root` and the suite files it
+ * names, one line per fault, each naming the file of the list and the path. Empty when the list is
+ * exact.
  * @param {string} root
  * @returns {string[]}
  */
 export function harnessFaults(root) {
-  const tracked = trackedFiles(root);
-  const sitesDir = join(root, 'sites');
-  const sites = existsSync(sitesDir)
-    ? readdirSync(sitesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()
-    : [];
-
-  /** The suite files of the root at `base` (`''` or `sites/<site>/`), relative to that root. */
-  const suiteOf = (base) => tracked.filter((p) => p.startsWith(base)).map((p) => p.slice(base.length)).filter(inSuite);
-
-  const lists = [{ file: 'CLAUDE.md', base: '', expected: [...suiteOf(''), ...sites.flatMap((s) => suiteOf(`sites/${s}/`).map((p) => `sites/${s}/${p}`))] }];
-  for (const s of sites) lists.push({ file: `sites/${s}/CLAUDE.md.safety`, base: `sites/${s}/`, expected: suiteOf(`sites/${s}/`) });
-
+  const file = 'CLAUDE.md';
+  const path = join(root, file);
+  if (!existsSync(path)) return [`${file}: absent, so no \`## Harness\` list`];
+  const listed = harnessOf(readFileSync(path, 'utf8'));
+  if (listed === null) return [`${file}: no \`## Harness\` section with a code block`];
+  const want = new Set(trackedFiles(root).filter(inSuite));
+  const have = new Set();
   const out = [];
-  for (const { file, base, expected } of lists) {
-    const path = join(root, file);
-    if (!existsSync(path)) {
-      out.push(`${file}: absent, so no \`## Harness\` list`);
-      continue;
-    }
-    const listed = harnessOf(readFileSync(path, 'utf8'));
-    if (listed === null) {
-      out.push(`${file}: no \`## Harness\` section with a code block`);
-      continue;
-    }
-    const want = new Set(expected);
-    const have = new Set();
-    for (const p of listed) {
-      if (have.has(p)) out.push(`${file} ## Harness: ${p} is listed twice`);
-      have.add(p);
-      const onDisk = join(root, base, p);
-      if (!existsSync(onDisk) || !statSync(onDisk).isFile()) out.push(`${file} ## Harness: ${p} is listed but does not exist`);
-      else if (!want.has(p)) out.push(`${file} ## Harness: ${p} is listed but is not a tracked suite file`);
-    }
-    for (const p of [...want].sort()) if (!have.has(p)) out.push(`${file} ## Harness: ${p} is a suite file absent from the list`);
+  for (const p of listed) {
+    if (have.has(p)) out.push(`${file} ## Harness: ${p} is listed twice`);
+    have.add(p);
+    const onDisk = join(root, p);
+    if (!existsSync(onDisk) || !statSync(onDisk).isFile()) out.push(`${file} ## Harness: ${p} is listed but does not exist`);
+    else if (!want.has(p)) out.push(`${file} ## Harness: ${p} is listed but is not a tracked suite file`);
   }
+  for (const p of [...want].sort()) if (!have.has(p)) out.push(`${file} ## Harness: ${p} is a suite file absent from the list`);
   return out;
 }
 
@@ -126,9 +105,9 @@ if (process.argv[1] && resolve(process.argv[1]) === self) {
     process.exit(2);
   }
   if (faults.length) {
-    console.error(`harness: ${faults.length} fault(s) in the \`## Harness\` lists of ${root}:`);
+    console.error(`harness: ${faults.length} fault(s) in the \`## Harness\` list of ${root}:`);
     for (const f of faults) console.error(`  ${f}`);
     process.exit(1);
   }
-  console.log(`harness: every \`## Harness\` list of ${root} names exactly its suite files.`);
+  console.log(`harness: the \`## Harness\` list of ${root} names exactly its suite files.`);
 }

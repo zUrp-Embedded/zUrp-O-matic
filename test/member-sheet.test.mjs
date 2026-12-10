@@ -2,27 +2,26 @@
 // organisation's site, which publishes the page https://zurp-embedded.github.io/zurp-o-matic/. These
 // tests read the sheet as that site does, in its two layers, and fail on what the site would skip or
 // leave out:
-//   1. the engine (this repository's zurp-o-matic/, the copy of sites/zurp-embedded/zurp-o-matic/
-//      byte for byte: test/engine-copies.test.mjs) with zUrp Embedded's configuration
-//      (sites/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one neither the engine's
-//      base nor the configuration declares is ignored, the product published without it, and said;
-//      `kinds`, `custom`, `url` and `docs` are the base's (zurp-o-matic/catalog/natures.mjs) — and its
-//      poster;
+//   1. the engine (this repository's zurp-o-matic/) with zUrp Embedded's configuration
+//      (test/data/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one neither the
+//      engine's base nor the configuration declares is ignored, the product published without it,
+//      and said; `kinds`, `custom`, `url` and `docs` are the base's (zurp-o-matic/catalog/fields.mjs)
+//      — and its poster;
 //   2. the site's judge of the three data of the « Bureau of Measures »
-//      (sites/zurp-embedded/src/lib/sheet-data.mjs, `readSheetData`, which its interpretation
-//      src/lib/interpretation.mjs wraps): a measurement or an entry of the file status that is wrong
-//      is left out, and reported. A datum the sheet writes by language (a table of languages,
+//      (test/data/zurp-embedded/lib/sheet-data.mjs, `readSheetData`, which the site's interpretation
+//      wraps): a measurement or an entry of the file status that is wrong is left out, and reported.
+//      A datum the sheet writes by language (a table of languages,
 //      zurp-o-matic/catalog/languages.mjs) is judged language by language, as `sheetDataOf` of that
 //      interpretation judges it: a language that is wrong is left out alone, named (`fileStatus.fr`).
-//   3. the site's rules of a manual (sites/zurp-embedded/src/lib/manual.mjs, `manualProblems` and
-//      `manualTabs`): the tabs of its vocabulary, every file of a tab in its language, no level-1 heading. It
-//      imports markdown-it, sharp and ./content.mjs (js-yaml, mustache, markdown-it), every one a
-//      dependency of this repository's package.json; its vocabulary is given explicitly — by default
-//      it reads content/site.yml under the working directory, which is not the site's here.
-// The interpretation module itself is not loaded: it imports astro/zod from sites/zurp-embedded's own
-// node_modules and reads its root from the working directory, while this suite runs from the root of
-// this repository before that site's dependencies are installed (CLAUDE.md, `## Test`). Its judge of
-// the three data imports nothing.
+//   3. the site's rules of a manual (test/data/zurp-embedded/lib/manual.mjs, `manualProblems` and
+//      `manualTabs`): the tabs of its vocabulary, every file of a tab in its language, no level-1
+//      heading. It imports markdown-it, sharp and ./content.mjs (js-yaml, mustache, markdown-it), every
+//      one a dependency of this repository's package.json; its vocabulary is given explicitly — by
+//      default it reads content/site.yml under the working directory, a folder of the site.
+// The configuration and the rules are zUrp Embedded's, kept frozen in test/data/zurp-embedded/ (its
+// README.md): they are not resynchronised with the site, whose living check of this repository is the
+// step « Check of zUrp-Embedded » of the CI. The site's interpretation module itself is not kept: it
+// imports astro/zod and reads the site's root; its judge of the three data imports nothing.
 //
 // Run with `npm test`.
 
@@ -39,12 +38,13 @@ import { simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { evaluateNatures } from '../zurp-o-matic/catalog/natures.mjs';
 import { langEntries } from '../zurp-o-matic/catalog/languages.mjs';
-import { readSheetData } from '../sites/zurp-embedded/src/lib/sheet-data.mjs';
-import { manualProblems, manualTabs } from '../sites/zurp-embedded/src/lib/manual.mjs';
+import { readSheetData } from './data/zurp-embedded/lib/sheet-data.mjs';
+import { manualProblems, manualTabs } from './data/zurp-embedded/lib/manual.mjs';
 import MarkdownIt from 'markdown-it';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = join(ROOT, 'sites', 'zurp-embedded');
+/** zUrp Embedded's configuration and rules, kept frozen. */
+const EMBEDDED = join(ROOT, 'test', 'data', 'zurp-embedded');
 const REPO = 'zurp-o-matic';
 const SHEET_DATA = ['measurements', 'fileStatus', 'installCommand'];
 const LANGS = ['en', 'fr'];
@@ -52,13 +52,13 @@ const TABS = ['overview', 'setup', 'usage'];
 
 /** zUrp Embedded's configuration, without loading its interpretation (the three data are judged below). */
 function embeddedConfig() {
-  const config = readConfig(SITE);
+  const config = readConfig(EMBEDDED);
   return { ...config, files: { ...config.files, interpretation: null } };
 }
 
 /**
- * The three data of a product as zUrp Embedded's interpretation reads them (`sheetDataOf` of
- * sites/zurp-embedded/src/lib/interpretation.mjs, which this suite cannot load): a datum written once
+ * The three data of a product as zUrp Embedded's interpretation reads them (`sheetDataOf` of the
+ * site's src/lib/interpretation.mjs, which this suite does not keep): a datum written once
  * judged whole; a datum written by language judged language by language, each language that is wrong
  * left out alone, its problems naming the field and the language, the others kept as a table of
  * languages (null when none is left).
@@ -268,8 +268,9 @@ test('4. every entry of the file status is kept, as written, in each of its lang
   assert.ok(broken.data.problems.some((p) => p.includes('field `fileStatus.fr`, entry 1')), JSON.stringify(broken.data.problems));
 });
 
-test('5. a field zUrp Embedded’s contract does not know is ignored, the product published without it and the field said — the natures of the engine\'s base (`kinds`, `docs`) are known to it — and a wrong datum is left out', async () => {
-  // `kinds` and `docs` are fields of the engine's base (zurp-o-matic/catalog/natures.mjs): read, the product published.
+test('5. a field zUrp Embedded’s contract does not know is ignored, the product published without it and the field said — `kinds` and `docs`, fields of the engine\'s base, are known to it — and a wrong datum is left out', async () => {
+  // `kinds` (the natures of the project) and `docs` (the URL of its documentation) are fields of the
+  // engine's base (BASE_SHEET_FIELDS, zurp-o-matic/catalog/fields.mjs): read, the product published.
   // The sheet's own `kinds` (and `docs`, if it has one) are taken out first: written twice, the YAML would be refused.
   const natures = await readAsEmbedded((t) => {
     const without = t.replace(/^(kinds|docs):.*\n/gm, '');

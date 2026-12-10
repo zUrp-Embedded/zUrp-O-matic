@@ -52,7 +52,7 @@ measurements:
       runs: 28
       statistic: median
       date: 2026-12-01
-      commit: '5a1a1143912df75e710cb958b986beb75ebdd8e3'
+      commit: '124ca4966109f3304ac0160b3718f17a87942310'
     results:
       - quantity: Documentation kept up to date
         value: 100
@@ -68,7 +68,7 @@ measurements:
       runs: 28
       statistic: médiane
       date: 2026-12-01
-      commit: '5a1a1143912df75e710cb958b986beb75ebdd8e3'
+      commit: '124ca4966109f3304ac0160b3718f17a87942310'
     results:
       - quantity: Documentation tenue à jour
         value: 100
