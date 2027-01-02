@@ -6,7 +6,7 @@
 //      (test/data/zurp-embedded/zurp-o-matic.yml): the sheet's YAML, its fields — one neither the
 //      engine's base nor the configuration declares is ignored, the product published without it,
 //      and said; `kinds`, `custom`, `url` and `docs` are the base's (zurp-o-matic/catalog/fields.mjs)
-//      — and its poster;
+//      — then its poster and its icon;
 //   2. the site's judge of the three data of the « Bureau of Measures »
 //      (test/data/zurp-embedded/lib/sheet-data.mjs, `readSheetData`, which the site's interpretation
 //      wraps): a measurement or an entry of the file status that is wrong is left out, and reported.
@@ -95,9 +95,10 @@ function sheetDataOf(product) {
 
 /**
  * This repository's sheet read as zUrp Embedded's site reads it: by the engine, in an imitation
- * organisation holding this repository's 9_Assets/ alone (`edit` may change the sheet's text first),
- * then its three data by the site's judge, language by language.
- * @param {(text: string) => string} [edit]
+ * organisation holding this repository's 9_Assets/ alone (`edit` may first change the sheet's text, and
+ * the files of that copy, whose folder it is given), then its three data by the site's judge, language
+ * by language.
+ * @param {(text: string, assets: string) => string} [edit]
  */
 async function readAsEmbedded(edit = (t) => t) {
   const config = embeddedConfig();
@@ -107,7 +108,7 @@ async function readAsEmbedded(edit = (t) => t) {
     mkdirSync(dirname(assets), { recursive: true });
     cpSync(join(ROOT, '9_Assets'), assets, { recursive: true });
     const sheetFile = join(dir, 'repos', REPO, config.members.sheet);
-    writeFileSync(sheetFile, edit(readFileSync(sheetFile, 'utf8')));
+    writeFileSync(sheetFile, edit(readFileSync(sheetFile, 'utf8'), assets));
     const { products, problems } = await readRepoProducts(simulatorBackend(dir, { org: config.org }), { config });
     const product = products.find((p) => p.slug === REPO) ?? null;
     const data = product ? sheetDataOf(product) : null;
@@ -206,6 +207,26 @@ test('1c. the measurements are written in English and in French: each language a
     const m = structuredClone(sheet.measurements);
     mutate(m);
     assert.notDeepEqual(measurementsProblems(m), [], `${name}: said`);
+  }
+});
+
+test('1d. the icon the sheet declares is published; its file missing, or not decoding, is said and leaves the product without it', async () => {
+  const { icon } = written();
+  const { product, problems } = await readAsEmbedded();
+  assert.deepEqual([icon, product.iconPath], ['zurp-o-matic-icon.png', '9_Assets/zurp-o-matic-icon.png']);
+  assert.deepEqual(problems, [], 'nothing reported');
+  const broken = {
+    'does not exist in the repository': (file) => rmSync(file),
+    'does not decode as an image': (file) => writeFileSync(file, readFileSync(file).subarray(0, 200)),
+  };
+  for (const [why, damage] of Object.entries(broken)) {
+    const read = await readAsEmbedded((text, assets) => {
+      damage(join(assets, icon));
+      return text;
+    });
+    assert.deepEqual(read.problems.map((p) => [p.kind, p.field]), [['icon-left-out', 'icon']], why);
+    assert.ok(read.problems[0].message.includes(why), read.problems[0].message);
+    assert.equal(read.product.iconPath, null, why);
   }
 });
 

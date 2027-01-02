@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="41 67 1020 680" role="img">
+<rect x="41" y="67" width="1020" height="680" fill="#f4dcab"/>
+<g stroke="#24130a" stroke-linecap="round" fill="none"><path d="M292 470 L449 255 L735 300 L850 440" stroke-width="64" stroke-linejoin="round"/></g>
+<path d="M170 600 H720" stroke="#24130a" stroke-width="26" stroke-linecap="round"/>
+<rect x="200" y="500" width="186" height="100" rx="10" fill="#24130a"/>
+<g transform="translate(850 440) rotate(50)" fill="#24130a"><rect x="10" y="-58" width="120" height="50" rx="8"/><rect x="10" y="8" width="120" height="50" rx="8"/><rect x="-10" y="-58" width="44" height="116" rx="8"/></g>
+<g fill="#e8641b" stroke="#24130a" stroke-width="26"><circle cx="292" cy="470" r="54"/><circle cx="449" cy="255" r="54"/><circle cx="735" cy="300" r="54"/></g>
+</svg>

@@ -30,6 +30,7 @@ description:
     - Laisse le rendu des pages au site.
     - Vérifie le catalogue avant la publication, et refuse celui qui n'a pas été lu sur GitHub.
 
+icon: zurp-o-matic-icon.png
 poster: zurp-o-matic.webp
 posterAlt:
   en: >-
