@@ -1,0 +1,104 @@
+# Attaches the engine to a release of this repository: `zurp-o-matic-<tag>.zip`, the folder
+# `zurp-o-matic/` of the tag and nothing else, and `zurp-o-matic-<tag>.zip.sha256`, its SHA-256 in the
+# format `sha256sum -c` reads. Then adds to the head of its notes the links to the installation, the update
+# and the changelog of its version; the rest of the notes is kept as it is.
+#
+# It runs when a release is published, and by hand for a tag that has a release (Actions → Run
+# workflow). It creates neither: without the tag or its release, it fails. Run again, it replaces the
+# two files, and leaves notes that have the links as they are.
+#
+# The zip is unpacked and checked before anything is attached: a difference from the engine's manifest
+# (zurp-o-matic/integrity.mjs) stops the job there, and so does a changelog without a section for the
+# tag, in English or in French (`## <tag>`, then ` — <date>` or nothing).
+#
+# test/release-engine.test.mjs plays the `run:` of its steps, `gh` replaced.
+name: Attach the engine to the release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+
+      - name: Make the zip and its checksum
+        run: |
+          mkdir "${RUNNER_TEMP}/release"
+          git archive --format=zip --output="${RUNNER_TEMP}/release/zurp-o-matic-${TAG}.zip" "refs/tags/${TAG}" zurp-o-matic
+          cd "${RUNNER_TEMP}/release"
+          sha256sum "zurp-o-matic-${TAG}.zip" > "zurp-o-matic-${TAG}.zip.sha256"
+
+      - name: Check the zip (checksum, then the engine unpacked)
+        run: |
+          cd "${RUNNER_TEMP}/release"
+          sha256sum -c "zurp-o-matic-${TAG}.zip.sha256"
+          unzip -q "zurp-o-matic-${TAG}.zip" -d "${RUNNER_TEMP}/unpacked"
+          node "${RUNNER_TEMP}/unpacked/zurp-o-matic/integrity.mjs"
+
+      - name: Check the changelog (a section for the tag, in both languages)
+        run: |
+          for file in CHANGELOG.md CHANGELOG.fr.md; do
+            if ! awk -v tag="${TAG}" '$1 == "##" && $2 == tag { found = 1 } END { exit !found }' "${RUNNER_TEMP}/unpacked/zurp-o-matic/${file}"; then
+              echo "::error::zurp-o-matic/${file} has no section for ${TAG}: nothing is attached to the release"
+              exit 1
+            fi
+          done
+
+      - name: Attach both files to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "${RUNNER_TEMP}/release"
+          gh release upload "${TAG}" "zurp-o-matic-${TAG}.zip" "zurp-o-matic-${TAG}.zip.sha256" --clobber --repo "${GITHUB_REPOSITORY}"
+
+      - name: Add the links to the documentation to the notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "${RUNNER_TEMP}"
+          marker='<!-- zurp-o-matic: links to the documentation, added once by release-engine.yml -->'
+          gh release view "${TAG}" --json body --jq .body --repo "${GITHUB_REPOSITORY}" > notes.md
+          if grep -qF -- "${marker}" notes.md; then
+            echo "the notes of ${TAG} already have the links: left as they are"
+            exit 0
+          fi
+          # The anchor GitHub gives the section of the tag: its heading in lower case, without punctuation, each space a hyphen.
+          section() {
+            awk -v tag="${TAG}" '$1 == "##" && $2 == tag { sub(/^## +/, ""); print; exit }' "unpacked/zurp-o-matic/$1" | LC_ALL=C tr -cd 'A-Za-z0-9 _-' | tr 'A-Z ' 'a-z-'
+          }
+          docs="https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/zurp-o-matic"
+          {
+            echo "${marker}"
+            echo
+            echo "| | English | Français |"
+            echo "|---|---|---|"
+            echo "| Installation | [Installing zurp-o-matic](${docs}/INSTALL.md) | [Installer zurp-o-matic](${docs}/INSTALL.fr.md) |"
+            echo "| Update | [Updating the engine](${docs}/setup/README.md#10-updating-the-engine) | [Mettre à jour le moteur](${docs}/setup/README.fr.md#10-mettre-à-jour-le-moteur) |"
+            echo "| Changes | [Changelog, ${TAG}](${docs}/CHANGELOG.md#$(section CHANGELOG.md)) | [Changelog, ${TAG}](${docs}/CHANGELOG.fr.md#$(section CHANGELOG.fr.md)) |"
+            echo
+            cat notes.md
+          } > linked.md
+          gh release edit "${TAG}" --notes-file linked.md --repo "${GITHUB_REPOSITORY}"

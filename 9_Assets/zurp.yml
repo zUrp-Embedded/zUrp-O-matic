@@ -1,0 +1,135 @@
+name: zurp-o-matic
+tagline:
+  en: Your organisation's site, written by your repositories.
+  fr: Le site de votre organisation, écrit par vos dépôts.
+slogan:
+  en: Your repositories are the catalog.
+  fr: Vos dépôts sont le catalogue.
+category:
+  en: Tool
+  fr: Outil
+section: tools
+status: released
+kinds: [software]
+
+description:
+  en:
+    - Reads the public repositories of a GitHub organisation.
+    - Validates the YAML sheet each project keeps in its own repository.
+    - >-
+      Produces the catalog of the organisation's Astro site, the organisation README and the header
+      block of each project README.
+    - Leaves the rendering of the pages to the site.
+    - Checks the catalog before publication, and refuses one that was not read on GitHub.
+  fr:
+    - Lit les dépôts publics d'une organisation GitHub.
+    - Valide la fiche YAML que chaque projet tient dans son propre dépôt.
+    - >-
+      Produit le catalogue du site Astro de l'organisation, le README de l'organisation et le bloc
+      d'en-tête du README de chaque projet.
+    - Laisse le rendu des pages au site.
+    - Vérifie le catalogue avant la publication, et refuse celui qui n'a pas été lu sur GitHub.
+
+poster: zurp-o-matic.webp
+posterAlt:
+  en: >-
+    A technical drawing of a robotic arm whose joints are all welded solid and whose gripper is
+    closed for good, with the caption "DOF = 0".
+  fr: >-
+    Le dessin technique d'un bras robotisé dont toutes les articulations sont soudées et dont la
+    pince est fermée pour de bon, avec la légende « DOF = 0 ».
+accent: '#e8641b'
+
+measurements:
+  en:
+    conditions:
+      machine: 1 agent with zurp-o-matic, against 1 human without zurp-o-matic
+      runs: 1
+      statistic: single reading
+      date: 2026-12-30
+      commit: 'ec16044499a5824fdf3f093d5caaf20d19f80341'
+    results:
+      - quantity: Time to put an organisation's site online
+        value: 1.2
+        unit: h
+        protocol: 9_Assets/MEASUREMENTS.md#time-to-put-an-organisations-site-online
+        reference:
+          name: Human without zurp-o-matic
+          value: 4800
+          better: lower
+  fr:
+    conditions:
+      machine: 1 agent avec zurp-o-matic, contre 1 humain sans zurp-o-matic
+      runs: 1
+      statistic: lecture unique
+      date: 2026-12-30
+      commit: 'ec16044499a5824fdf3f093d5caaf20d19f80341'
+    results:
+      - quantity: Durée de mise en ligne du site d'une organisation
+        value: 1.2
+        unit: h
+        protocol: 9_Assets/MEASUREMENTS.fr.md#durée-de-mise-en-ligne-du-site-dune-organisation
+        reference:
+          name: Humain sans zurp-o-matic
+          value: 4800
+          better: lower
+
+fileStatus:
+  en:
+    - state: done
+      text: One configuration file per organisation (zurp-o-matic.yml)
+    - state: done
+      text: One product schema, extended by the organisation
+    - state: done
+      text: The manual delivered as written; release files read by declared kinds
+    - state: done
+      text: Kit URLs checked against the built site; a publication gate
+    - state: done
+      text: One model of problem, a strict mode, a comparison with the last deployment
+    - state: done
+      text: "Manual languages, the H1 rule and the report: moved out of the engine"
+    - state: done
+      text: "Propagation: a daily rebuild, a reference member workflow"
+    - state: done
+      text: "The pack: the engine's folder, its own test suite, its manifest, its update rule"
+    - state: done
+      text: The member's contract generated from the schema
+    - state: done
+      text: The GitHub setup guide
+    - state: done
+      text: The member template
+    - state: done
+      text: "Two example sites on one engine: Lyondon Finest Metro Service, Mi-ombre"
+    - state: done
+      text: A project's kinds, and the upstream check in its CI
+    - state: out-of-scope
+      text: "Rendering pages: Astro does it"
+  fr:
+    - state: done
+      text: Un fichier de configuration par organisation (zurp-o-matic.yml)
+    - state: done
+      text: Un seul schéma de produit, étendu par l'organisation
+    - state: done
+      text: Le manuel livré tel qu'écrit ; les fichiers de release lus par sortes déclarées
+    - state: done
+      text: Les URL du kit vérifiées contre le site construit ; une porte de publication
+    - state: done
+      text: Un seul modèle de problème, un mode strict, une comparaison avec le dernier déploiement
+    - state: done
+      text: "Les langues du manuel, la règle du H1 et le rapport : sortis du moteur"
+    - state: done
+      text: "La propagation : une reconstruction quotidienne, un workflow de membre de référence"
+    - state: done
+      text: "Le paquet : le dossier du moteur, sa propre suite de tests, son manifeste, sa règle de mise à jour"
+    - state: done
+      text: Le contrat du membre, tiré du schéma
+    - state: done
+      text: Le guide de mise en place sur GitHub
+    - state: done
+      text: Le modèle de membre
+    - state: done
+      text: "Deux sites d'exemple sur un seul moteur : Lyondon Finest Metro Service, Mi-ombre"
+    - state: done
+      text: Les natures d'un projet, et le contrôle en amont dans sa CI
+    - state: out-of-scope
+      text: "Le rendu des pages : Astro s'en charge"

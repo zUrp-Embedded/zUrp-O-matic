@@ -1,0 +1,14 @@
+# The texts of the engine's page 404 (not-found.mjs), by language: the page holds them all, and shows
+# its reader's. `default`: the language of a reader who has none of them, or no JavaScript.
+
+default: en
+
+texts:
+  en:
+    title: Page not found
+    text: This address leads to no page of the site. The page may have been moved or removed.
+    home: Go to the home page
+  fr:
+    title: Page introuvable
+    text: Cette adresse ne mène à aucune page du site. La page a peut-être été déplacée ou supprimée.
+    home: Aller à la page d'accueil

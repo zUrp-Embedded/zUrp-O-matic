@@ -1,0 +1,8 @@
+{
+  "_schema": "lcars/declaration",
+  "declared_at": "2026-11-24",
+  "declared_by": "starfleet",
+  "justification": "Carte choisie explicitement par l'humain : fleet/code. Projet zUrp-O-matic, à publier dans l'org GitHub zUrp-Embedded.",
+  "pipeline_default": "code",
+  "upstream": "https://github.com/zUrp-Embedded/zUrp-O-matic"
+}

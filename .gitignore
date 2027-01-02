@@ -1,0 +1,21 @@
+# build
+dist/
+.astro/
+# catalog read by the build (posters, snapshot, README kit) — zurp-o-matic/catalog/loader.mjs
+.zurp-catalog/
+
+# deps — without `/`: in CI, `node_modules` is a link to the dependencies entry (scripts/ci/recettes/node.sh)
+node_modules
+# Astro's and Vite's caches, kept out of node_modules (astro.config.mjs)
+.cache/
+
+# env
+.env
+.env.production
+
+# macOS
+.DS_Store
+
+# editor
+.vscode/
+.idea/

@@ -1,0 +1,37 @@
+<!doctype html>
+{{! The engine's page 404, a template of not-found.mjs. GitHub Pages serves it at any address, of any
+    depth: it loads no file, its icon included (without the empty one, a browser asks for /favicon.ico),
+    and its one link is a full address. `defaultLang`, `title`, `name`, `home`: texts; `group` and the
+    `attrs` of each version: attributes (lang/page.mjs, langVersions); `style`, `script`: langHead. }}
+<html lang="{{defaultLang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{title}}</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; font: 1.125rem/1.6 system-ui, sans-serif; }
+body { margin: 0; }
+main { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding: 15vh 1.5rem 3rem; overflow-wrap: anywhere; }
+h1 { margin: 0 0 1rem; font-size: 2rem; line-height: 1.2; }
+p { margin: 0 0 1rem; }
+</style>
+<style>{{{style}}}</style>
+<script>{{{script}}}</script>
+</head>
+<body>
+<main>
+<p><strong>{{name}}</strong></p>
+<div{{{group}}}>
+{{#versions}}
+<div{{{attrs}}}>
+<h1>{{value.title}}</h1>
+<p>{{value.text}}</p>
+<p><a href="{{home}}">{{value.home}}</a></p>
+</div>
+{{/versions}}
+</div>
+</main>
+</body>
+</html>
