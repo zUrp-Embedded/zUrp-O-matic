@@ -3,7 +3,8 @@
 // the folder the workflow publishes (test 1), and leaves the page of a site that has one (test 2). It
 // shows the name of the organisation the organisation README has for title, as it is written, and links
 // to the home page from any address (test 3); it holds its texts in each language, and shows the
-// reader's by the rule of every page (test 4); it loads no file (test 5).
+// reader's by the rule of every page (test 4); it loads no file (test 5); a name too long for the screen is
+// cut, and its link has a text in each language (test 6).
 //
 // The mechanism of the languages is the engine's, tested with it (zurp-o-matic/test/languages.test.mjs).
 //
@@ -187,4 +188,17 @@ test('5. the page loads no file: no address in it but the home page\'s, its icon
   assert.match(html, /<link rel="icon" href="data:,">/, 'an empty icon: without it, a browser asks for /favicon.ico');
   assert.doesNotMatch(html, /@import|url\(|\bfetch\b|XMLHttpRequest|import\(/);
   assert.doesNotMatch(html, /\{\{|\}\}\}/, 'no marker of the template left');
+});
+
+// 6 -------------------------------------------------------------------------------------------------
+test('6. a name longer than the screen is cut, not scrolled to: the style of the element that holds it breaks a word anywhere; the link to the home page has a text in each language', () => {
+  const name = 'A'.repeat(300);
+  const html = pageOf({ texts: { name } });
+  const [, held] = html.match(/<main>([\s\S]*)<\/main>/);
+  assert.equal(nameIn(held), name, 'the name, whole, in <main>');
+  const [, style] = html.match(/^main \{([^}]*)\}$/m);
+  assert.match(style, /(?:^|;)\s*overflow-wrap:\s*anywhere\s*;/, `the style of <main>: ${style}`);
+
+  const links = [...held.matchAll(/<div lang="(\w+)"[^>]*>(?:(?!<\/div>)[\s\S])*?<a href="[^"]*">([^<]*)<\/a>/g)].map(([, lang, text]) => [lang, read(text)]);
+  assert.deepEqual(links, [['en', 'Go to the home page'], ['fr', "Aller à la page d'accueil"]]);
 });

@@ -21,6 +21,6 @@ Avec zurp-o-matic, chaque projet se décrit une seule fois, dans son propre dép
 
 Une organisation GitHub avec des dépôts publics et un site Astro. L'apparence du site reste la sienne.
 
-**Exemples :** [Lyondon Finest Metro Service](https://lyondon-finest-metro-service.github.io/) et [Mi-ombre](https://mi-ombre.github.io/), deux organisations fictives.
+**Exemples :** [Lyondon Finest Metro Service](https://lyondon-finest-metro-service.github.io/) et [Mi-ombre](https://mi-ombre.github.io/), deux organisations fictives, mises en place par un agent en une heure.
 
 **Installer :** l'onglet [« Mise en route »](setup.fr.md).

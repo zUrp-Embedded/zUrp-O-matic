@@ -545,7 +545,7 @@ ne dit rien, pour un champ qui n'existe pas, comme `release.version`.
 | `manual.images[].sha256` | SHA-256 de ses octets | — |
 | `manual.images[].width` | Largeur, en pixels | — |
 | `manual.images[].height` | Hauteur, en pixels | — |
-| `artifacts` | Fichiers joints à une release, des sortes que la configuration déclare (§ 11) : `tag` et `publishedAt` de cette release, et `files`, une liste de `{ kind, name, size, url, sha256, published }` | `null` |
+| `artifacts` | Fichiers joints à une release, des sortes que la configuration déclare (§ 11) : `tag` et `publishedAt` de cette release, et `files`, une liste de `{ kind, name, size, url, sha256, published }`. `sha256` vaut `null` pour une sorte `link` : le moteur ne télécharge pas le fichier. `url` vaut `null` pour une sorte `download` dont la source ne donne aucune adresse `https://` ; GitHub et le simulateur en donnent toujours une | `null` |
 | `repoFiles` | Texte de chaque fichier que la configuration déclare (§ 11), par son chemin : `repoFiles['NOTICE.txt']`, `null` pour un fichier que le dépôt n'a pas. `{}` quand aucun n'est déclaré | — |
 
 Chaque champ de `sheetFields` (§ 11) s'y ajoute sous son propre nom, comme `tagline`. Sa valeur est du
@@ -555,25 +555,32 @@ passer à `fixedValue` ou à `langVersions` (§ 4.2), sinon la page montre `[obj
 
 ### Le tampon de build
 
-`buildStamp()` de `zurp-o-matic/build-stamp.mjs` dit de quoi le site a été construit. Le site choisit la
-place, l'aspect et les mots.
+`buildStamp()` de `zurp-o-matic/build-stamp.mjs` dit de quoi le site a été construit, et avec quelle
+version du moteur. Le site choisit la place, l'aspect et les mots.
 
 | Clé | Valeur |
 |---|---|
 | `engine` | Nom du moteur, `zurp-o-matic` |
+| `version` | Version du moteur installé, celle de la première section de son changelog : `v1.5.1`, par exemple. `null` quand elle n'est pas connue |
 | `page` | Adresse publique de la page du moteur, en https, finissant par `/`. La même pour tous les sites, sans clé dans la configuration. Un site dont le catalogue contient le moteur peut lier sa propre page de celui-ci |
 | `date` | Jour du build en UTC, `AAAA-MM-JJ` |
-| `commit` | Commit du site, en entier (40 ou 64 caractères hexadécimaux) : `GITHUB_SHA` quand il a cette forme, sinon `git rev-parse HEAD`, sinon `null` |
-| `rev` | 7 premiers caractères de `commit`, ou `null` |
+| `commit` | Commit du site, pas du moteur, en entier (40 ou 64 caractères hexadécimaux) : `GITHUB_SHA` quand il a cette forme, sinon `git rev-parse HEAD`, sinon `null` |
+| `rev` | 7 premiers caractères de `commit`, donc du commit du site, ou `null` |
+
+Un pied de page, qui se lit « Site du 2027-01-02, 447a92a · fait avec zurp-o-matic v1.5.1 » :
 
 ```astro
 ---
 import { buildStamp } from '../../zurp-o-matic/build-stamp.mjs';
+import { readConfig } from '../../zurp-o-matic/config.mjs';
+
 const stamp = buildStamp();
+const { siteRepo } = readConfig(process.cwd()); // owner/name, ou null quand il est inconnu (§ 11)
+const commitUrl = siteRepo && `https://github.com/${siteRepo}/commit/${stamp.commit}`;
 ---
 <footer>
-  <a href={stamp.page}>{stamp.engine}</a> · {stamp.date}
-  {stamp.rev && <code title={stamp.commit}>{stamp.rev}</code>}
+  Site du {stamp.date}{stamp.rev && <>, {commitUrl ? <a href={commitUrl}>{stamp.rev}</a> : stamp.rev}</>} ·{' '}
+  fait avec <a href={stamp.page}>{stamp.engine}</a> {stamp.version}
 </footer>
 ```
 
@@ -581,8 +588,10 @@ const stamp = buildStamp();
 |---|---|
 | Plusieurs appels dans un processus | Le même objet figé, avec une seule date. Avec `astro dev`, le jour de son lancement |
 | Racine du site | Répertoire courant, ou `buildStamp({ root })` au premier appel |
+| Commit ou version inconnus, dans ce pied de page | Non montrés : « Site du 2027-01-02 · fait avec zurp-o-matic » |
+| Dépôt du site inconnu (`siteRepo`, § 11), dans ce pied de page | Le commit est montré sans lien |
 | Script lancé après le build | `builtCommit()` donne le commit, `shortRev(commit)` sa forme courte. Le module n'a besoin d'aucun paquet npm |
-| Snapshot, rapport, kit README | Ils ne contiennent ni date ni commit du build, et ne changent qu'avec le catalogue |
+| Snapshot, rapport, kit README | Ils ne contiennent ni date ni commit du build, ni version du moteur, et ne changent qu'avec le catalogue |
 
 ### La page 404
 
@@ -985,13 +994,13 @@ Avec `ZURP_CATALOG=github`, un build lit chaque dépôt public sur sa branche pa
 | Releases d'un membre publié | 1 par page de 100 |
 | Liste du dossier du manuel d'un membre publié | 1 |
 | `README.md` et `.github/workflows/zurp-site.yml` d'un membre publié, pour le kit README | 2 |
-| Autres workflows d'un membre publié, pour la ligne du contrôle | 1 ou plus : § 9, « Membres en décalage avec le kit » |
+| Autres workflows d'un membre publié, pour la ligne du contrôle | 0 quand elle est dans `.github/workflows/zurp-site.yml`, 1 ou plus sinon : § 9, « Membres en décalage avec le kit » |
 | Chaque image d'une fiche, fichier du manuel, image du manuel, fichier de `repoFiles` et artefact `download` | 1 |
 
-Un membre publié qui a 100 releases au plus coûte donc 6 requêtes quand la ligne du contrôle est dans
-`.github/workflows/zurp-check.yml`, 7 quand elle est dans `.gitea/workflows/ci.yml`, 7 ou plus sinon. La
-dernière ligne du tableau s'y ajoute. Le journal du build donne le total, à la fin de sa ligne
-`catalog source`.
+Un membre publié qui a 100 releases au plus coûte donc 5 requêtes quand la ligne du contrôle est dans
+`.github/workflows/zurp-site.yml`, 6 quand elle est dans `.github/workflows/zurp-check.yml`, 7 quand elle
+est dans `.gitea/workflows/ci.yml`, 7 ou plus sinon. La dernière ligne du tableau s'y ajoute. Le journal
+du build donne le total, à la fin de sa ligne `catalog source`.
 
 ### Quand GitHub ne répond pas
 
@@ -1068,7 +1077,7 @@ Une commande qui réussit rend le code 0.
 | `node zurp-o-matic/publish-gate.mjs` | Refuse un catalogue non lu sur GitHub | 1 : catalogue refusé |
 | `node zurp-o-matic/seedfault.mjs --out <dossier>` | Télécharge la dernière release de seedfault, et écrit son dépôt pour l'organisation (§ 8.1) | 1 : dossier refusé, ou téléchargement échoué. 2 : argument absent ou inconnu |
 | `node zurp-o-matic/member-check/check.mjs --config <fichier>` | Contrôle le dépôt courant, celui d'un membre | 1 : membre écarté du catalogue. 2 : argument inconnu, dépôt absent, configuration absente ou refusée |
-| `node zurp-o-matic/member-check/bundle.mjs` | Écrit ce contrôle en un seul fichier JavaScript, qui tourne sans paquet npm. Le kit README le fait lui-même | 1 : fichier impossible à écrire |
+| `node zurp-o-matic/member-check/bundle.mjs` | Écrit ce contrôle en un seul fichier JavaScript, qui tourne sans paquet npm. Le kit README le fait lui-même | 1 : fichier impossible à écrire, ou argument inconnu |
 
 Une commande rend aussi le code 1 sans un paquet npm dont elle a besoin (§ 2), et nomme le paquet. Celles
 qui lisent la configuration le rendent quand elle est absente ou refusée, sauf `check.mjs`.
@@ -1308,7 +1317,7 @@ La condition ne demande ni secret ni variable.
 
 | Élément | Valeur |
 |---|---|
-| Dépôt encore vide | Par l'API, le réglage marche : `gh api --method POST /repos/Acme-Tools/acme-tools.github.io/pages -f build_type=workflow` ([Create a GitHub Pages site](https://docs.github.com/en/rest/pages/pages#create-a-github-pages-site)). Par l'interface : *(non vérifié : la documentation de GitHub ne dit rien d'un dépôt vide ; page la plus proche : [Publishing with a custom GitHub Actions workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow))* |
+| Dépôt encore vide | Par l'API, GitHub a accepté ce réglage (`build_type=workflow`) sur un dépôt vide : essayé. La commande suivante vient de sa documentation, et n'a pas été jouée telle quelle : `gh api --method POST /repos/Acme-Tools/acme-tools.github.io/pages -f build_type=workflow` ([Create a GitHub Pages site](https://docs.github.com/en/rest/pages/pages#create-a-github-pages-site)). Par l'interface : *(non vérifié : la documentation de GitHub ne dit rien d'un dépôt vide ; page la plus proche : [Publishing with a custom GitHub Actions workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow))* |
 | Action qui déploie | `actions/deploy-pages` |
 | Permissions qu'elle demande | `pages: write` et `id-token: write`, déclarées dans le workflow de référence |
 | Fichiers cachés de `dist/`, comme `.well-known/` | Publiés avec le reste : la référence téléverse le site avec `include-hidden-files: true` |
@@ -1487,6 +1496,7 @@ La commande ne demande ni build, ni jeton.
 |---|---|
 | Dossier non vide | Refusé, rien n'est écrit. Seule exception : le clone de `Acme-Tools/seedfault`, pour le mettre à jour (§ 10) |
 | Téléchargement qui échoue | Une ligne d'erreur, rien n'est écrit |
+| GitHub joignable seulement par un proxy | Node n'utilise pas `HTTPS_PROXY` de lui-même, et le téléchargement échoue. Ajouter `NODE_USE_ENV_PROXY=1` : `NODE_USE_ENV_PROXY=1 node zurp-o-matic/seedfault.mjs --out ../seedfault` |
 | Dépôt du site inconnu (`siteRepo`, § 11) | Aucun workflow de signal n'est écrit, et la commande le dit |
 | Section `homologation` et statut `released` dans le vocabulaire, comme au § 3 | seedfault est publié, en mode strict aussi |
 | Section ou statut hors du vocabulaire | seedfault est publié, et chacun est rapporté. En mode strict, le build échoue (§ 5) |
@@ -1607,6 +1617,21 @@ Ce que l'agent demande à l'humain :
 | Avatar de l'organisation | Une image carrée, lisible en petit | `https://github.com/organizations/Acme-Tools/settings/profile` → Upload new picture | GitHub ne décrit que ce réglage ([Changing your organization's profile picture](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/customizing-your-organizations-profile#changing-your-organizations-profile-picture)), et [Update an organization](https://docs.github.com/en/rest/orgs/orgs#update-an-organization) n'a aucun paramètre pour lui |
 | Carte d'aperçu de chaque dépôt, celui du site et `.github` compris | Une image par dépôt : PNG, JPG ou GIF de moins de 1 Mo, 1280 × 640 px | `https://github.com/Acme-Tools/<repository>/settings` → Social preview → Edit → Upload an image | GitHub ne décrit que ce réglage ([Customizing your repository's social media preview](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)). Qu'aucune API ne le permette : *(non vérifié)* |
 
+Cette commande dit si chaque dépôt public de l'organisation a son image d'aperçu, `true` ou `false`
+([`usesCustomOpenGraphImage`](https://docs.github.com/en/graphql/reference/repos#object-repository)) :
+
+```sh
+gh api graphql --paginate -f query='
+  query($endCursor: String) {
+    organization(login: "Acme-Tools") {
+      repositories(first: 100, after: $endCursor, privacy: PUBLIC) {
+        nodes { name usesCustomOpenGraphImage }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }' --jq '.data.organization.repositories.nodes[] | [.name, .usesCustomOpenGraphImage] | @tsv'
+```
+
 ## 9. Les membres
 
 Envoyer les membres à leur guide, `readme-kit/README.md` de `Acme-Tools/.github`. Le kit le génère à
@@ -1640,6 +1665,7 @@ Le build cherche la ligne du contrôle dans les fichiers `.yml` et `.yaml` plac�
 
 | Endroit de la ligne | Requêtes à l'API de GitHub, par membre et par build |
 |---|---|
+| `.github/workflows/zurp-site.yml` | 0 : le build l'a déjà lu pour le kit |
 | `.github/workflows/zurp-check.yml` | 1 |
 | `.gitea/workflows/ci.yml` | 2 |
 | Un autre workflow, ou aucun | 2, plus 1 par dossier listé et 1 par autre workflow lu |

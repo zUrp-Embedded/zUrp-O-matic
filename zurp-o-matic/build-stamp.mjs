@@ -6,6 +6,8 @@
 //
 // WHAT IT GIVES (buildStamp):
 //   - `engine`: the engine's name, ENGINE_SLUG;
+//   - `version`: the version of the engine installed, VERSION: the one the first section of its
+//     changelog names, `v1.5.1`. Between two releases, it is the one to come;
 //   - `page`: the public address of the engine's page, ENGINE_PAGE (https, ending with `/`) — a fact
 //     of the engine itself, the same for every site, not a key of the configuration. A site whose
 //     catalog holds the engine may link to it relatively instead: that is its layout;
@@ -27,9 +29,14 @@
 // share it. A script run after the build in another process (a check of dist/) reads it again:
 // the commit is the same; the date is that process's.
 //
+// THE VERSION IS WRITTEN HERE, not read in the changelog at the build: in a page, Astro bundles this
+// module out of the engine's folder, and no path leads from there to the changelog. The engine's suite
+// fails when it is not the one of the changelog (test/stamp.test.mjs). A site reads it as it reads
+// `commit`: null would say a version not known, never one made up.
+//
 // DETERMINISTIC ELSEWHERE. Nothing of the engine writes the stamp: the snapshot, the catalog's
-// report and the README kit hold no date and no commit of the build (readme-kit.mjs), so they only
-// change when something really changed.
+// report and the README kit hold no date and no commit of the build, and no version of the engine
+// (readme-kit.mjs), so they only change when something really changed.
 //
 // It imports node: only, so that a site's scripts run outside Astro call it without the site's
 // dependencies.
@@ -38,6 +45,13 @@ import { execFileSync } from 'node:child_process';
 
 /** The engine's name. */
 export const ENGINE_SLUG = 'zurp-o-matic';
+
+/**
+ * The version of the engine: the title of the first section of its changelog (CHANGELOG.md), changed
+ * with it. Null would say it is not known.
+ * @type {string | null}
+ */
+export const VERSION = 'v1.5.1';
 
 /** The public address of the engine's page: https, ending with `/`. */
 export const ENGINE_PAGE = 'https://zurp-embedded.github.io/zurp-o-matic/';
@@ -103,16 +117,16 @@ export const shortRev = (commit) => (commit ? commit.slice(0, SHORT) : null);
 export const buildDate = (now = new Date()) => now.toISOString().slice(0, 10);
 
 /**
- * The stamp of the build, read once per process (globalThis): `{ engine, page, date, commit, rev }`,
- * frozen. The options of the first call are those read; a later call gives the same object.
+ * The stamp of the build, read once per process (globalThis): `{ engine, version, page, date,
+ * commit, rev }`, frozen. The options of the first call are those read; a later call gives the same object.
  * @param {{ env?: Record<string, string | undefined>, root?: string, git?: (root: string) => string | null, now?: () => Date }} [options]
  *   as builtCommit's, and `now`, the clock (`() => new Date()`)
- * @returns {Readonly<{ engine: string, page: string, date: string, commit: string | null, rev: string | null }>}
+ * @returns {Readonly<{ engine: string, version: string | null, page: string, date: string, commit: string | null, rev: string | null }>}
  */
 export function buildStamp({ now = () => new Date(), ...commitOptions } = {}) {
   if (!globalThis[KEPT]) {
     const commit = builtCommit(commitOptions);
-    globalThis[KEPT] = Object.freeze({ engine: ENGINE_SLUG, page: ENGINE_PAGE, date: buildDate(now()), commit, rev: shortRev(commit) });
+    globalThis[KEPT] = Object.freeze({ engine: ENGINE_SLUG, version: VERSION, page: ENGINE_PAGE, date: buildDate(now()), commit, rev: shortRev(commit) });
   }
   return globalThis[KEPT];
 }

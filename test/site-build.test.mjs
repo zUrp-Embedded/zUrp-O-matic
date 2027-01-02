@@ -5,7 +5,8 @@
 // of test and projects made here: the two pages of § 4 and the module of § 4.4, copied from the guide as
 // they are, make a complete site (test 2), whose manual shows its images and whose links lead to what the
 // page shows, else to GitHub (test 3). On the data set again, the two pages follow the order of the
-// organisation (test 4), and the example of § 5 shows the icon of each product that has one (test 5).
+// organisation (test 4), and the example of § 5 shows the icon of each product that has one (test 5). The
+// footer of § 4, of each guide, says the commit of the site and the version of the engine (test 6).
 //
 // Run with `npm test` (needs `npm ci`).
 
@@ -18,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
+import { ENGINE_PAGE } from '../zurp-o-matic/build-stamp.mjs';
 import { CONFIG_FILE } from '../zurp-o-matic/config.mjs';
 import { SOURCE_VAR } from '../zurp-o-matic/catalog/source.mjs';
 import { ALT, DRAWING, MANUAL, releaseOf, served } from '../zurp-o-matic/test/seedfault-release.mjs';
@@ -25,6 +27,7 @@ import { ALT, DRAWING, MANUAL, releaseOf, served } from '../zurp-o-matic/test/se
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'zurp-o-matic');
 const GUIDE = readFileSync(join(ENGINE, 'setup', 'README.md'), 'utf8');
+const FRENCH_GUIDE = readFileSync(join(ENGINE, 'setup', 'README.fr.md'), 'utf8');
 
 /** An icon no poster of the data set looks like: its colour, its proportions. */
 const MARK = await sharp({ create: { width: 200, height: 100, channels: 3, background: '#00ff00' } }).png().toBuffer();
@@ -39,9 +42,9 @@ function given(name) {
 /**
  * A site in a temporary folder, wired as the guide says, that `prepare(site)` completes, built by Astro
  * from the simulator; then `check({ site, out })`, `out` what the build wrote in its log. `pages`: how
- * many pages it builds.
+ * many pages it builds; `more`: what the environment of the build has more.
  */
-async function buildSite(pages, prepare, check) {
+async function buildSite(pages, prepare, check, more = {}) {
   const site = realpathSync(mkdtempSync(join(tmpdir(), 'site-build-')));
   try {
     cpSync(ENGINE, join(site, 'zurp-o-matic'), { recursive: true });
@@ -60,7 +63,7 @@ async function buildSite(pages, prepare, check) {
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(site, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], {
       cwd: site,
       encoding: 'utf8',
-      env: { ...env, [SOURCE_VAR]: 'simulator', ASTRO_TELEMETRY_DISABLED: '1', NO_COLOR: '1' },
+      env: { ...env, [SOURCE_VAR]: 'simulator', ASTRO_TELEMETRY_DISABLED: '1', NO_COLOR: '1', ...more },
     });
     const out = stdout + stderr;
     assert.equal(status, 0, out);
@@ -265,4 +268,56 @@ test('5. a page shows `icon` of the collection by the example of § 5, as the gu
   const { dominant } = await sharp(shown.Anvil).stats();
   assert.ok(dominant.g > 200 && dominant.r < 60 && dominant.b < 60, `the colour of the icon: ${JSON.stringify(dominant)}`);
   assert.equal((await sharp(shown.Compass).metadata()).format, 'webp', 'a variant made by the site');
+});
+
+test('6. the footer of § 4, the same code in both guides but its words, says in a page built by Astro the day and the commit of the site, which leads to its repository, then the engine, which leads to its page, and its version, the one its changelog opens with; what is not known is left out: the commit, the link to it, the version', async () => {
+  const [en, fr] = [GUIDE, FRENCH_GUIDE].map((guide) => {
+    const examples = [...guide.matchAll(/```astro\n([\s\S]*?)```/g)].map((m) => m[1]).filter((code) => code.includes('buildStamp()'));
+    assert.equal(examples.length, 1, 'the guide gives the footer, once');
+    return examples[0];
+  });
+  const code = (footer) => footer.replace(/ \/\/ .*$/gm, '');
+  assert.equal(code(fr).replace('Site du', 'Site of').replace('fait avec', 'made with'), code(en), 'the same code in both guides');
+
+  /** The footer of the guide with `to` in place of `what`. */
+  const changed = (what, to) => {
+    assert.ok(en.includes(what), what);
+    return en.replace(what, to);
+  };
+  const PAGES = {
+    index: en,
+    french: fr,
+    'no-commit': changed('= buildStamp()', '= { ...buildStamp(), commit: null, rev: null }'),
+    'no-repository': changed('readConfig(process.cwd())', '{ ...readConfig(process.cwd()), siteRepo: null }'),
+    'no-version': changed('= buildStamp()', '= { ...buildStamp(), version: null }'),
+  };
+  const COMMIT = '447a92a89abcdef0123456789abcdef012345678';
+  const shown = {};
+  await buildSite(
+    Object.keys(PAGES).length,
+    (site) => {
+      cpSync(join(ENGINE, 'test', 'data'), site, { recursive: true });
+      for (const [name, page] of Object.entries(PAGES)) writeFileSync(join(site, 'src', 'pages', `${name}.astro`), page);
+    },
+    ({ site }) => {
+      for (const name of Object.keys(PAGES)) {
+        const html = name === 'index' ? pageOf(site) : pageOf(site, name);
+        const [, footer] = html.match(/<footer>([\s\S]*)<\/footer>/);
+        shown[name] = { text: footer.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), links: [...footer.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map(([, href, text]) => [text, href]) };
+      }
+    },
+    { GITHUB_SHA: COMMIT },
+  );
+
+  const [, version] = readFileSync(join(ENGINE, 'CHANGELOG.md'), 'utf8').match(/^## (\S+)/m);
+  const [day] = shown.index.text.match(/\d{4}-\d{2}-\d{2}/);
+  const toCommit = ['447a92a', `https://github.com/Acme-Tools/acme-tools.github.io/commit/${COMMIT}`];
+  const toEngine = ['zurp-o-matic', ENGINE_PAGE];
+  assert.deepEqual(shown, {
+    index: { text: `Site of ${day}, 447a92a · made with zurp-o-matic ${version}`, links: [toCommit, toEngine] },
+    french: { text: `Site du ${day}, 447a92a · fait avec zurp-o-matic ${version}`, links: [toCommit, toEngine] },
+    'no-commit': { text: `Site of ${day} · made with zurp-o-matic ${version}`, links: [toEngine] },
+    'no-repository': { text: `Site of ${day}, 447a92a · made with zurp-o-matic ${version}`, links: [toEngine] },
+    'no-version': { text: `Site of ${day}, 447a92a · made with zurp-o-matic`, links: [toCommit, toEngine] },
+  });
 });

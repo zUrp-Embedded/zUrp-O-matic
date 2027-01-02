@@ -100,8 +100,8 @@ le site de cette organisation.
   `config.mjs`, sa configuration de départ publiant seedfault en mode strict,
   son tableau des champs d'un produit tenu contre le schéma de la collection
   (`test/setup-doc.test.mjs`), un site construit par Astro avec le câblage et les deux pages que donne ce
-  guide, copiés tels quels, sans avertissement de Vite sur l'import de l'interprétation
-  (`test/site-build.test.mjs`), les deux
+  guide, copiés tels quels, sans avertissement de Vite sur l'import de l'interprétation,
+  et le pied de page du même guide, où se lit la version du moteur (`test/site-build.test.mjs`), les deux
   README du dépôt, de mêmes sections et de mêmes tableaux (`test/readme.test.mjs`), le changelog du
   moteur, neutre, de mêmes versions et de mêmes tableaux dans les deux langues
   (`test/changelog.test.mjs`), l'installation et l'utilisation que livre le moteur, neutres, de même forme
@@ -167,7 +167,9 @@ le site de cette organisation.
   configuration, un fichier du kit README ou le contrat du snapshot qui change y est toujours. Une
   ligne est écrite du point de vue du site ou du membre : ni numéro de ticket, ni module qu'il
   n'importe pas, ni organisation réelle. La prochaine version n'a pas de date ; elle reçoit celle de
-  sa publication quand la section de la suivante s'ouvre.
+  sa publication quand la section de la suivante s'ouvre, et `VERSION` de `zurp-o-matic/build-stamp.mjs`
+  prend alors le nom de la nouvelle : la suite du moteur les compare. Entre deux releases, `main` annonce
+  donc la prochaine version, par décision.
 - Un module que charge une commande du moteur importe un paquet npm par
   `await import('<paquet>').catch(notInstalled('<paquet>'))` (`zurp-o-matic/packages.mjs`), jamais par un
   `import` statique : Node s'arrêterait avant toute ligne du moteur, sur une pile d'appels.

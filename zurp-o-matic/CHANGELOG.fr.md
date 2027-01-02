@@ -15,7 +15,26 @@
 | Plusieurs versions d'un coup | Actions de chaque version, de la plus ancienne à la plus récente. Un seul build et un seul premier déploiement pour toutes |
 | Dépendance npm, clé de configuration, fichier du kit README, contrat du snapshot | Inchangés quand la version ne les nomme pas |
 
-## v1.5.0
+## v1.5.1
+
+### Changements
+
+| Élément | Changement |
+|---|---|
+| `buildStamp()` de `zurp-o-matic/build-stamp.mjs` | Nouvelle clé `version` : la version du moteur installé. Les autres clés ne changent pas |
+| Guide de mise en place, § 4 | Nouveau pied de page d'exemple : la date et le commit du site, puis la version du moteur. Avant : le commit du site se lisait comme la version du moteur |
+| Guide de mise en place, § 4 | `url` et `sha256` d'un fichier d'`artifacts` : quand ils valent `null` |
+| Guide de mise en place, § 5 et § 9 | Ligne du contrôle dans `.github/workflows/zurp-site.yml` : aucune requête de plus, 5 par membre |
+| Guide de mise en place, § 5 | `bundle.mjs` rend aussi le code 1 sur un argument inconnu |
+| Guide de mise en place, § 7.1 | Pages par l'API sur un dépôt vide : ce qui a été essayé, et ce qui vient de la documentation de GitHub |
+| Guide de mise en place, § 8.1 | Nouveau : derrière un proxy, `seedfault.mjs` demande `NODE_USE_ENV_PROXY=1` |
+| Guide de mise en place, § 8.4 | Nouveau : la commande qui dit si chaque dépôt public a son image d'aperçu |
+
+### Actions
+
+Aucune action obligatoire. Un site qui a copié l'ancien pied de page du § 4 peut prendre le nouveau.
+
+## v1.5.0 — 2027-01-02
 
 ### Changements
 

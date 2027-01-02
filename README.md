@@ -91,10 +91,12 @@ Set up on 2027-01-02.
 | Site | [Mi-ombre](https://mi-ombre.github.io/) |
 | Code of the site | [mi-ombre.github.io](https://github.com/Mi-ombre/mi-ombre.github.io) |
 | Set up by | 1 agent |
+| Duration | 49 min, waiting included |
 | Version of the engine | `v1.3.0` |
 | Products online at the end of the installation | 5, seedfault included |
 | Files of the engine modified | 0 |
 | First deployment | Successful at the first attempt, 66 s |
+| Limit | The agent already knew part of the engine before the start; its first, partial reading of the guide is not counted in the duration |
 
 ## Repository contents
 

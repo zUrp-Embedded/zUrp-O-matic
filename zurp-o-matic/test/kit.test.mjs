@@ -2255,3 +2255,16 @@ test('28. the icon in the organisation README: the table of the engine shows it 
   assert.match(run.stderr, /kit\/org-readme\.md: icon$/m);
   rmSync(root, { recursive: true, force: true });
 });
+
+// 29 -----------------------------------------------------------------------------------------------
+test('29. the alternative text of an image of the organisation README, icon or poster, is the name of the product, its `&`, `<` and `"` written as references: read, it is the name as the sheet writes it', async () => {
+  const name = (what) => `${what} R&D <b> "x" &amp;`;
+  const { org, run } = await orgReadmeOf({
+    sheets: { One: { name: name('Poster'), tagline: 'x' }, Two: { name: name('Icon'), tagline: 'x', icon: 'mark.png' } },
+    files: { 'sim/repos/Two/hardware/mark.png': PNG },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const images = elementsOf(org).filter((e) => e.tag === 'img').map((e) => [e.attributes.src.split('/').pop(), e.attributes.alt]);
+  assert.deepEqual(images.sort(), [['mark.png', name('Icon')], ['poster.png', name('Poster')]]);
+  for (const what of ['Poster', 'Icon']) assert.ok(org.includes(` alt="${what} R&amp;D &lt;b&gt; &quot;x&quot; &amp;amp;" `), org);
+});

@@ -15,7 +15,26 @@
 | Several versions at once | Actions of each version, from the oldest to the most recent. One build and one first deployment for all of them |
 | npm dependency, configuration key, file of the README kit, snapshot contract | Unchanged when the version does not name it |
 
-## v1.5.0
+## v1.5.1
+
+### Changes
+
+| Element | Change |
+|---|---|
+| `buildStamp()` of `zurp-o-matic/build-stamp.mjs` | New key `version`: the version of the engine installed. The other keys do not change |
+| Setup guide, § 4 | New example of a footer: the date and the commit of the site, then the version of the engine. Before: the commit of the site read as the version of the engine |
+| Setup guide, § 4 | `url` and `sha256` of a file of `artifacts`: when they are `null` |
+| Setup guide, § 5 and § 9 | Line of the check in `.github/workflows/zurp-site.yml`: no request more, 5 per member |
+| Setup guide, § 5 | `bundle.mjs` also exits with code 1 on an unknown argument |
+| Setup guide, § 7.1 | Pages through the API on an empty repository: what was tried, and what comes from GitHub's documentation |
+| Setup guide, § 8.1 | New: behind a proxy, `seedfault.mjs` needs `NODE_USE_ENV_PROXY=1` |
+| Setup guide, § 8.4 | New: the command that says whether each public repository has its social preview |
+
+### Actions
+
+No action required. A site that copied the former footer of § 4 may take the new one.
+
+## v1.5.0 — 2027-01-02
 
 ### Changes
 

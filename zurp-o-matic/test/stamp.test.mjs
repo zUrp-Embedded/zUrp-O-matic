@@ -3,7 +3,8 @@
 // built in full and its short form. The commit is `GITHUB_SHA` when it has the form of one, else
 // git's HEAD of the site, else null — never a value made up (test 1); its short form (test 2); the
 // day in UTC whatever the local time zone, read once per process (test 3); data only, from node:
-// alone — a copy of the module with no package beside it runs (test 4).
+// alone — a copy of the module with no package beside it runs (test 4). The version of the engine is the
+// one its changelog opens with (test 5); in a page built by Astro: site-build.test.mjs of the engine's repository.
 //
 // The environment, git and the clock are injected: nothing here reads the repository the suite runs
 // in, nor the time it runs at.
@@ -17,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { COMMIT, ENGINE_PAGE, ENGINE_SLUG, SHORT, buildDate, buildStamp, builtCommit, gitHead, shortRev } from '../build-stamp.mjs';
+import { COMMIT, ENGINE_PAGE, ENGINE_SLUG, SHORT, VERSION, buildDate, buildStamp, builtCommit, gitHead, shortRev } from '../build-stamp.mjs';
 
 /** The engine's folder. The suite's support.mjs is not imported: like the module, this test needs no package. */
 const ENGINE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,7 +113,7 @@ test('3. the day of the build is the UTC one, YYYY-MM-DD, whatever the local tim
     process.env.TZ = 'Pacific/Kiritimati';
     let reads = 0;
     const first = buildStamp({ env: { GITHUB_SHA: SHA1 }, root: '/site', git: () => OTHER, now: () => (reads++, new Date('2026-12-07T23:59:00.000Z')) });
-    assert.deepEqual({ ...first }, { engine: 'zurp-o-matic', page: ENGINE_PAGE, date: '2026-12-07', commit: SHA1, rev: '0123456' });
+    assert.deepEqual({ ...first }, { engine: 'zurp-o-matic', version: VERSION, page: ENGINE_PAGE, date: '2026-12-07', commit: SHA1, rev: '0123456' });
     assert.ok(Object.isFrozen(first), 'frozen: no page changes it for the others');
     // A call after midnight, with another environment: the same object, nothing read again.
     const later = buildStamp({ env: { GITHUB_SHA: OTHER }, root: '/other', git: () => SHA256, now: () => (reads++, new Date('2026-12-08T00:01:00.000Z')) });
@@ -155,4 +156,12 @@ test('4. data only, from node: alone: the module imports node: modules and nothi
 
   // What the stamp holds: data — a text or null —, nothing else.
   for (const [key, v] of Object.entries(buildStamp({ env: {}, root: '/site', git: () => null }))) assert.ok(v === null || typeof v === 'string', `${key}: ${v}, a datum`);
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. the version the stamp gives is the one the first section of the changelog names, in each language', () => {
+  for (const file of ['CHANGELOG.md', 'CHANGELOG.fr.md']) {
+    const [, first] = readFileSync(join(ENGINE, file), 'utf8').match(/^## (\S+)/m);
+    assert.equal(buildStamp().version, first, `VERSION of build-stamp.mjs, and the first section of ${file}`);
+  }
 });

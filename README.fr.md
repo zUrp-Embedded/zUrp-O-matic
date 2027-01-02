@@ -91,10 +91,12 @@ Monté le 2027-01-02.
 | Site | [Mi-ombre](https://mi-ombre.github.io/) |
 | Code du site | [mi-ombre.github.io](https://github.com/Mi-ombre/mi-ombre.github.io) |
 | Monté par | 1 agent |
+| Durée | 49 min, attentes comprises |
 | Version du moteur | `v1.3.0` |
 | Produits en ligne à la fin de l'installation | 5, dont seedfault |
 | Fichiers du moteur modifiés | 0 |
 | Premier déploiement | Réussi du premier coup, 66 s |
+| Limite | L'agent connaissait déjà une partie du moteur avant de commencer ; sa première lecture partielle du guide n'est pas comptée dans la durée |
 
 ## Contenu du dépôt
 
